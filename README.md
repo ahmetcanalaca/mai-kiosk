@@ -36,20 +36,26 @@ Agent açılışında başlık, oluşturucu bilgisi, mesaj alanı ve başlangı�
 referanstaki merkez yerleşimi kullanır; mobilde aynı düzen dar ekrana uyarlanır.
 Mesaj alanının sağ altında referanstaki **Auto Medium** etiketi görünür;
 bu bir model seçici değildir, Foundry dağıtımları Ayarlar'dan yönetilir.
-Chat/Cowork açılışında Settings popup'ı **General** seçili açılır;
-solda sırasıyla **General**, **Connections** ve **Voice** bulunur.
+Chat/Cowork ve klasik kiosk ilk kullanımda varsayılan olarak Demo açar.
+Operatör ilk kez **Ayarlar**’a girdiğinde en az 12 karakterli bir parola belirler.
+Sonraki açılışlarda Ayarlar için aynı parola istenir. Paneli kapatıp açmak
+kilitlemez; sayfayı yenilemek veya yeni sekme açmak yeniden parola gerektirir.
+**General**, **Connections** ve **Voice** ayarları kilit açılınca görünür.
 General'ın ilk seçeneği **Preferred Interface: Copilot UI | Dark Kiosk UI**;
-tercih tarayıcıda saklanır ve Apply & Launch / Demo Mode seçilen arayüzü açar.
-Seçeneği değiştirmek anında seçilen arayüze geçer; General ayarları yeni
-arayüzde de açık kalır. Aynı arayüzü tekrar seçmek sayfayı yenilemez.
+tercih tarayıcıda saklanır. Bu denetimle veya Copilot'un **Open Kiosk UI**
+ikonuyla geçildiğinde aynı sekmedeki açık bağlantı oturumu kullanılır; parola,
+API anahtarları ve SAS yeniden istenmez. **Apply & Launch** ve **Demo Mode**
+mevcut arayüzü değiştirmez.
 Agent kartları, sol menü, sohbet başlığı ve kütüphane aynı gradyan zeminli,
 katmanlı kamera, laboratuvar şişesi ve radyo ikonlarını kullanır.
-Fotoğraf Stüdyosu pembe, Lezzet Laboratuvarı mavi ve Zaman Yolculuğu yeşildir;
-ikon ve gradyan renkleri açık/koyu temaya uyarlanır.
+Fotoğraf Stüdyosu pembe, Lezzet Laboratuvarı mavi ve Zaman Yolculuğu yeşildir.
+İkon ve gradyan renkleri açık/koyu temaya uyarlanır.
 General'da Demo Mode anahtarı yoktur; **Full screen** varsayılan kapalıdır.
-Demo Mode seçimi tarayıcıda saklanır ve refresh sonrası geri yüklenir.
-Kapalı seçimde kayıtlı geçerli bağlantı uygulanır; bağlantı yoksa alanlar
-düzenlenebilir kalır, ayarlar kaydedilene kadar canlı üretim başlamaz.
+Demo/Canlı tercihi tarayıcıda saklanır. Kayıtlı Canlı mod yeni bir oturumda
+ayar parolasını ister. Yenileme, sekmeyi kapatma veya arayüzü yeni sekmede
+doğrudan açma ayrı bir oturum başlatır. Bağlantı anahtarları bu durumda
+yeniden girilir. Parola penceresi
+kapatılırsa sayfa Canlı modun kilitli olduğunu gösterir; Demo’ya otomatik geçmez.
 fullscreen durumu tarayıcıyla senkron kalır. **Language → English** ve
 **Theme → System** sabittir, değiştirilemez.
 Connections alanları Demo'da da düzenlenebilir. Alttaki sabit **Apply & Launch**
@@ -57,8 +63,8 @@ bağlantıyı doğrular, kaydeder, canlı modu uygular ve popup'ı kapatır;
 ikincil **Demo Mode** kayıtlı bağlantıyı silmeden Demo'yu açıp popup'ı kapatır.
 İki buton da form kaydırılırken görünür kalır; model üretimi başlatmaz.
 Sağ üstteki **Demo Mode** etiketine tıklamak doğrudan Connections sekmesini açar.
-Voice sekmesinde model/ses kimliği seçilip ayrı kaydedilir; bu işlem API anahtarını,
-SAS'ı ve bağlantı alanlarını değiştirmez; devam eden üretim yoksa Voice ayrı kaydedilebilir.
+Voice sekmesinde model/ses kimliği seçilip ayrı kaydedilir; bu işlem API anahtarını
+ve bağlantı alanlarını değiştirmez; devam eden üretim yoksa Voice ayrı kaydedilebilir.
 `?ui=chat` ve `?ui=cowork` adresleri mevcut akış davranışlarını korur;
 Home / Code, bu iki akış arasında geçiş anahtarı değildir.
 Sol üstteki Apps ikonu ana root adresindeki klasik Kiosk UI'ı açar;
@@ -70,10 +76,20 @@ Kiosk'un sağ üst Ayarlar ikonu, Copilot ile aynı ayarlar panelini kiosk üzer
 açar. Kiosk'taki **Demo Modu** etiketine tıklamak bu panelin Connections sekmesini açar.
 Panel aynı Copilot sayfasını aynı kaynaklı bir iframe içinde kullanır;
 bağlantı, ses, arayüz tercihi ve tam ekran ayarları ortaktır. Kapatmak kiosk
-oturumunu korur; başlatma butonları seçilen arayüzü ve modu uygular.
-Root Kiosk açılışında arayüz seçim popup'ı gösterilmez; ana ekran doğrudan açılır.
-Kayıtlı canlı mod ve bağlantı geri yüklenir; bağlantı geçersizse görünür uyarı
-verilir ve ayarlar sağ üst ikonundan açılabilir.
+oturumunu ve sonucu korur, odağı paneli açan düğmeye döndürür; başlatma
+butonları modu uygular. Üretim sürerken ayarlar kilitli,
+sonuç hazır olduğunda veya üretim hatayla durduğunda açıktır.
+Klasik kiosk ana ekranı doğrudan açılır; ziyaretçilerin Demo için parola girmesi gerekmez.
+Klasik kioskta Canlı **Poz** ekranındaki **Fotoğrafı çek** düğmesi üç
+saniyelik geri sayım başlatır. Çekim tamamlanınca kamera kapanır ve
+fotoğraf önizlemesi açılır. **Tekrar çek** ile yeni poz verebilirsin.
+Kamera açılamazsa **Örnek fotoğrafla devam et** önizlemeyi açar.
+Her iki durumda da fotoğraf yalnızca **Tasarımı başlat** düğmesine
+bastığında Foundry’ye gönderilir. Görsel hazır olduğunda sonuç ekranı
+beklemeden açılır. QR paylaşım onayı ayrıdır.
+Demo'da çekim yapılmaz; **Örnek sonucu göster** kayıtlı sonucu açar.
+Klasik kioskta Tatlı Anı Stüdyosu'nun **Tema** ekranında altı tema bulunur.
+Bir tema seçtikten sonra **Poz vermeye geç** düğmesi fotoğraf çekim ekranını açar.
 Fotoğraf akışı hem **Chat** hem **Cowork** için klasik kiosk ile aynı sıradadır:
 **Ofiste nasıl bir yıldızsın? → lezzet ruhun → tema → kamera/fotoğraf → üretim**.
 Kamera ve dosya seçimi tema seçildikten sonra sunulur; fotoğrafı çekip
@@ -126,25 +142,25 @@ sohbet metni, API anahtarı, SAS ve paylaşım bağlantısı bu kayda eklenmez.
 Bu kayıt buluta yüklenmez. Üretilen medya kişisel içerik barındırabilir;
 güvenilir cihaz kullanın ve geçmişi kaldırmak için sitenin tarayıcı verilerini temizleyin.
 Depolama kullanılamazsa üretim sonucu korunur, kaydedilemediği agent mesajıyla bildirilir.
-Klasik kiosk, Chat ve Cowork aynı origin'deki `mai-kiosk-foundry`
-tarayıcı kaydını kullanır: bir arayüzde kaydedilen Foundry uç noktası,
-API anahtarı, model adları ve anlatıcı sesi diğer arayüzün Canlı ayarlarında da doldurulur.
-Ana açılış ekranında **Kiosk UI / Copilot Chat UI** seçilir.
-Alttaki **Demo Modu** anahtarı ilk kullanımda açıktır; sonraki açılışlarda
-tarayıcıda saklanan son seçim kullanılır. Kapatılınca Foundry bağlantısı,
-API anahtarı, model ve anlatıcı sesi alanları görünür; **İlerle** ayarları uygular.
-Sağ üstte yalnızca Demo etkin olduğunda **Demo Modu** etiketi görünür.
-Copilot'a bu ekrandan geçerken seçilen mod ve aynı kayıtlı bağlantı aktarılır;
-doğrudan Copilot adresi yine Demo ile başlar. Kayıtlı anahtar
-kendiliğinden canlı üretim başlatmaz. Yerel `.env` varsa ortak kayıt üstüne
-uygulanır. Anahtar yalnızca güvendiğiniz cihazda saklanmalıdır.
+Foundry ve WebIQ anahtarları ile Blob SAS, hem yerelde hem GitHub Pages'te
+yalnızca açık sekmenin belleğinde kalır. Uygulama içindeki arayüz geçişi
+aynı oturum kasasını kullanır. Anahtarlar ve SAS adres çubuğuna, QR'lara,
+tarayıcı depolamasına veya çıktı geçmişine yazılmaz. Yalnızca gizli olmayan
+bağlantı ayarları parola ile şifrelenerek saklanır. Eski kasa açıldığında
+daha önce depoya yazılmış anahtarlar kaldırılır. Tarayıcı doğrudan servise
+istek gönderdiği için yetkili kullanıcı kendi ağ isteklerini görebilir.
+Parola unutulursa site verilerini temizleyip yeniden kurmak gerekir; bu işlem
+tarayıcıdaki kayıtlı çıktıları da kaldırır.
+Yerel `.env` varsa bağlantı formunda yalnızca kilit açıldıktan sonra yüklenir.
 
 ### Klasik kiosk
 
 Yerelde `python local_server.py` çalıştırıp `http://localhost:8000/`
 adresini açın. Demo modu Foundry anahtarı istemez ve model çağrısı yapmaz.
-Demo kamera açmadan `samples/reference.jpg` dosyasını gösterir; Fotoğraf,
-Laboratuvar ve Podcast sonuçlarında galerideki kayıtlı gerçek çıktıları kullanır.
+Demo kamera açmadan `samples/reference.jpeg` dosyasını gösterir. Fotoğraf
+sonucu ise seçili temanın `samples/photo-<tema>.jpg` dosyasıdır. Kaynak fotoğrafı
+değiştirmek kayıtlı sonuçları değiştirmez. Laboratuvar ve Podcast de
+galerideki kayıtlı çıktıları kullanır.
 Seçimler ve yeniden gösterme, bu hazır görselleri değiştirmez; arayüz bunu belirtir.
 Laboratuvar adı, sloganı ve hikâyesi de gösterilen çıktının JSON kaydından okunur.
 Örnek dosyalarının okunabilmesi için kiosk HTTP üzerinden açılmalıdır.
@@ -160,7 +176,37 @@ alanıyla en fazla 500 karakterlik bir not yazmayı sağlar. Canlı modda not,
 tercihi olarak iletilir. Demo modunda not alınır ama kayıtlı çıktı değişmez.
 
 Ana ekrandaki deneyim sırası **Tatlı Anı Stüdyosu → Lezzet Laboratuvarı →
-Bir Isırıkla O Yıla Dön** şeklindedir.
+Zaman Yolculuğu → Lezzet 2.0** şeklindedir.
+
+### Lezzet 2.0
+
+Klasik kiosk, Copilot Chat ve Cowork aynı seçimleri kullanır: **Ürün kategorisi
+→ bir lezzet → bir süper güç → fotoğraf → sonuç**. Canlı modda klasik kiosk
+fotoğraf adımına girince kamera açılır; dosya yükleme seçeneği yoktur.
+Fotoğraf yalnızca üretim onayından sonra mevcut Foundry MAI görsel düzenleme
+dağıtımına gider. Sonuç tek bir JPG'dir:
+**Uçma** sahnesinde Ülker temalı robot çikolata mucidin üst çaprazında el sallar;
+**Yerçekimi kontrolü** sahnesinde mucit ve küçük nesneler havada, robot yerde kalır;
+**Buz** sahnesi İstanbul'da Galata Köprüsü'nün çevresindeki karlı sokakta geçer.
+Üç güçte de resmi Ülker logosu ikinci referanstır; istem onu çikolata robotunun
+önünde küçük, okunabilir bir rozet olarak konumlandırır.
+Yeniden üretme kadrajı değiştirir. İcadın adı lezzet ve süper güçten türetilir.
+Klasik kioskta üretim ve sonuç geçişi Tatlı Anı Stüdyosu'nun efektlerini kullanır.
+Copilot'ta yalnızca standart işlem adımları gösterilir.
+
+Demo, seçimlere göre cihazda temsili bir sahne çizer; kamera,
+Foundry ve paylaşım servisini çağırmaz. Canlı sonuçta **Yükle ve QR oluştur**
+(Copilot'ta **Upload & Create QR**) mevcut Azure Blob ayarını kullanır ve
+onay verilirse yalnızca sonuç JPG'sini yükler; kaynak selfie paylaşılmaz.
+Paylaşım hazır değilse klasik kiosktaki **Paylaşım ayarlarını aç** düğmesi
+**Connections** sekmesine götürür. Sunucu SAS'ının süresi dolduysa
+sunucu yapılandırmasında yenilenmesi veya geçerli bir container Create SAS'ının
+Connections'ta bir kez kaydedilmesi gerekir. Aynı sekmedeki Copilot veya kiosk
+bu ayarı paylaşır. Bağlantı olmasa da JPG indirilebilir.
+
+Deneyimin iki arayüzdeki adını değiştirmek için `kiosk-engine.js` dosyasında
+`EXPS.invention.name` değerini düzenle. `id` ve ekran adlarını değiştirme.
+Gövde, fabrika ve süper güç istemleri `invention.js` içindedir.
 
 ### Nostalji Podcast · Zaman Yolculuğu
 
@@ -324,8 +370,27 @@ GitHub Pages bu yerel ayarları istemez. Bağlantıyı onaylamadan model çağr�
 yapılmaz. HTML'yi doğrudan açarsanız ayarları elle girebilirsiniz.
 
 Canlı mod için Microsoft Foundry kaynak adresini (`https://<kaynak>.services.ai.azure.com`),
-anahtarı ve dağıtım adını girin. Görsel modeli alanı `MAI-Image-2.7` ile
-başlar; Foundry’deki gerçek dağıtım adını kullanın. Lezzet Laboratuvarı için
+aynı kaynağın API anahtarını ve **Deployments** listesindeki tam görsel
+dağıtım adını girin. Görsel modeli alanına katalog adı otomatik yazılmaz;
+katalog adı ve dağıtım adı farklı olabilir. Tatlı Anı Stüdyosu
+`/mai/v1/images/edits` isteğini tarayıcıdan doğrudan Foundry’ye gönderir;
+fotoğraf üretimi Python’a bağlı değildir. `404` hatasında kaynağı ve
+dağıtımın MAI görsel düzenlemeyi desteklediğini kontrol edin.
+`400` hatasında uygulama tanıdığı biçim, boyut veya
+içerik hatasını gösterir; ham servis yanıtı veya anahtar gösterilmez.
+Görsel yanıtının tamamlanması için en fazla üç dakika beklenir. Zaman aşımı,
+kesilen bağlantı ve Foundry’nin istek sınırı ayrı hatalar olarak gösterilir.
+Tatlı Anı Stüdyosu, her onaylı Canlı fotoğraf üretiminden önce Foundry’ye
+anahtarsız bir `HEAD` isteğiyle ulaşmayı dener. Bilgisayar uyandıktan sonra
+ağ henüz bağlanmadıysa yalnızca bu kontrol, en fazla 45 saniye boyunca
+tekrarlanır. Kontrol fotoğraf veya istem göndermez, arka planda çalışmaz
+ve üretim isteğinin CORS iznini doğrulamaz. Foundry’ye ulaşılamazsa fotoğraf
+gönderilmeden hata gösterilir; **Tekrar dene** aynı referansları korur.
+Tatlı Anı Stüdyosu, yalnızca Foundry `429` döndürüp tarayıcıya okunabilir,
+en fazla 15 saniyelik bir `Retry-After` veya `retry-after-ms` başlığı verdiğinde
+aynı isteği bir kez yeniden gönderir. Yanıtı belirsiz kalan bağlantı hataları
+ve zaman aşımları otomatik yeniden denenmez.
+Lezzet Laboratuvarı için
 aynı kaynaktaki `gpt-5.4-mini` dağıtımı varsayılan metin modelidir; bağlantı
 ayarlarından başka bir dağıtım seçilebilir veya adı elle girilebilir.
 Metin modeli Laboratuvar ve Podcast için gereklidir; yalnızca Fotoğraf
@@ -363,7 +428,8 @@ Laboratuvar sonucundaki **Revizyon İste**, mevcut tasarımı ve resmi logoyu g�
 referansları olarak kullanır. Kullanıcı en fazla 500 karakterle değişikliği yazar;
 klasik kioskta ekran klavyesi, mobilde ve Cowork/Chat'te metin alanı kullanılır.
 İstenmeyen ayrıntılar ve değiştirilmesi istenmeyen ad/slogan korunur; metin sınırları
-revizyonda da doğrulanır. Cowork revizyonu onaylatır, Chat doğrudan başlatır.
+revizyonda da doğrulanır. Klasik kiosk, revizyon sürerken ortada mevcut
+ambalajı gösterir. Cowork revizyonu onaylatır, Chat doğrudan başlatır.
 İşlem hata verir veya durdurulursa önceki sonuç korunur; sonraki revizyon en güncel
 başarılı görseli referans alır. Demo modunda buton açıklamayla devre dışıdır.
 
@@ -376,11 +442,11 @@ döner, kamerayı durdurur ve mevcut deneyimi sıfırlar; sonradan açılan mod
 penceresini Escape ile kapatmak mevcut modu ve deneyimi korur. İşlem sürerken
 mod değiştirme devre dışıdır.
 
-Canlı bağlantı ayarları ve anahtar tarayıcının
-yerel depolamasında saklanır ve yenilemeden sonra Demo anahtarı kapatılınca tekrar
-gösterilir. Anahtar bu cihazdaki tarayıcı verilerine erişebilenlerce okunabilir;
-canlı modu yalnızca güvendiğiniz cihazda ve test anahtarıyla kullanın. Ayarları
-silmek için sitenin tarayıcı verilerini temizleyin. Doğrudan tarayıcı bağlantısı için Foundry
+Operatör parolası ayarları tarayıcıda saklanırken korur; sunucu tarafı
+kimlik doğrulaması değildir. Canlı kullanımda sağlayıcıya istek göndermek için
+Foundry ve WebIQ anahtarları tarayıcı belleğinde çözülür. Bu nedenle canlı modu
+yalnızca güvendiğiniz cihazda ve kısıtlı anahtarlarla kullanın; paylaşılan
+üretim anahtarları için bir sunucu aracısı gerekir. Doğrudan tarayıcı bağlantısı için Foundry
 uç noktası, sayfanın origin’i ile `api-key` ve `Content-Type` başlıklarına CORS
 izni vermelidir. Speech için ayrıca `Ocp-Apim-Subscription-Key` ve
 `X-Microsoft-OutputFormat` başlıklarına ve Speech yoluna izin gerekir.
@@ -388,53 +454,87 @@ Uç nokta CORS’a izin vermiyorsa bu statik sürümde demo
 modunu kullanın.
 
 Canlı fotoğraf üretiminde referans fotoğraf Foundry’ye gider.
-Azure SAS girilmezse senaryolar ve cihazdan indirme çalışır, ancak canlı
-sonuç için telefon bağlantısı oluşturulmaz. Demo QR/linkleri seçili temanın
+Hiçbir paylaşım servisi yapılandırılmasa da senaryolar ve cihazdan indirme çalışır.
+Demo QR/linkleri seçili temanın
 statik JPEG’ine, Laboratuvarın kayıtlı ambalajına veya Podcast MP4’üne doğrudan
 gider; paylaşım sunucusu gerekmez.
 
+### GitHub Pages’te doğrudan Blob QR
+
+**Ayarlar → Connections → Azure Blob container SAS URL (optional)** alanına,
+fotoğrafları anonim okumaya açık olan container için HTTPS-only, yalnız
+**Create** izinli yükleme SAS’ını girin. **Paylaşımı kaydet** veya
+**Apply & Launch** ile uygulayın. Function veya fotoğraf başına Read SAS gerekmez.
+
+Ziyaretçi **Yükle ve QR oluştur** dediğinde kiosk yalnızca üretilen sonucu
+rastgele bir dosya adıyla Azure Blob’a yükler. Yükleme başarılı olunca QR,
+**o fotoğrafın doğrudan HTTPS adresini** gösterir; SAS içermez. Bu bağlantı
+süreli değildir: görsel Azure’da erişilebilir olduğu sürece bağlantıyı
+bilen herkes açabilir. Kiosk Azure erişim düzeyini değiştirmez.
+[Blob CORS ve kurulum adımları](QR_PAYLASIM_MIMARISI.md#github-pages-ile-doğrudan-blob-qr).
+
 ### Azure Blob ile isteğe bağlı fotoğraf paylaşımı
 
-Klasik kiosk bağlantı formunda veya Copilot **Ayarlar** menüsünde tek bir
-**Azure Blob container SAS URL’si** girin. GitHub Pages’te backend gerekmez.
-Alan boş bırakılabilir; SAS diğer bağlantı ayarlarıyla birlikte aynı origin'in
-`mai-kiosk-foundry` yerel tarayıcı kaydında saklanır, repoya yazılmaz.
-Yenileme ve Kiosk / Chat / Cowork geçişlerinde yeniden doldurulur.
-Demo modu kayıtlı SAS'ı silmez ve paylaşımı etkinleştirmez; canlı bağlantı
-onaylandığında SAS'ın süresi ve yetkileri yeniden doğrulanır.
-Kaydı kaldırmak için SAS alanını boş bırakıp bağlantı ayarlarını kaydedin.
-SAS bu cihazdaki tarayıcı verilerine erişebilenlerce okunabilir;
-yalnızca güvendiğiniz cihazda kullanın.
+Kiosk, Chat ve Cowork yalnızca kullanıcı **Yükle ve süreli bağlantı oluştur**
+düğmesini seçtiğinde üretilen görseli aynı kaynaklı Python servisine gönderir.
+Python, özel Azure container’ına yazar ve `/s/<rastgele-kimlik>` bağlantısı
+döndürür. SAS tarayıcıya veya QR’a gönderilmez. Referans selfie, istemler ve
+sohbet metni yüklenmez. Bu yol yalnızca Fotoğraf ve Laboratuvar’ın JPEG,
+PNG veya WebP çıktıları içindir (en fazla 8 MB).
 
-Private, yalnızca bu etkinliğe ayrılmış bir container kullanın. HTTPS ile
-sınırlı, başlangıcı geçmiş ve bitişi belirli bir **container SAS** üretin:
-**Read + Create** (`rc`), **Read + Write** (`rw`) veya **Read + Create + Write**
-(`rcw`). List ve Delete yetkileri verilmez. Account SAS ve stored access
-policy bağlı SAS bu arayüzde desteklenmez. Shared Key kapalıysa kurumun izin
-verdiği Entra tabanlı user delegation SAS kullanılabilir. SAS, ağ veya Azure
-Policy engellerini aşmaz. Storage account key’i uygulamaya girmeyin.
+1. Özel bir Azure Blob container’ı için HTTPS’e kısıtlı, süreli bir **container
+   SAS** oluşturun. En az yetkili seçenek **Read + Create** (`rc`); List ve
+   Delete vermeyin. Tam SAS URL’sini yalnızca `local_server.py` sürecinin
+   `AZURE_BLOB_CONTAINER_SAS_URL` değişkenine veya sunucunun git’e alınmayan
+   `.env` dosyasına koyun. **Connections** sekmesindeki SAS alanı
+   Python servisini yapılandırmaz; o alan doğrudan Blob yüklemesi içindir.
+   QR veya ekran görüntüsüyle paylaşılmış bir SAS’ı iptal edin veya
+   geçerliliğinin bitmesini bekleyip yeni SAS kullanın.
+2. `python .\local_server.py --port 8000` ile sunucuyu başlatın. Ayarları
+   değiştirdiğinizde terminalde `Ctrl+C` ile kapatıp yeniden başlatın.
+   Normal kiosk `http://localhost:8000/` adresinde
+   kalır. Python doğrudan Azure’a bağlandığı için tarayıcı Blob CORS kuralı
+   gerekmez. Storage ağ kuralları Python’un çalıştığı makinenin Azure’a
+   erişmesine izin vermelidir. GitHub Pages bu Python yolunu kullanmaz;
+   yukarıdaki anonim okumaya açık Blob akışını kullanın.
+3. Telefonda açılacak QR için `KIOSK_SHARE_PUBLIC_URL` değerini, sonuna yol
+   eklemeden, telefondan ulaşılabilen HTTPS adresine ayarlayın. Bu durumda
+   Python varsayılan `127.0.0.1:8001` adresinde **ayrı, salt okunur** bir
+   servis açar (`--share-port` ile değiştirilebilir). HTTPS proxy’de yalnızca
+   `/s/` yolunu **8001**’e yönlendirin; ana kiosk portu **8000**’i veya
+   `/local-config` ve `/api/share` yollarını dışarı açmayın. Proxy erişim
+   loglarında bağlantı kimliklerini saklamayın ve kesintisiz kullanım için
+   istekleri oran sınırlayın. HTTPS adresi yoksa bağlantı yalnızca kiosk
+   cihazında açılır; telefon QR’ı gösterilmez.
 
-**Önemli:** Tek SAS, QR ve indirme linklerinde de bulunur. Linki alan kişi
-aynı yetkilerle container’a dosya yükleyebilir; Write varsa mevcut dosyaları
-da değiştirebilir. GUID tahmin edilmesi zor bir dosya adıdır, yetki izolasyonu
-değildir; başka fotoğrafın adını bilen kişi ona da erişebilir. Silme kuralı
-bu yetkileri veya kötüye kullanım riskini ortadan kaldırmaz. Kısa SAS süresi,
-ayrı container ve kurum/katılımcı onayı kullanın.
+Bağlantıyı bilen kişi başka bir blob’a erişemez ve dosya yükleyemez, ancak
+süre dolana kadar o görseli görebilir. Bağlantı en fazla 15 dakika geçerlidir
+ve Python yeniden başlarsa geçersiz olur. Bu süre dosyanın Azure’dan silindiği
+anlamına gelmez. Paylaşım başarısızsa cihazdan indirme çalışmaya devam eder;
+QR çizimi başarısızsa mevcut bağlantıyı kullanabilirsiniz.
 
-Storage hesabının **Blob service CORS** ayarında origin olarak
-`https://mustafaasiroglu.github.io` (yerelde kullanılan tam origin de ayrıca),
-method olarak `PUT`, izin verilen başlıklar olarak `Content-Type`,
-`x-ms-blob-type`, `x-ms-blob-cache-control`, `If-None-Match` ekleyin.
-Tarayıcıdaki Blob GET istekleri için `GET` de izinli olabilir; doğrudan
-fotoğrafı açan telefonun container’a ağ erişimi bulunmalıdır.
+#### GitHub Pages’te telefon açılış sayfası (isteğe bağlı)
 
-Canlı Fotoğraf ve Laboratuvar sonuçlarında **Azure’a yükle ve QR oluştur**
-düğmesi yüklemeyi ayrıca onaylatır. Yalnızca üretilen PNG/JPEG/WebP,
-`<GUID>.<uzantı>` adıyla yüklenir; referans selfie ve metinler yüklenmez.
-Mevcut dosya üzerine yazılmaz; cache başlığı `private, no-store` olur.
-QR doğrudan Blob dosyasını açar, ayrı sosyal paylaşım sayfası sunmaz.
-Hata durumunda çıktı korunur ve yeniden yükleme mümkündür.
-Podcast video yüklemesi bu fotoğraf paylaşımı kapsamında değildir.
+`foto/index.html` ve `share-page.js` statik dosyalardır. QR’ın
+`https://<kullanıcı>.github.io/<repo>/foto/#<rastgele-kimlik>` biçiminde
+bir bağlantı üretmesi için:
+
+1. `foto/index.html` içindeki `kiosk-share-backend` meta alanının `content`
+   değerine `KIOSK_SHARE_PUBLIC_URL` ile aynı **salt okunur HTTPS adresini**
+   yazın. Bu adres gizli değildir; SAS burada hiçbir zaman yer almaz.
+2. Kendi yönettiğiniz veya güvendiğiniz GitHub Pages sitesinde bu dosyaları
+   yayınlayın. Python’un yerel `.env` dosyasına
+   `KIOSK_SHARE_PAGE_URL=https://<kullanıcı>.github.io/<repo>/foto/`
+   satırını ekleyip Python’u yeniden başlatın. Bu satıra `#` veya bir kimlik
+   eklemeyin; sonraki QR’lar için Python kimliği otomatik üretir. Eski
+   `share.html` bağlantıları `foto/` sayfasına yönlenir.
+
+Pages yalnızca sayfayı sunar. Sayfa görseli Python’un salt okunur `/s/`
+adresinden alır; fotoğraf ve SAS GitHub’a yüklenmez. `#` sonrasındaki kimlik
+GitHub’a giden sayfa isteğinde bulunmaz. `/foto/1` gibi tahmin edilebilir
+numaralar kullanılmaz: bağlantıyı bilen kişi sadece o görseli, en fazla
+15 dakika boyunca açabilir. Python ve HTTPS erişimi ayakta kalmalıdır.
+`.env` dosyasını veya gerçek SAS içeren test dosyalarını yayımlamayın.
 
 Eski dosyaları temizlemek için Azure Portal’da **Lifecycle management**
 altına yalnızca etkinlik container’ını hedefleyen bir silme kuralı ekleyin.
@@ -464,8 +564,8 @@ altına yalnızca etkinlik container’ını hedefleyen bir silme kuralı ekleyi
 Bu kural uygulama tarafından kurulmaz; mevcut policy’ye ilgili kuralı ekleyin,
 diğer kuralları değiştirmeyin. Lifecycle gün bazlı ve asenkrondur; **bir saat
 sonra silinme veya tam 24 saatte temizlenme garantisi yoktur**. Soft delete
-açıksa silinen veriler onun retention süresince tutulabilir. Linkler, dosya
-silinirse veya ortak SAS biterse erişilemez olur; SAS bitişi dosyayı silmez.
+açıksa silinen veriler onun retention süresince tutulabilir. Dosya silinirse,
+link veya sunucudaki SAS biterse görsel erişilemez olur; SAS bitişi dosyayı silmez.
 Blob kullanımı ücretsiz depolama garantisi sağlamaz.
 
 ## Canlı test örnekleri
@@ -493,27 +593,48 @@ Radyo tiyatrosu JSON kaydı `radio-theater-v1` formatında üç sıralı sahne,
 seslendirme metni, sahne başlangıç zamanları ve yaklaşık yaş bilgisini saklar.
 Eski deneme arşivleri ve yinelenen fotoğraf JPEG'leri temizlendi.
 Her örneğin ham PNG, kioskta oluşturulan JPEG ve JSON kaydı bulunur.
-Altı portre için referans `samples/reference.jpg` dosyasıdır; JSON kayıtlarında
-referansın SHA-256 özeti saklanır. Podcastin anı/kapanış kareleri örnek selfieyi
+Portrelerin üretim kayıtlarında o üretimde kullanılan referansın SHA-256
+özeti saklanır. Demo kamera ekranındaki güncel `samples/reference.jpeg`
+dosyası bu kayıtları veya sonuçları değiştirmez. Podcastin anı/kapanış kareleri örnek selfieyi
 referans alır; Laboratuvar ambalajları kişi fotoğrafı kullanmaz. Yeni Laboratuvar
 örneklerinde GPT'nin ürettiği metin ve görsel yönlendirmesi de JSON kaydında
 saklanır. Anahtar bu örneklere eklenmez. Bu dosyalar herkese açık Pages
 yayınına girdiğinden fotoğrafları ve üretilen sonuçları yalnızca ilgili
 kişinin yayımlama izniyle bu klasöre koyun.
 
-Fotoğraf çıktıları Microsoft/etkinlik imzasını korur; sol altta ürün minyatürü,
-ürün adı veya tema başlığı yoktur. Güncel fotoğraflar `samples/photo-*.jpg`
-altında ham çıktılardan kiosk birleştiricisiyle oluşturulur.
-Canlı fotoğraf promptu
-tek elde ürün, diğer elle ürünü gösterme pozunu kullanır. Reklam Yüzü ve
-diğer 3D temalarda vinyl/clay karakter yaklaşımı, Blok ve Pop Art
-temalarında kendi görsel stilleri korunur.
-Minecraft temasında modele gönderilen ambalaj referansı düşük çözünürlükte
-piksel olarak hazırlanır; prompt ürünün de
-voxel/pixel-art dünyasına ait olmasını ister.
+Kioskun koyu üst çubuğunda ve yeni görsellerin Microsoft/etkinlik imzasında
+beyaz yazılı, kırmızı yıldızlı şeffaf Yıldız Holding logosu kullanılır
+(`assets/yildiz-holding-logo-light.png`). Microsoft ve Yıldız Holding
+logoları arada ayırıcı işaret olmadan yan yana durur. Fotoğraf çıktılarının
+sol altında ürün minyatürü, ürün adı veya tema başlığı yoktur. Kayıtlı
+fotoğraf ve ambalaj örneklerinde aynı imza kullanılır; ham görseller değişmez.
+Reklam Yüzü, Uzay Yolculuğu ve Pop Art temalarında karakter bir eliyle ürünü
+tutar, diğer eliyle gösterir. Minecraft temasında ise selfie ilk referans, özgün
+ambalaj ikinci referanstır. Ambalaj, doğal oranı ve mevcut ürünlerin özgün
+piksel ayrıntıları korunarak 1024×1024, opak beyaz zeminli bir PNG’ye yerleştirilir. Prompt,
+ambalajı ilk sıraya koyar: kapalı paket öndeki çimen basamağında kadrajın
+yaklaşık yarı genişliğini kaplar; önden görünür, keskin ve özgün yazıları
+okunurdur. Selfie yalnızca benzerlik içindir. Kişinin yüzü, saçı ve vücudu
+özgün bir blok karakter olarak yeniden oluşturulur; gerçek yüz fotoğrafı
+karaktere yapıştırılmaz. Orman da blokludur, ambalaj ise pikselleştirilmez.
+Kar Küresi ve Çikolata Fabrikası da aynı yöntemle hazırlanan gerçek
+ambalajı ikinci referans olarak gönderir. Karakter kapalı paketi tek eliyle,
+ön yüzü kameraya dönük ve etiketi kapanmayacak şekilde tutar. Prompt,
+ambalajı açmadan özgün biçimi, renkleri, logosu ve yazıları korumayı ister.
+Kar Küresi’nde Coco Star seçilirse örgü atkı, ambalaja uyan mavi ve yeşil
+geniş şeritlerden oluşur; yüzü veya paketi kapatmaz.
+Çikolata Fabrikası’nda Cocostar seçilirse çikolata üretim hattının etrafı
+hindistan cevizi palmiyeleriyle çevrili bir seradır; diğer ürünlere bu
+sahne uygulanmaz. 4:5 çıktı, kiosk imzası ve Demo örnekleri değişmez.
+Uzay Yolculuğu, mor-mavi nebula ve kuyruklu yıldız sahnesini korur. Kıyafetin
+göğsündeki tek Microsoft işareti için şeffaf PNG referansı gönderilir;
+işaretin arkasında kutu veya rozet yoktur, sahnenin kendisi şeffaf değildir.
+Chat ve Cowork’ta dosya seçildiğinde Gönder düğmesi fotoğraf okunup
+açılana kadar bekler. Yeni seçim önceki eki değiştirir. Dosya açılamazsa
+veya desteklenmiyorsa Foundry’ye gönderilmez; kullanıcı yeniden seçebilir.
 
 Yerel kontroller: `node --test test_kiosk.js` ve
-`python -m unittest -q test_local_server`. Bu kontroller model çağrısı yapmaz.
+`python -m unittest -q test_local_server test_demo_cache`. Bu kontroller model çağrısı yapmaz.
 Tarayıcı regresyonları için `npm install`, ardından
 `npx playwright install chromium webkit` ve `npm test` çalıştırın.
 `npm run test:browser` klasik kiosk, Chat ve Cowork akışlarını masaüstü ve
