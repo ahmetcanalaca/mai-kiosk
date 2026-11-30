@@ -22,7 +22,7 @@ const CONFIG = {
   event: {
     title: 'Yapay Zekâ Deneyim Alanı',
     partnerName: 'Yıldız Holding',
-    partnerLogo: '',       // Resmi logo (data URI PNG önerilir). Boşsa yazı kullanılır.
+    partnerLogo: 'assets/yildiz-holding-logo-light.png', // Koyu zemin için şeffaf logo; boşsa yazı kullanılır.
     productBrand: 'Ülker',
     productLogo: 'assets/ulker-logo.png',
     hashtag: '#YıldızınıParlat',
@@ -37,12 +37,12 @@ const CONFIG = {
     endpoint: '',          // https://<kaynak-adı>.services.ai.azure.com  (Microsoft Foundry)
     apiKey: '',
     webIQApiKey: '',
-    imageDeployment: 'MAI-Image-2.7',
+    imageDeployment: '',
     modelLabel: 'MAI-Image-2.7',
     photoSize: { w: 896, h: 1120 },  // ≥ 768 px; MAI-Image-2.5 için w×h ≤ 1.048.576
     labDeployment: 'gpt-5.4-mini', // Laboratuvar ve Podcast metin modeli
     speechVoice: 'en-US-Harper:MAI-Voice-2-Flash',
-    shareUploadUrl: '',    // POST {image, meta}      → {url}
+    shareUploadUrl: '',    // Optional video sharing backend (POST {image, meta} → {url})
   },
   mock: { speed: 1 },      // Demo bekleme sürelerini ölçekler (0.3 = daha hızlı)
 };
@@ -53,22 +53,28 @@ const EXPS = {
     id: 'photo', name: 'Tatlı Anı Stüdyosu', tag: 'Fotoğraf', duration: '≈ 1 dk', start: 'photo.quiz',
     steps: ['Karakter', 'Tema', 'Poz', 'Sonuç'], c1: '#ff4d6d', c2: '#ff9f43',
     desc: 'Lezzet ruhunu keşfet, temanı seç, poz ver. Yapay zekâ seni Ülker evreninin yıldızı yapsın.',
-    cta: 'Fotoğrafını çek',
+    
   },
   podcast: {
     id: 'podcast', name: 'Zaman Yolculuğu', tag: 'Nostalji Podcast', duration: '≈ 3 dk', start: 'podcast.product',
     steps: ['Ürün', 'Dönem', 'An', 'Selfie', 'Detay', 'Sonuç'], c1: '#ff9f43', c2: '#ff4d6d',
     desc: 'Selfieni çek; o yaştaki halinle anını fotoğraflı, sepya bir radyo tiyatrosuna dönüştürelim.',
-    cta: 'Anını dinle',
+    
   },
   lab: {
     id: 'lab', name: 'Lezzet Laboratuvarı', tag: 'Yeni ürün', duration: '≈ 1 dk', start: 'lab.base',
     steps: ['Temel', 'Lezzet', 'An', 'Not', 'Sonuç'], c1: '#22d3a0', c2: '#ffc94d',
     desc: 'Hayalindeki yeni Ülker lezzetini tasarla; adını, sloganını ve ambalajını yapay zekâ yaratsın.',
-    cta: 'Lezzetini tasarla',
+    
+  },
+  invention: {
+    id: 'invention', name: 'Lezzet 2.0', tag: 'Süper icat', duration: '≈ 1 dk', start: 'invention.base',
+    steps: ['Kategori', 'Lezzet', 'Güç', 'Fotoğraf', 'Sonuç'], c1: '#c47aff', c2: '#ffac79',
+    desc: 'Bir tat seç, süper gücünü ver. Atıştırmalık icadınla aynı kareye gir.',
+    
   },
 };
-const EXP_ORDER = ['photo', 'lab', 'podcast'];
+const EXP_ORDER = ['photo', 'lab', 'podcast', 'invention'];
 
 /* ---------- Ülker ürünleri ----------
    image: şeffaf zeminli gerçek ambalaj görseli (00-assets.js içinde gömülü PNG). Hem ekranlarda hem de
@@ -109,15 +115,15 @@ const PRODUCTS = [
 /* ---------- Fotoğraf temaları (prompt’lar MAI için İngilizce tutuldu) ---------- */
 const THEMES = [
   { id: 'snowglobe', name: 'Yılbaşı Kar Küresi', desc: 'Karlar içinde, sihirli bir kürenin içinde sen.', palette: ['#9cc7ff', '#ffffff', '#ffd27a', '#3b82f6'],
-    prompt: 'Scene: the person is inside a magical crystal snow globe standing on a cozy New Year table; gentle snowfall inside the globe, warm golden bokeh lights and pine branches outside, wearing a knitted scarf that matches the package colors. Cinematic, festive, photorealistic.' },
+    prompt: 'Scene: one clear crystal snow globe with a simple unbranded round base on a cozy New Year table. Keep a little snow and miniature firs behind the figure, warm golden lights outside, and glare away from the face and product.' },
   { id: 'adface', name: 'Reklam Yüzü', desc: 'Yeni kampanyanın yüzü sensin; billboardlar seni bekliyor.', palette: ['#ff4d6d', '#ff9f43', '#ffffff', '#ffd166'],
     prompt: 'Scene: a premium collectible-character campaign for {product}; casual modern outfit, standing on a sleek circular display stand in the main package color. A vibrant seamless background in package colors, a few floating {ingredient} pieces, restrained smooth liquid splashes and energetic graphic accents. Bright commercial studio lighting with soft rim light, sharp focus and refined material detail.' },
   { id: 'blocky', name: 'Minecraft Dünyası', desc: 'Bloklardan bir dünyada kahraman ol.', palette: ['#5dbb3f', '#8a5a33', '#6fb8ff', '#ffe14d'],
-    prompt: 'Scene: a cheerful blocky voxel sandbox-game world with cubic grass and dirt blocks, pixelated textures, square clouds and a blocky sun; a friendly voxel character presenting the {product} package; bright daylight.' },
+    prompt: 'Scene: an original voxel forest clearing built from stepped cubic grass and soil, with cube-canopy trees, small block flowers and square clouds. Bright directional daylight and soft contact shadows tie the character, terrain and package together.' },
   { id: 'factory', name: 'Çikolata Fabrikası', desc: 'Çikolata nehirlerinin baş şefi sen ol.', palette: ['#c8922e', '#5a2e15', '#fbe08a', '#8a4a22'],
-    prompt: 'Scene: a whimsical chocolate-factory wonderland with flowing chocolate rivers, copper pipes, golden light and floating {ingredient}; the person is the head chocolatier wearing a stylish chocolatier jacket; magical realism.' },
+    prompt: 'Scene: one inviting chocolate workshop with copper tempering equipment, a narrow channel of molten chocolate and a clean production conveyor behind the chocolatier. Use warm directional light, a plain apron and an unbranded factory. Keep machinery, ingredients and reflections clear of the face and held product.' },
   { id: 'space', name: 'Uzay Yolculuğu', desc: 'Kuyruklu yıldızın peşinde bir astronot.', palette: ['#7b2ff7', '#00c2ff', '#f107a3', '#ffffff'],
-    prompt: 'Scene: a retro-futuristic space adventure; the person is an astronaut with the helmet visor open, floating beside a glowing comet whose tail sparkles with {ingredient}; deep purple and blue nebula, cinematic sci-fi lighting.' },
+    prompt: 'Scene: a full-body astronaut floating against a deep violet and cyan nebula, with one distant ringed planet and a bright comet crossing the upper background. Use the look of a refined collectible figure: an ivory-silver suit with woven fabric, clean seams and metal fittings. Raise the visor so the entire face and glasses if present stay visible. Use a gentle warm key light and cool rim light. Keep stars, reflections and comet trails behind the astronaut and clear of the face, chest and snack.' },
   { id: 'popart', name: 'Pop Art Afiş', desc: 'Rengârenk, cesur bir çizgi roman kapağı.', palette: ['#ffd400', '#ff2d55', '#00b4ff', '#1b1b2f'],
     prompt: 'Scene: a bold pop-art comic-book poster with halftone dots, thick black outlines and vibrant yellow, magenta and cyan; the person stylized in pop-art comic style while staying recognizable; energetic graphic shapes without speech bubbles.' },
 ];
@@ -239,6 +245,24 @@ function loadImage(src) {
     img.onerror = () => reject(new Error('Görsel yüklenemedi'));
     img.src = src;
   });
+}
+async function readPhotoFile(file) {
+  if (!['image/png', 'image/jpeg', 'image/webp'].includes(file.type) || !file.size || file.size > 10 * 1024 * 1024) {
+    throw new Error('En fazla 10 MB boyutunda, boş olmayan bir JPEG, PNG veya WebP seç.');
+  }
+  try {
+    const data = await new Promise((resolve, reject) => {
+      const reader = new FileReader();
+      reader.onload = () => resolve(reader.result);
+      reader.onerror = () => reject(reader.error);
+      reader.onabort = () => reject(new Error('Dosya okuma tamamlanmadı.'));
+      reader.readAsDataURL(file);
+    });
+    await loadImage(data);
+    return data;
+  } catch (error) {
+    throw new Error('Fotoğraf açılamadı; dosya Foundry’ye gönderilmedi. Geçerli bir JPEG, PNG veya WebP ile tekrar dene.', { cause: error });
+  }
 }
 function svgToImage(svg) { return loadImage('data:image/svg+xml;charset=utf-8,' + encodeURIComponent(svg)); }
 function dataUrlToBlob(dataUrl) {
@@ -403,8 +427,8 @@ function kvkkModal() {
     title: 'Kişisel verilerin korunması',
     cls: 'kvkk',
     html: `<div class="kvkk-text">
-      <p>Canlı modda fotoğrafın ve Podcast anın, sana özel içerik üretmek için Microsoft Foundry’ye gönderilir. WebIQ yalnızca dönemi ve genel an türünü araştırır. Demo kayıtlı örnekleri kullanır.</p>
-      <p>Sonucu cihazına indirebilirsin. QR bağlantısı kişisel sonucunu barındırmaz. Kiosk ekranındaki deneyim bilgileri ana ekrana dönüldüğünde temizlenir.</p>
+      <p>Canlı modda fotoğrafın ve Podcast anın, sana özel içerik üretmek için Microsoft Foundry’ye gönderilir. Klasik Poz ekranında fotoğrafın yalnızca önizlemeyi onaylayıp Tasarımı başlat düğmesine bastığında gönderilir. WebIQ yalnızca dönemi ve genel an türünü araştırır. Demo kayıtlı örnekleri kullanır.</p>
+      <p>Sonucu cihazına indirebilirsin. QR paylaşımı üretimden ayrıdır; üretilen görsel ancak paylaşmayı seçersen yüklenir. Kiosk ekranındaki deneyim bilgileri ana ekrana dönüldüğünde temizlenir.</p>
       <p>Ayrıntılı aydınlatma metni ve başvuru hakların için standdaki ekip arkadaşlarımıza danışabilirsin.</p>
       <p class="fine">${icon('info')} Bu metin tasarım taslağıdır; nihai metin hukuk ekibince sağlanacaktır.</p>
     </div>`,
@@ -479,7 +503,7 @@ function brandLockup(size = '') {
   const partner = ev.partnerLogo
     ? `<img class="partner-logo" src="${esc(ev.partnerLogo)}" alt="${esc(ev.partnerName)}">`
     : `<span class="partner-word">${esc(ev.partnerName)}</span>`;
-  return `<div class="brand ${size}" role="img" aria-label="Microsoft ve ${esc(ev.partnerName)}">${msLogo()}<span class="ms-word">Microsoft</span><span class="brand-x">×</span>${partner}</div>`;
+  return `<div class="brand ${size}" role="img" aria-label="Microsoft ve ${esc(ev.partnerName)}">${msLogo()}<span class="ms-word">Microsoft</span>${partner}</div>`;
 }
 
 /* ==========================================================================
@@ -1399,6 +1423,7 @@ function labStudioArt() {
 function expArt(id) {
   if (id === 'photo') return photoStudioArt();
   if (id === 'podcast') return podcastArt();
+  if (id === 'invention') return inventionArt();
   return labStudioArt();
 }
 
@@ -1593,7 +1618,7 @@ const QR = (() => {
     applyMask(best); drawFormat(best);
     return { size, modules: M, version: ver, mask: best, ecl: eclName };
   }
-  function svg(text, { ecl = 'M', border = 2, fg = '#11112a', bg = '#ffffff' } = {}) {
+  function svg(text, { ecl = 'M', border = 4, fg = '#11112a', bg = '#ffffff' } = {}) {
     const q = encode(text, ecl);
     const n = q.size + border * 2;
     let d = '';
@@ -1608,6 +1633,11 @@ const QR = (() => {
   }
   return { encode, svg, _test: { rsDivisor, rsRemainder, formatBits, versionBits, rawModules, dataCodewords } };
 })();
+
+function shareQrHTML(url) {
+  try { return QR.svg(url); }
+  catch { return '<p class="qr-error" role="status">QR oluşturulamadı. Doğrudan bağlantıyı aç.</p>'; }
+}
 
 /* ==========================================================================
    Kanvas: demo portre, temsili (mock) çıktı görselleri, marka bandı
@@ -1707,8 +1737,24 @@ function burstPath(g, x, y, r1, r2, n) {
   g.closePath();
 }
 
+const partnerLogos = new Map();
+function loadPartnerLogo(src) {
+  if (!src) return null;
+  if (!partnerLogos.has(src)) {
+    partnerLogos.set(src, loadImage(src).catch(() => {
+      partnerLogos.delete(src);
+      console.warn('Etkinlik logosu yüklenemedi; görsel imzasında marka adı kullanılıyor.');
+      return null;
+    }));
+  }
+  return partnerLogos.get(src);
+}
+
 /* Marka bandı (tüm paylaşılabilir görsellerin altına) */
-function drawBrandBand(g, W, H, { title = '', sub = '' } = {}) {
+async function drawBrandBand(g, W, H, { title = '', sub = '' } = {}) {
+  const logo = await loadPartnerLogo(CONFIG.event.partnerLogo);
+  const logoWidth = logo ? Math.min(232, 24 * logo.naturalWidth / logo.naturalHeight) : 0;
+  const logoHeight = logo ? logoWidth * logo.naturalHeight / logo.naturalWidth : 0;
   g.save();
   const top = H - 200;
   const gr = g.createLinearGradient(0, top, 0, H);
@@ -1717,19 +1763,20 @@ function drawBrandBand(g, W, H, { title = '', sub = '' } = {}) {
   const x = 44;
   // sağdaki imza bloğunu önce ölç; başlık ve alt yazı ona çarpmadan sığsın
   const rx = W - 44, partner = CONFIG.event.partnerName, foot = `Microsoft AI ile üretildi · ${CONFIG.event.hashtag}`;
-  g.font = cfont(650, 27); const pw2 = g.measureText(partner).width, mw = g.measureText('Microsoft').width;
-  g.font = cfont(300, 27); const xw = g.measureText('  ×  ').width;
+  g.font = cfont(650, 27); const pw2 = logo ? logoWidth : g.measureText(partner).width, mw = g.measureText('Microsoft').width;
+  const msRight = rx - pw2 - 24;
   g.font = cfont(500, 20, '', FONT_T); const fw = g.measureText(foot).width;
-  const tAvail = rx - (36 + mw + xw + pw2) - 28 - x, sAvail = rx - fw - 28 - x;
+  const tAvail = msRight - mw - 36 - 28 - x, sAvail = rx - fw - 28 - x;
   g.textBaseline = 'alphabetic'; g.textAlign = 'left';
   let fs = 32; g.font = cfont(750, fs);
   while (g.measureText(title).width > tAvail && fs > 24) { fs -= 1; g.font = cfont(750, fs); }
   g.fillStyle = '#fff'; g.fillText(ellipsize(g, title, tAvail), x, H - 78);
   g.fillStyle = 'rgba(255,255,255,.78)'; g.font = cfont(500, 23, '', FONT_T); g.fillText(ellipsize(g, sub, sAvail), x, H - 45);
-  g.textAlign = 'right'; g.font = cfont(650, 27); g.fillStyle = '#fff'; g.fillText(partner, rx, H - 78);
-  g.font = cfont(300, 27); g.fillStyle = 'rgba(255,255,255,.55)'; g.fillText('  ×  ', rx - pw2, H - 78);
-  g.font = cfont(650, 27); g.fillStyle = '#fff'; g.fillText('Microsoft', rx - pw2 - xw, H - 78);
-  drawMSLogo(g, rx - pw2 - xw - mw - 36, H - 78 - 23, 25);
+  g.textAlign = 'right'; g.font = cfont(650, 27); g.fillStyle = '#fff';
+  if (logo) g.drawImage(logo, rx - logoWidth, H - 88 - logoHeight / 2, logoWidth, logoHeight);
+  else g.fillText(partner, rx, H - 78);
+  g.fillText('Microsoft', msRight, H - 78);
+  drawMSLogo(g, msRight - mw - 36, H - 78 - 23, 25);
   g.fillStyle = 'rgba(255,255,255,.72)'; g.font = cfont(500, 20, '', FONT_T); g.fillText(foot, rx, H - 45);
   g.restore();
 }
@@ -2002,13 +2049,13 @@ async function renderPhotoMock({ photo, product, theme, variation = 0 }) {
   const rnd = mulberry32(hashStr(theme.id + product.id) + variation * 7919);
   const fn = PHOTO_RENDERERS[theme.id] || PHOTO_RENDERERS.snowglobe;
   g.save(); g.imageSmoothingEnabled = theme.id !== 'blocky'; fn(g, W, H, img, product, pack, rnd, variation); g.restore();
-  drawBrandBand(g, W, H);
+  await drawBrandBand(g, W, H);
   return c.toDataURL('image/jpeg', 0.9);
 }
 async function composePhoto(aiDataUrl) {
   const W = 1080, H = 1350, c = makeCanvas(W, H), g = c.getContext('2d');
   coverDraw(g, await loadImage(aiDataUrl), 0, 0, W, H);
-  drawBrandBand(g, W, H);
+  await drawBrandBand(g, W, H);
   return c.toDataURL('image/jpeg', 0.9);
 }
 
@@ -2106,13 +2153,13 @@ async function renderPackaging(concept, { variation = 0 } = {}) {
   g.fillStyle = '#fff'; g.font = cfont(700, 40, 'italic');
   wrapLines(g, `“${concept.slogan}”`, 900, 2).forEach((l, i) => g.fillText(l, W / 2, 1110 + i * 48));
   g.restore();
-  drawBrandBand(g, W, H, { title: concept.name, sub: `Yeni ${CONFIG.event.productBrand} ${concept.baseName} konsepti` });
+  await drawBrandBand(g, W, H, { title: concept.name, sub: `Yeni ${CONFIG.event.productBrand} ${concept.baseName} konsepti` });
   return c.toDataURL('image/jpeg', 0.9);
 }
 async function composePack(aiDataUrl, concept) {
   const W = 1080, H = 1350, c = makeCanvas(W, H), g = c.getContext('2d');
   coverDraw(g, await loadImage(aiDataUrl), 0, 0, W, H);
-  drawBrandBand(g, W, H, { title: concept.name, sub: `“${concept.slogan}”` });
+  await drawBrandBand(g, W, H, { title: concept.name, sub: `“${concept.slogan}”` });
   return c.toDataURL('image/jpeg', 0.9);
 }
 
@@ -2121,46 +2168,155 @@ async function composePack(aiDataUrl, concept) {
    mock: cihaz üzerinde temsili sonuç · live: Microsoft Foundry + kendi servisleriniz
    ========================================================================== */
 const MAI = {
-  async request(path, body, api = 'mai/v1', signal) {
-    const multipart = body instanceof FormData;
+  async preparePhotoConnection(url, signal) {
+    const deadline = AbortSignal.timeout(45_000);
+    const waiting = signal ? AbortSignal.any([signal, deadline]) : deadline;
     try {
-      return await fetch(`${CONFIG.ai.endpoint}/${api}/${path}`, {
-        method: 'POST', credentials: 'omit', redirect: 'error',
-        headers: { 'api-key': CONFIG.ai.apiKey, ...(multipart ? {} : { 'Content-Type': 'application/json' }) },
-        body: multipart ? body : JSON.stringify(body),
-        signal: signal ? AbortSignal.any([signal, AbortSignal.timeout(120_000)]) : AbortSignal.timeout(120_000),
-      });
+      while (true) {
+        waiting.throwIfAborted();
+        if (globalThis.navigator?.onLine !== false) {
+          const probe = AbortSignal.timeout(3_000);
+          const checking = AbortSignal.any([waiting, probe]);
+          try {
+            // An opaque response confirms reachability, not CORS permission for the edit.
+            await fetch(url, {
+              method: 'HEAD', mode: 'no-cors', credentials: 'omit', cache: 'no-store',
+              referrerPolicy: 'no-referrer', signal: checking,
+            });
+            checking.throwIfAborted();
+            if (globalThis.navigator?.onLine !== false) return;
+          } catch (error) {
+            waiting.throwIfAborted();
+            if (!probe.aborted && error?.name !== 'TypeError') throw error;
+          }
+        }
+        await this.waitForRetry(2_000, waiting);
+      }
     } catch (error) {
       signal?.throwIfAborted();
-      throw new Error('Foundry bağlantısı kurulamadı. Uç noktayı, ağ bağlantısını ve CORS ayarlarını kontrol edin.', { cause: error });
+      if (!deadline.aborted) throw error;
+      throw new Error('Foundry bağlantı kontrolü 45 saniye içinde tamamlanamadı. Fotoğraf gönderilmedi. Ağ bağlantısı hazır olduğunda yeniden dene.');
     }
+  },
+  async request(path, body, api = 'mai/v1', signal, { read, retryThrottled = false, preparePhoto = false, onConnectionReady } = {}) {
+    signal?.throwIfAborted();
+    const url = `${CONFIG.ai.endpoint}/${api}/${path}`;
+    if (preparePhoto) {
+      await this.preparePhotoConnection(url, signal);
+      signal?.throwIfAborted();
+      onConnectionReady?.();
+    }
+    const multipart = body instanceof FormData;
+    const timeoutMs = path.startsWith('images/') ? 180_000 : 120_000;
+    const timeout = AbortSignal.timeout(timeoutMs);
+    const requestSignal = signal ? AbortSignal.any([signal, timeout]) : timeout;
+    const options = {
+      method: 'POST', credentials: 'omit', redirect: 'error',
+      headers: { 'api-key': CONFIG.ai.apiKey, ...(multipart ? {} : { 'Content-Type': 'application/json' }) },
+      body: multipart ? body : JSON.stringify(body),
+      signal: requestSignal,
+    };
+    const send = async () => {
+      requestSignal.throwIfAborted();
+      try { return await fetch(url, options); }
+      catch {
+        requestSignal.throwIfAborted();
+        if (preparePhoto) throw new Error('Foundry fotoğraf isteğinde tarayıcı yanıt alamadı. Üretimin başlayıp başlamadığı doğrulanamadı; istek otomatik tekrarlanmadı.');
+        if (globalThis.navigator?.onLine === false) throw new Error('İnternet bağlantısı kesildi. Bağlantın geri geldiğinde yeniden dene.');
+        throw new Error('Foundry bağlantısı kurulamadı; tarayıcı yanıt alamadı. Ağ bağlantısını ve CORS ayarlarını kontrol edip yeniden dene.');
+      }
+    };
+    try {
+      let response = await send();
+      if (retryThrottled && response.status === 429) {
+        const delay = this.retryAfter(response);
+        if (delay !== null && delay <= 15_000) {
+          await response.body?.cancel();
+          await this.waitForRetry(delay, requestSignal);
+          response = await send();
+        }
+      }
+      const result = read ? await read(response) : response;
+      requestSignal.throwIfAborted();
+      return result;
+    } catch (error) {
+      signal?.throwIfAborted();
+      if (timeout.aborted) throw new Error(`Foundry yanıtı ${timeoutMs / 60_000} dakika içinde tamamlanmadı (zaman aşımı). Biraz bekleyip yeniden dene.`);
+      throw error;
+    }
+  },
+  retryAfter(response) {
+    const milliseconds = response.headers.get('retry-after-ms')?.trim();
+    if (/^\d+$/.test(milliseconds || '')) return Number(milliseconds);
+    const value = response.headers.get('retry-after')?.trim();
+    if (!value) return null;
+    if (/^\d+$/.test(value)) return Number(value) * 1000;
+    if (!/^(?:Mon|Tue|Wed|Thu|Fri|Sat|Sun), \d{2} [A-Z][a-z]{2} \d{4} \d{2}:\d{2}:\d{2} GMT$/.test(value)) return null;
+    const date = Date.parse(value);
+    return Number.isFinite(date) ? Math.max(0, date - Date.now()) : null;
+  },
+  waitForRetry(delay, signal) {
+    signal?.throwIfAborted();
+    return new Promise((resolve, reject) => {
+      const stop = () => { clearTimeout(timer); reject(signal.reason); };
+      const timer = setTimeout(() => { signal?.removeEventListener('abort', stop); resolve(); }, delay);
+      signal?.addEventListener('abort', stop, { once: true });
+    });
   },
   async parse(r) {
     if (!r.ok) {
-      if (r.headers?.get('content-type')?.includes('application/json')) {
-        const failure = await r.json();
-        if (failure?.error?.code === 'content_safety_violation') throw new Error('Görsel servisi bu sahneyi güvenlik politikası nedeniyle reddetti (content_safety_violation). Üretim durduruldu.');
+      const status = `MAI isteği başarısız (${r.status}).`;
+      if (r.status === 429) throw new Error(`${status} Foundry istek sınırına ulaştı. Biraz bekleyip yeniden dene.`);
+      if (r.status === 503 || r.status === 504) throw new Error(`${status} Foundry geçici olarak yanıt veremiyor. Biraz bekleyip yeniden dene.`);
+      const failure = /[/+]json(?:[;\s]|$)/i.test(r.headers?.get('content-type') || '') ? await r.json().catch(() => null) : null;
+      const serviceError = failure?.error;
+      const code = typeof serviceError?.code === 'string' ? serviceError.code.toLowerCase().replace(/[_-]/g, '') : '';
+      // Classify known errors without displaying raw service text, which can include request details.
+      const detail = typeof serviceError?.message === 'string' ? serviceError.message : '';
+      if (code === 'contentsafetyviolation' || code === 'contentfilter' || /violated (?:mainline |imagegen )?safety policies/i.test(detail)) {
+        throw new Error(`${status} Görsel servisi bu sahneyi içerik güvenliği nedeniyle reddetti (content_safety_violation).`);
       }
-      throw new Error('MAI isteği başarısız (' + r.status + ')');
+      if (r.status === 401) throw new Error(`${status} API anahtarının aynı Foundry kaynağına ait olduğunu ve kaynakta anahtarla erişimin etkin olduğunu kontrol edin.`);
+      if (['deploymentnotfound', 'modelnotfound'].includes(code)) {
+        throw new Error(`${status} Foundry görsel dağıtımını bulamadı. Bağlantılar’da aynı kaynağın Deployments listesindeki tam dağıtım adını girin.`);
+      }
+      if (r.status === 404) {
+        throw new Error(`${status} Foundry görsel uç noktasını veya dağıtımı bulamadı. Kaynak adresini ve görsel düzenlemeyi destekleyen MAI dağıtımını Foundry’nin Deployments ekranından doğrulayın.`);
+      }
+      if (['invalidmodel', 'unsupportedmodel', 'modelnotsupported'].includes(code)) {
+        throw new Error(`${status} Bağlantılar’da kaynak adresini ve görsel modelinin Foundry’deki tam dağıtım adını kontrol edin.`);
+      }
+      if (r.status === 400) {
+        if (['invalidimage', 'invalidimageformat', 'invalidimagedimensions', 'invalidimagesize', 'unsupportedimageformat'].includes(code) ||
+            ['image', 'width', 'height'].includes(serviceError?.param) || /\b(?:image dimensions|unsupported image format|only 1 to 5 image files)\b/i.test(detail)) {
+          throw new Error(`${status} Foundry referans görselin biçimini, boyutunu veya sayısını kabul etmedi. Desteklenen bir JPEG ya da PNG ile deneyin.`);
+        }
+        throw new Error(`${status} Foundry görsel isteğini kabul etmedi. Görsel modeli alanında katalog adını değil, düzenlemeyi destekleyen dağıtımın tam adını kullanın.`);
+      }
+      throw new Error(status);
     }
-    const j = await r.json();
+    let j;
+    try { j = await r.json(); }
+    catch (error) {
+      throw new Error(error?.name === 'SyntaxError'
+        ? 'Foundry geçerli bir görsel yanıtı döndürmedi.'
+        : 'Foundry bağlantısı kesildi; görsel yanıtı tamamlanamadı.');
+    }
     const b64 = j && j.data && j.data[0] && j.data[0].b64_json;
     if (!b64) throw new Error('MAI yanıtında görsel yok');
     return 'data:image/png;base64,' + b64;
   },
   /* Metinden görsel: POST {endpoint}/mai/v1/images/generations (JSON) */
   async generate(prompt, width, height, signal) {
-    const r = await this.request('images/generations', { model: CONFIG.ai.imageDeployment, prompt, width, height }, undefined, signal);
-    return this.parse(r);
+    return this.request('images/generations', { model: CONFIG.ai.imageDeployment, prompt, width, height }, undefined, signal, { read: r => this.parse(r) });
   },
   /* Görselden görsel: POST {endpoint}/mai/v1/images/edits (multipart, en fazla 5 referans) */
-  async edit(prompt, blobs, signal) {
+  async edit(prompt, blobs, signal, { retryThrottled = false, preparePhoto = false, onConnectionReady } = {}) {
     const fd = new FormData();
     fd.append('model', CONFIG.ai.imageDeployment);
     fd.append('prompt', prompt);
     blobs.slice(0, 5).forEach((b, i) => fd.append('image', b, `ref${i + 1}.${b.type === 'image/png' ? 'png' : 'jpg'}`));
-    const r = await this.request('images/edits', fd, undefined, signal);
-    return this.parse(r);
+    return this.request('images/edits', fd, undefined, signal, { read: r => this.parse(r), retryThrottled, preparePhoto, onConnectionReady });
   },
 };
 const Chat = {
@@ -2210,28 +2366,91 @@ const Backend = {
 };
 
 /* ---------- Prompt şablonları (MAI) ---------- */
-function buildPhotoPrompt(p, t, variation) {
+function buildPhotoPrompt(t, variation, hasPackReference, product) {
   const snack = 'snack';
-  const characterStyle = t.id === 'blocky'
-    ? 'A friendly blocky voxel character with cubic forms, keeping the distinctive face and hairstyle recognizable.'
-    : t.id === 'popart'
-      ? 'A recognizable pop-art comic character with bold outlines and halftone shading.'
-      : 'A premium stylized 3D vinyl/clay character figurine of the reference person, with soft rounded facial proportions, subtle subsurface scattering and a cheerful natural smile. The character is a refined collectible toy, not a generic doll or a photorealistic replacement person.';
+  const identity = 'Reference image 1 defines the person: preserve their distinctive facial features, skin tone, hairline, hairstyle, facial hair, eyebrows, glasses if present and recognizable identity while applying the requested character style.';
+  const scene = t.prompt.replace(/\{product\}/g, snack).replace(/\{ingredient\}/g, snack);
+  const footer = 'Continue the scene naturally to every edge. Keep only the lowest 8% visually calm for the kiosk signature, without a solid blank strip or horizontal divider.';
+  if (t.id === 'snowglobe' || t.id === 'factory') {
+    const snow = t.id === 'snowglobe';
+    const cocoStar = product?.id === 'cocostar';
+    if (!hasPackReference) throw new Error(`${snow ? 'Kar Küresi' : 'Çikolata Fabrikası'} için seçilen ürünün gerçek ambalaj görseli gerekli.`);
+    return [
+      snow
+        ? 'Create one vertical 4:5 holiday campaign portrait. Frame the whole glass dome and its base around one recognizable 3D vinyl/clay figurine, visible from head to feet.'
+        : 'Create one vertical 4:5 campaign portrait of a recognizable 3D vinyl/clay master chocolatier, visible from head to feet. The held package is the foreground focus.',
+      identity,
+      'Reference image 2 is the exact selected snack package, not general inspiration. Preserve its proportions, orientation, colors, wrapper artwork, wordmark and logo. Keep a horizontal bar wrapper horizontal, not a square pouch. Ignore the white reference backdrop and light the package to match the scene.',
+      'Keep the original wrapper fully sealed with its ends intact. Do not tear, peel or redesign it, and do not show any unwrapped snack.',
+      'The figure holds the sealed package in one hand at chest height, with its front facing the camera. Grip an edge without covering the label or logo. The other hand rests naturally. Keep the whole pack and face sharp and unobstructed. One person and one package only. No added text or branding outside the wrapper.',
+      snow && (cocoStar
+        ? 'The figure wears a knitted scarf with wide alternating bands of vivid blue and deep green, matching the Coco Star wrapper in reference image 2. Use only these two colors on the scarf. Let one fringed end hang naturally without covering the face or package.'
+        : 'The figure wears a plain knit scarf.'),
+      scene,
+      !snow && cocoStar
+        ? 'Build the factory inside a sunlit tropical glasshouse with tall coconut palms rooted beside the walkway, their fronds behind the conveyor. Add a coconut prep station with split coconuts and subtle blue and green accents. The coconuts stay in the background; the sealed pack is the only product in the foreground.'
+        : '',
+      footer + (snow ? ' Keep the entire globe base above that area.' : ' Keep the sealed package and the chocolatier above that area.'),
+      variation ? `Variation ${variation}: vary only the background lights; keep the same sealed package and pose.` : '',
+    ].filter(Boolean).join(' ');
+  }
+  if (t.id === 'blocky') return [
+    hasPackReference
+      ? 'Product first: reference image 2 is the hero. Redraw the actual sealed wrapper as a sharp, dimensional package in the scene light. Preserve its exact shape, proportions, original orientation, colors, material, wrapper artwork, legible wordmark and logo. Ignore the white reference backdrop. Do not pixelate the wrapper or redesign the label.'
+      : 'Product first: use one simple, sealed, dimensional wrapper without branding or lettering.',
+    'In one vertical 4:5 image, set the package front-facing on a low foreground grass step. It fills roughly half the frame width. Keep its entire silhouette sharp, unobstructed and inside the frame; no hands or scenery in front of it.',
+    'Reference image 1 is for likeness only. Rebuild the entire person as one fully dressed 3D block character: a cuboid head, flat facial planes, square-pixel eyes and eyebrows, stepped block hair, a rectangular torso and block-shaped arms and hands. Translate their distinctive face, skin tone, hairstyle, facial hair and glasses if present into that same voxel style.',
+    'No realistic human face, pasted selfie, flat portrait texture on the head or unconverted body parts. Place the character slightly behind and beside the package, with the whole block head and upper body visible. Keep both the face and the product sharp.',
+    scene,
+    'One original character and one package only. Do not borrow game characters, skins, logos, UI or assets. The wrapper carries the only branding. No added captions or watermarks.',
+    footer + ' Keep the entire package above that area.',
+    variation ? `Variation ${variation}: vary background layout and daylight only. Keep the block character and foreground product layout.` : '',
+  ].filter(Boolean).join(' ');
+  const space = t.id === 'space';
+  const characterStyle = t.id === 'popart'
+    ? 'A recognizable pop-art comic character with bold outlines and halftone shading.'
+    : 'A premium stylized 3D vinyl/clay character figurine of the reference person, with soft rounded facial proportions, subtle subsurface scattering and a cheerful natural smile. The character is a refined collectible toy, not a generic doll or a photorealistic replacement person.';
   return [
     'Create a premium, joyful brand-campaign portrait, vertical 4:5, with the complete character visible from head to feet and enough space around both hands.',
-    'Reference image 1 defines the person: preserve their distinctive facial features, skin tone, hairline, hairstyle, facial hair, eyebrows, glasses if present and recognizable identity while applying the requested character style.',
+    identity,
     characterStyle,
-    p.image
-      ? t.id === 'blocky'
-        ? 'Reference image 2 is a pixelated reference of the snack package. Rebuild the held package as genuine low-resolution pixel art with visible square pixel clusters, a blocky silhouette and bitmap lettering. Keep the recognizable package proportions, main colors and brand layout, but simplify all details into discrete pixels. No photographic wrapper, smooth gradients, glossy foil, smooth curves or realistic product texture: the package must belong to the same voxel world as the character.'
-        : 'Reference image 2 is the snack package: preserve its exact silhouette, proportions, colors, logo and label layout. Adapt its surface shading to the scene without inventing or redesigning the branding.'
+    hasPackReference
+      ? 'Reference image 2 is the snack package: preserve its exact silhouette, proportions, colors, logo and label layout. Adapt its surface shading to the scene without inventing or redesigning the branding.'
       : 'Include one snack package in the scene.',
-    'Promotional pose: exactly one hand holds a single product package at chest level, with its front facing the camera, upright and clearly legible. The other hand points its index finger toward that package in a cheerful presenting gesture. Both hands and arms are clearly visible; fingers stay away from the logo and label. Natural wrists, coherent anatomy, no extra hands or fingers.',
-    t.prompt.replace(/\{product\}/g, snack).replace(/\{ingredient\}/g, snack),
-    'One character and one package only: no duplicate packs, additional people or added logos on clothing or scenery. Tasteful, brand-safe and family-friendly. No captions, slogans, speech bubbles or watermarks; text appears only on the reference package.',
-    'Continue the scene naturally to every edge. Keep only the lowest 8% visually calm for the kiosk signature, without a solid blank strip or horizontal divider. Keep the face, hands, package and feet above that area.',
+    'Promotional pose: exactly one hand holds a single product package at chest level, with its front facing the camera, ' +
+      (space ? 'in its original orientation and clearly legible.' : 'upright and clearly legible.') +
+      ' The other hand points its index finger toward that package in a cheerful presenting gesture. Both hands and arms are clearly visible; fingers stay away from the logo and label. Natural wrists, coherent anatomy, no extra hands or fingers.',
+    scene,
+    space ? `Reference image ${hasPackReference ? 3 : 2} is the four-color Microsoft symbol only. Reproduce it once, crisp and true to its original colors and proportions, printed directly on the upper left chest of the suit. No background box, badge border or wordmark. Keep hands, the package and suit hardware clear of the mark. The space scene remains fully rendered.` : '',
+    'One character and one package only: no duplicate packs or additional people. ' +
+      (space ? 'Apart from the package branding, the only logo is the one Microsoft symbol on the suit. ' : 'No added logos on clothing or scenery. ') +
+      'Tasteful, brand-safe and family-friendly. No captions, slogans, speech bubbles or watermarks;' +
+      (hasPackReference ? ' text appears only on the reference package.' : ' no invented lettering.'),
+    footer + ' Keep the face, hands, package and feet above that area.',
     variation ? `Variation ${variation}: vary the camera angle, lighting and color accent while keeping the same one-hand-holds, other-hand-points pose.` : '',
   ].filter(Boolean).join(' ');
+}
+async function cleanPhotoPackReference(src) {
+  try {
+    const pack = await loadImage(src);
+    // Keep the square edit reference used by the kiosk; keep native wrapper pixels when they fit.
+    const size = 1024, inset = 32;
+    const scale = Math.min(1, (size - 2 * inset) / Math.max(pack.naturalWidth, pack.naturalHeight));
+    const w = Math.max(1, Math.round(pack.naturalWidth * scale)), h = Math.max(1, Math.round(pack.naturalHeight * scale));
+    const c = makeCanvas(size, size), g = c.getContext('2d', { alpha: false });
+    g.fillStyle = '#ffffff';
+    g.fillRect(0, 0, size, size);
+    g.imageSmoothingQuality = 'high';
+    g.drawImage(pack, Math.floor((size - w) / 2), Math.floor((size - h) / 2), w, h);
+    return dataUrlToBlob(c.toDataURL('image/png'));
+  } catch (error) {
+    throw new Error('Ürünün ambalaj görseli hazırlanamadı. Görsel dosyasını kontrol edin.', { cause: error });
+  }
+}
+function spaceSuitLogoReference() {
+  const canvas = makeCanvas(1024, 1024);
+  drawMSLogo(canvas.getContext('2d'), 256, 256, 512);
+  return dataUrlToBlob(canvas.toDataURL('image/png'));
 }
 async function packagingLogoReference() {
   if (!CONFIG.event.productLogo) throw new Error('Laboratuvar için resmi ürün logosu ayarlanmamış.');
@@ -2313,7 +2532,7 @@ function mockConcept(base, flavors, moment, variation = 0) {
 const SavedSamples = {
   download(exp, theme) {
     const sample = sampleFor(exp === 'photo' ? 'photo-' + theme : exp);
-    return new URL(exp === 'podcast' ? sample.video : sample.path + '.jpg', document.baseURI).href;
+    return new URL(exp === 'podcast' ? sample.video : `${sample.path}.jpg`, document.baseURI).href;
   },
   async response(path, signal) {
     const response = await fetch(path, { cache: 'no-cache', signal });
@@ -2321,7 +2540,7 @@ const SavedSamples = {
     return response;
   },
   async image(id, signal) {
-    const blob = await (await this.response(sampleFor(id).path + '.jpg', signal)).blob();
+    const blob = await (await this.response(`${sampleFor(id).path}.jpg`, signal)).blob();
     signal?.throwIfAborted();
     if (!blob.type.startsWith('image/')) throw new Error('Kayıtlı örnek dosyası bir görsel değil.');
     return new Promise((resolve, reject) => {
@@ -2358,17 +2577,29 @@ const API = {
   photo: {
     async generate({ photo, product, theme, variation = 0 }, opts = {}) {
       if (API.live) {
+        opts.signal?.throwIfAborted();
         const size = CONFIG.ai.photoSize;
-        const refs = [dataUrlToBlob(await resizeDataUrl(photo || demoPortrait(), size.w, size.h))];
-        if (product.image) {
-          const pk = await photoPackImage(product, theme), c = makeCanvas(1024, 1024), cg = c.getContext('2d');
+        let selfie;
+        try {
+          selfie = dataUrlToBlob(await resizeDataUrl(photo || demoPortrait(), size.w, size.h));
+          if (!selfie.size) throw new Error('Fotoğraf verisi boş.');
+        } catch (error) {
+          throw new Error('Referans fotoğraf hazırlanamadı; Foundry’ye istek gönderilmedi. Fotoğrafı yeniden seç veya çek.', { cause: error });
+        }
+        const refs = [selfie];
+        if (product.image && ['snowglobe', 'factory', 'blocky', 'space'].includes(theme.id)) {
+          refs.push(await cleanPhotoPackReference(product.image));
+        } else if (product.image) {
+          const pk = await packImage(product), c = makeCanvas(1024, 1024), cg = c.getContext('2d');
           const iw = pk.naturalWidth || pk.width, ih = pk.naturalHeight || pk.height, s = Math.min(900 / iw, 900 / ih);
           cg.fillStyle = '#ffffff'; cg.fillRect(0, 0, 1024, 1024);
-          cg.imageSmoothingEnabled = theme.id !== 'blocky';
           cg.drawImage(pk, (1024 - iw * s) / 2, (1024 - ih * s) / 2, iw * s, ih * s);
           refs.push(dataUrlToBlob(c.toDataURL('image/png')));
         }
-        const ai = await MAI.edit(buildPhotoPrompt(product, theme, variation), refs, opts.signal);
+        const prompt = buildPhotoPrompt(theme, variation, refs.length > 1, product);
+        if (theme.id === 'space') refs.push(spaceSuitLogoReference());
+        opts.signal?.throwIfAborted();
+        const ai = await MAI.edit(prompt, refs, opts.signal, { retryThrottled: true, preparePhoto: true, onConnectionReady: opts.onConnectionReady });
         return composePhoto(ai);
       }
       if (!opts.fast) await API.wait(8200);
@@ -2424,15 +2655,19 @@ const API = {
   },
   share: {
     async publish(exp, image, meta = {}) {
-      if (API.live && exp !== 'podcast' && BlobShare.enabled) {
+      if (API.live && exp !== 'podcast') {
         if (!meta.uploadConsent) throw new Error('Azure paylaşımı için yüklemeyi onayla.');
-        return BlobShare.publish(image);
+        return PhotoSharing.publish(image);
       }
       if (API.live && CONFIG.ai.shareUploadUrl) {
         const r = await Backend.post(CONFIG.ai.shareUploadUrl, { image, meta: { exp, ...meta } });
-        return { id: uid(), url: r.url };
+        let url;
+        try { url = new URL(r?.url); }
+        catch { throw new Error('Paylaşım sunucusu geçerli bir görsel bağlantısı döndürmedi.'); }
+        if (!['http:', 'https:'].includes(url.protocol)) throw new Error('Paylaşım bağlantısı HTTP veya HTTPS olmalı.');
+        return { id: uid(), url: url.href };
       }
-      if (API.live) throw new Error('Paylaşım bağlantısı için Azure SAS ayarlarını gir. Sonucunu bu cihazdan indirebilirsin.');
+      if (API.live) throw new Error('Video paylaşımı için bir paylaşım sunucusu gerekir.');
       return { url: SavedSamples.download(exp, meta.theme), demo: true };
     },
   },
@@ -2476,7 +2711,7 @@ function ParticlePortrait(canvas, ctx, { src, palette }) {
     }
     ready = true;
   }).catch(() => {});
-  const L0 = 2.2, L1 = 1.9, L2 = 2.6, L3 = 2.2, L4 = 1.3, CYC = L2 + L3 + L4;
+  const L0 = 0.9, L1 = 1, L2 = 2.6, L3 = 2.2, L4 = 1.3, CYC = L2 + L3 + L4;
   const t0 = performance.now(); let frame = 0;
   ctx.raf((now) => {
     if (canvas.dataset.paused) return;
@@ -2588,11 +2823,12 @@ function FlaskViz(canvas, ctx, { colors, labels }) {
    Çekirdek: durum, yönlendirme, üst bar, boşta kalma, kamera, klavye,
    üretim (yükleme) ve sonuç görünümleri
    ========================================================================== */
-const STATE = { photo: {}, podcast: {}, lab: {}, lastShare: null };
+const STATE = { photo: {}, podcast: {}, lab: {}, invention: {}, lastShare: null };
 function resetState(exp) {
   if (!exp || exp === 'photo') STATE.photo = {};
   if (!exp || exp === 'podcast') STATE.podcast = {};
   if (!exp || exp === 'lab') STATE.lab = {};
+  if (!exp || exp === 'invention') STATE.invention = {};
   if (!exp) STATE.lastShare = null;
 }
 
@@ -2666,6 +2902,7 @@ const Topbar = {
   update(def) {
     const exp = def.exp && EXPS[def.exp];
     this.el.classList.toggle('is-hidden', !exp);
+    this.el.inert = !exp;
     if (!exp) return;
     if (Settings.fab) $('.tb-right', this.el).append(Settings.fab);
     const badge = $('[data-mode-label]', this.el);
@@ -2840,22 +3077,24 @@ function mountTips(el, ctx, count) {
 
 /* Üretim (yükleme) ekranı */
 const modelLabel = () => (API.live ? CONFIG.ai.modelLabel : `${CONFIG.ai.modelLabel} · demo`);
-function genViewHTML({ stages, etaSec, sticker = '', tips = [], cancelLabel = '' }) {
+const PHOTO_CONNECTION_LABEL = 'Foundry bağlantısı bekleniyor…';
+function genViewHTML({ stages, etaSec, sticker = '', tips = [], cancelLabel = '', preview, preparingTitle = '' }) {
   return `<div class="gen-layout">
     <div class="gen-left">
       <div class="eyebrow ai rise" style="--i:0">${icon('sparkle')} Yapay zekâ çalışıyor</div>
-      <h2 class="gen-title" aria-live="polite">${esc(stages[0])}</h2>
+      <h2 class="gen-title" aria-live="polite">${esc(preparingTitle || stages[0])}</h2>
       <ol class="gen-stages">${stages.map((s, i) => `<li class="gen-stage${i === 0 ? ' is-active' : ''}"><span class="st">${icon('check')}</span><span>${esc(s)}</span></li>`).join('')}</ol>
     </div>
     <div class="gen-portal rise" style="--i:1">
       <div class="portal-glow"></div><div class="portal-ring"></div>
-      <canvas class="gen-canvas" role="img" aria-label="Yapay zekâ tasarım animasyonu"></canvas>
+      ${preview ? `<img class="gen-preview" src="${esc(preview.src)}" alt="${esc(preview.alt)}">`
+        : '<canvas class="gen-canvas" role="img" aria-label="Yapay zekâ tasarım animasyonu"></canvas>'}
       ${sticker ? `<div class="portal-sticker">${sticker}</div>` : ''}
     </div>
     <div class="gen-right rise" style="--i:2">
       <div class="gen-meter"><svg viewBox="0 0 120 120" aria-hidden="true"><defs><linearGradient id="ringGrad" x1="0" y1="0" x2="1" y2="1"><stop offset="0" style="stop-color:var(--acc1)"/><stop offset="1" style="stop-color:var(--acc2)"/></linearGradient></defs><circle class="ring-bg" cx="60" cy="60" r="54"/><circle class="ring-fg" cx="60" cy="60" r="54" stroke="url(#ringGrad)"/></svg><div class="gen-pct" role="progressbar" aria-valuemin="0" aria-valuemax="100" aria-valuenow="0"><b>0</b><small>%</small></div></div>
       <div class="gen-model">${icon('cpu')}<span><small>Model</small><b>${esc(modelLabel())}</b></span></div>
-      <div class="gen-eta">Tahmini süre ~${etaSec} sn</div>
+      <div class="gen-eta"${preparingTitle ? ' hidden' : ''}>Tahmini süre ~${etaSec} sn</div>
     </div>
   </div>
   <div class="tips rise" style="--i:3">
@@ -2870,12 +3109,19 @@ function swapText(el, text) {
   el.classList.add('swap');
   setTimeout(() => { el.textContent = text; el.classList.remove('swap'); }, 260);
 }
-function runGenView(el, ctx, { stages, estimateMs, task, tipsCount, onRetry, getStage }) {
+function runGenView(el, ctx, { stages, estimateMs, task, tipsCount, onRetry, getStage, isPreparing, finishDelayMs = 1150 }) {
   mountTips(el, ctx, tipsCount);
   const title = $('.gen-title', el), items = $$('.gen-stage', el), fg = $('.ring-fg', el), pctB = $('.gen-pct b', el), pctBox = $('.gen-pct', el);
-  const C = 339.3, t0 = performance.now();
-  let p = 0, done = false, last = -1;
+  const C = 339.3;
+  let t0 = performance.now(), preparing = !!isPreparing, p = 0, done = false, last = -1;
   ctx.raf((now) => {
+    if (ctx.operationFailed) return false;
+    if (preparing) {
+      if (isPreparing()) return true;
+      preparing = false;
+      t0 = now;
+      $('.gen-eta', el).hidden = false;
+    }
     const t = (now - t0) / estimateMs;
     const target = done ? 1 : Math.min(0.95, 1 - Math.exp(-2.3 * t));
     p += (target - p) * (done ? 0.14 : 0.05);
@@ -2892,30 +3138,51 @@ function runGenView(el, ctx, { stages, estimateMs, task, tipsCount, onRetry, get
     return !(done && p > 0.999);
   });
   el.addEventListener('click', (e) => {
-    const b = e.target.closest('[data-act]'); if (!b) return;
-    if (b.dataset.act === 'gen-retry') { Sound.tap(); onRetry(); }
+    const b = e.target.closest('[data-act]'); if (!b || b.disabled || !ctx.alive) return;
+    if (b.dataset.act === 'gen-retry' && ctx.operationFailed) { b.disabled = true; Sound.tap(); onRetry(); }
     if (b.dataset.act === 'gen-home') { Sound.tap(); App.home(); }
   });
   return Promise.resolve().then(() => {
     return task();
   }).then(
-    (res) => { done = true; return ctx.sleep(1150).then(() => res); },
-    (err) => { console.error(err); if (ctx.alive) { Sound.error(); const cv = $('.gen-canvas', el); if (cv) cv.dataset.paused = '1'; $('.gen-error', el).classList.add('show'); } throw err; },
+    (res) => { done = true; return finishDelayMs ? ctx.sleep(finishDelayMs).then(() => res) : res; },
+    (err) => {
+      if (ctx.alive) {
+        ctx.operationFailed = true;
+        Sound.error();
+        const cv = $('.gen-canvas', el);
+        if (cv) cv.dataset.paused = '1';
+        const error = $('.gen-error', el);
+        if (err?.message) $('.lead', error).textContent = err.message;
+        error.classList.add('show');
+      }
+      throw err;
+    },
   );
 }
 
 /* Sonuç ekranı */
-function resultViewHTML({ img, downloadUrl = img, alt, hideImage = false, title = '', text = '', extra = '', regenLabel = 'Yeniden üret', revision = false, step = 4 }) {
+function resultViewHTML({ img, downloadUrl = img, alt, hideImage = false, title = '', text = '', extra = '', regenLabel = 'Yeniden üret', revision = false, step = 4, showShare = true, compactShare = false, demoNote = 'Demo Modu: kayıtlı örnek gösterilir; seçimler ve yeniden üretme bu görseli değiştirmez.' }) {
+  const photoUpload = API.live && !hideImage;
+  const qrHelp = API.live && (!hideImage || !CONFIG.ai.shareUploadUrl) ? 'Sonucunu bu cihazdan indirebilirsin.'
+    : `Telefonunun kamerasını QR koda tut; ${hideImage ? 'videon' : 'görselin'} açılsın, indir ya da paylaş.`;
   return `<div class="res-layout">
     ${hideImage ? '' : `<div class="res-frame"><img class="res-img" src="${img}" alt="${esc(alt)}"></div>`}
     <div class="res-side">
       <div class="eyebrow acc rise" style="--i:1">Adım ${step} · Sonuç</div>
       ${extra || `<h2 class="rise" style="--i:2">${title}</h2><p class="lead rise" style="--i:3">${text}</p>`}
-      ${API.live ? '' : '<p class="fine demo-sample-note">Demo Modu: kayıtlı gerçek örnek gösterilir; seçimler ve yeniden üretme bu görseli değiştirmez.</p>'}
-      <div class="qr-card rise" style="--i:4">
-        <div class="qr-box"><div class="spinner"></div></div>
-        <div class="qr-copy"><b>${icon('phone')} Telefonuna al</b><span>${!hideImage && API.live && BlobShare.enabled ? 'QR oluşturmak için üretilen görseli Azure’a yüklemeyi onayla. Linkteki ortak SAS okuma ve yükleme yetkisi taşır; linki bilenler aynı container’a dosya da yükleyebilir.' : API.live && !CONFIG.ai.shareUploadUrl ? 'Bu sonuç için telefon bağlantısı yok. Sonucunu bu cihazdan indirebilirsin.' : `Telefonunun kamerasını QR koda tut; ${hideImage ? 'videon' : 'görselin'} açılsın, indir ya da paylaş.`}</span><small class="qr-url">Bağlantı hazırlanıyor…</small>${!hideImage && API.live && BlobShare.enabled ? '<button class="btn btn-glass" data-act="publish">Azure’a yükle ve QR oluştur</button>' : ''}</div>
-      </div>
+      ${API.live ? '' : `<p class="fine demo-sample-note">${esc(demoNote)}</p>`}
+      ${showShare ? `<div class="qr-card${compactShare ? ' qr-card-compact' : ''} rise" style="--i:4">
+        <div class="qr-box"${compactShare ? ' hidden' : ''}>${compactShare ? '' : '<div class="spinner"></div>'}</div>
+        <div class="qr-copy">
+          <b>${icon('phone')} Telefonuna al</b><span>${qrHelp}</span>
+          <small class="qr-url" role="status"${compactShare ? ' id="invention-share-status"' : ''}>${compactShare ? 'Paylaşım kontrol ediliyor…' : 'Bağlantı hazırlanıyor…'}</small>
+          <a class="qr-link${compactShare ? ' btn btn-glass' : ''}" target="_blank" rel="noopener noreferrer" hidden>Bağlantıyı aç</a>
+          ${photoUpload ? compactShare
+            ? '<button type="button" class="btn btn-glass" data-share-action data-connection-settings aria-describedby="invention-share-status">Paylaşım ayarlarını aç</button>'
+            : '<button type="button" class="btn btn-glass" data-act="publish" hidden>Yükle ve QR oluştur</button>' : ''}
+        </div>
+      </div>` : ''}
       <div class="btn-row rise" style="--i:5">
         ${hideImage ? '' : `<a class="btn btn-lg btn-glass" href="${esc(downloadUrl)}" download="yildiz-ai.jpg">${icon('download')} Görseli indir</a>`}
         <button class="btn btn-lg btn-primary" data-act="regen">${icon('refresh')} ${API.live ? regenLabel : 'Örneği tekrar göster'}</button>
@@ -2923,49 +3190,95 @@ function resultViewHTML({ img, downloadUrl = img, alt, hideImage = false, title 
         <button class="btn btn-lg btn-glass" data-act="restart">${icon('restart')} Baştan başla</button>
       </div>
       ${revision && !API.live ? '<p class="fine">Revizyon için Demo Modunu kapatman gerekir.</p>' : ''}
-      <p class="fine rise" style="--i:6">${icon('shield')} ${esc(!hideImage && API.live && BlobShare.enabled ? BlobShare.retentionText : CONFIG.share.retentionText)}</p>
+      ${showShare && !compactShare ? `<p class="fine rise" style="--i:6">${icon('shield')} ${esc(CONFIG.share.retentionText)}</p>` : ''}
     </div>
   </div>`;
 }
-function mountResult(el, ctx, { exp, img, meta = {}, onRegen, colors }) {
+function mountResult(el, ctx, { exp, img, meta = {}, onRegen, colors, showShare = true }) {
   Sound.success();
   ctx.timeout(() => Confetti.burst(colors, { x: 0.32, y: 0.42 }), 380);
-  const upload = API.live && exp !== 'podcast' && BlobShare.enabled;
+  const photoUpload = API.live && exp !== 'podcast';
   STATE.lastShare = null;
-  const button = $('[data-act="publish"]', el);
+  const shareAction = $('[data-share-action]', el);
+  const button = shareAction || $('[data-act="publish"]', el);
+  const qrBox = $('.qr-box', el), statusText = $('.qr-url', el), link = $('.qr-link', el);
   let publishing = false;
+  const showShareAction = (status) => {
+    if (shareAction) {
+      shareAction.toggleAttribute('data-connection-settings', !status.available);
+      if (status.available) shareAction.dataset.act = 'publish';
+      else delete shareAction.dataset.act;
+    } else button.hidden = !status.available;
+    button.textContent = status.available
+      ? status.publicBlob ? 'Yükle ve QR oluştur' : 'Yükle ve süreli bağlantı oluştur'
+      : 'Paylaşım ayarlarını aç';
+  };
   const publish = async () => {
     if (publishing) return;
     publishing = true;
+    ctx.publishing = photoUpload;
+    const hadFocus = shareAction && document.activeElement === shareAction;
     if (button) button.disabled = true;
-    $('.qr-url', el).textContent = 'Bağlantı hazırlanıyor…';
+    statusText.textContent = 'Bağlantı hazırlanıyor…';
     try {
-      const sh = await API.share.publish(exp, img, { ...meta, uploadConsent: upload });
+      const sh = await API.share.publish(exp, img, { ...meta, uploadConsent: photoUpload });
       if (!ctx.alive) return;
       STATE.lastShare = { exp, img, url: sh.url, meta, demo: !!sh.demo };
-      $('.qr-box', el).innerHTML = QR.svg(sh.url, { ecl: 'M', border: 2 });
-      $('.qr-url', el).textContent = sh.blob ? `Görsel bağlantısı hazır · SAS bitişi: ${new Date(sh.expires).toLocaleString('tr-TR')}` : sh.url.replace(/^https?:\/\//, '') + (sh.demo ? '  ·  kayıtlı demo dosyası' : '');
+      qrBox.innerHTML = sh.localOnly ? icon('info') : shareQrHTML(sh.url);
+      statusText.textContent = sh.expires
+        ? `${sh.localOnly ? 'Bağlantı yalnızca bu cihazda açılır' : 'Görsel bağlantısı hazır'} · Bitiş: ${new Date(sh.expires).toLocaleString('tr-TR')}`
+        : sh.demo ? 'Kayıtlı demo dosyası' : sh.publicBlob ? 'Fotoğraf bağlantın hazır.' : 'Paylaşım bağlantısı hazır.';
+      if (shareAction) {
+        qrBox.hidden = sh.localOnly;
+        link.textContent = sh.localOnly ? 'Bu cihazda aç' : 'Bağlantıyı aç';
+      }
+      link.href = sh.url;
+      link.hidden = false;
       if (button) button.hidden = true;
+      if (hadFocus && [button, document.body].includes(document.activeElement)) link.focus({ preventScroll: true });
     } catch (error) {
-      console.error('Paylaşım bağlantısı hazırlanamadı:', error);
       if (!ctx.alive) return;
-      $('.qr-box', el).innerHTML = `<p class="fine" style="color:#555">${icon('info')} QR oluşturulamadı</p>`;
-      $('.qr-url', el).textContent = upload ? error.message : 'Paylaşım bağlantısı hazırlanamadı.';
-      if (button) { button.disabled = false; button.textContent = 'Yüklemeyi yeniden dene'; }
-    } finally { publishing = false; }
+      qrBox.innerHTML = icon('info');
+      statusText.textContent = photoUpload ? error.message : 'Paylaşım bağlantısı hazırlanamadı.';
+      if (shareAction) {
+        const status = await PhotoSharing.status();
+        if (!ctx.alive) return;
+        showShareAction(status);
+        if (status.available) button.textContent = 'Yüklemeyi yeniden dene';
+      } else if (button) button.textContent = 'Yüklemeyi yeniden dene';
+      if (button) button.disabled = false;
+      if (hadFocus && document.activeElement === document.body) button.focus({ preventScroll: true });
+    } finally { publishing = false; ctx.publishing = false; }
   };
   el.addEventListener('click', (e) => {
-    const b = e.target.closest('[data-act]'); if (!b) return;
+    const b = e.target.closest('[data-act]'); if (!b || !ctx.alive) return;
     if (b.dataset.act === 'regen') { Sound.tap(); onRegen(); }
     if (b.dataset.act === 'restart') { Sound.tap(); App.restartExp(exp); }
-    if (b.dataset.act === 'publish') publish();
+    if (b.dataset.act === 'publish' && !b.hidden && !b.disabled) publish();
   });
-  if (upload) {
-    $('.qr-box', el).innerHTML = icon('shield');
-    $('.qr-url', el).textContent = 'Henüz Azure’a yüklenmedi.';
+  if (!showShare) return;
+  if (photoUpload) {
+    if (!shareAction) qrBox.innerHTML = icon('shield');
+    let statusRequest = 0;
+    const refreshShare = async () => {
+      if (publishing || STATE.lastShare) return;
+      const request = ++statusRequest;
+      const status = await PhotoSharing.status();
+      if (!ctx.alive || request !== statusRequest || publishing || STATE.lastShare) return;
+      showShareAction(status);
+      $('.qr-copy > span', el).textContent = status.available
+        ? status.publicBlob ? PhotoSharing.publicNotice : 'Yalnızca üretilen görsel paylaşılır. Bağlantıyı bilenler süre dolana kadar bu görseli açabilir.'
+        : 'Sonucunu bu cihazdan indirebilirsin.';
+      statusText.textContent = status.available
+        ? status.localOnly ? 'Bu bağlantı yalnızca kiosk cihazında açılabilir.' : 'Henüz Azure’a yüklenmedi.'
+        : PhotoSharing.message(status.code);
+    };
+    document.addEventListener('kiosk-photo-sharing-changed', refreshShare);
+    ctx.cleanup(() => document.removeEventListener('kiosk-photo-sharing-changed', refreshShare));
+    refreshShare();
   } else if (API.live && !CONFIG.ai.shareUploadUrl) {
-    $('.qr-box', el).innerHTML = icon('info');
-    $('.qr-url', el).textContent = exp === 'podcast' ? 'Video paylaşımı için bir paylaşım sunucusu gerekir.' : 'Azure SAS girilmedi; telefon bağlantısı oluşturulmadı.';
+    qrBox.innerHTML = icon('info');
+    statusText.textContent = 'Video paylaşımı için bir paylaşım sunucusu gerekir.';
   } else publish();
 }
 
@@ -3010,6 +3323,14 @@ function expCardHTML(e, i) {
 SCREENS.home = {
   title: 'Ana ekran',
   render() {
+    if (Settings.pendingLive) return `<div class="home">
+      <header class="home-top">${brandLockup('lg')}<div class="home-mode-actions"></div></header>
+      <div class="home-hero">
+        <h1 class="hero-title">Canlı mod kilitli</h1>
+        <p class="hero-lead">Canlı moda dönmek için ayar parolanı gir.</p>
+        <button type="button" class="btn btn-primary" data-connection-settings>Canlı modu aç</button>
+      </div>
+    </div>`;
     return `<div class="home">
       <header class="home-top rise" style="--i:0">${brandLockup('lg')}<div class="home-mode-actions"><button type="button" class="live-chip" data-connection-settings aria-label="Bağlantı ayarlarını aç" data-mode="${CONFIG.ai.mode}"${API.live ? ' hidden' : ''}><span class="dot"></span><span data-mode-label>${modeLabel()}</span></button></div></header>
       <div class="home-hero">
@@ -3025,6 +3346,7 @@ SCREENS.home = {
   mount(el, ctx) {
     if (Settings.fab) $('.home-mode-actions', el).append(Settings.fab);
     const cards = $$('.exp-card:not(:disabled)', el);
+    if (!cards.length) return;
     let i = 0;
     const tick = () => { cards.forEach((c, k) => c.classList.toggle('is-attract', k === i % cards.length)); i++; };
     ctx.timeout(tick, 1500);
@@ -3033,6 +3355,11 @@ SCREENS.home = {
 };
 
 const photoStages = (p, t) => ['Pozun analiz ediliyor', `${t.name} sahnesi kuruluyor`, `${p.name} dokunuşları ekleniyor`, 'Işık ve renkler ayarlanıyor', 'Son rötuşlar yapılıyor'];
+const selectedPhotoTheme = () => byId(THEMES, STATE.photo.themeId);
+function photoPoseRedirect() {
+  if (!STATE.photo.productId) return 'photo.quiz';
+  return selectedPhotoTheme() ? null : 'photo.theme';
+}
 
 SCREENS['photo.quiz'] = {
   exp: 'photo', step: 1, title: 'Karakter sorusu',
@@ -3120,14 +3447,15 @@ SCREENS['photo.theme'] = {
   exp: 'photo', step: 2, title: 'Tema seçimi',
   guard: () => (STATE.photo.productId ? null : 'photo.quiz'),
   render() {
-    const p = byId(PRODUCTS, STATE.photo.productId), sel = STATE.photo.themeId;
+    const p = byId(PRODUCTS, STATE.photo.productId);
+    const sel = selectedPhotoTheme()?.id;
     return `<div class="scr-head">
       <div class="eyebrow acc rise">Adım 2 · Sahneni seç</div>
       <h2 class="rise" style="--i:1">Hikâyen hangi dünyada geçsin?</h2>
-      <p class="lead rise" style="--i:2">${API.live ? `Yapay zekâ seni seçtiğin sahneye, ${esc(CONFIG.event.productBrand + ' ' + p.name)} ile birlikte yerleştirecek.` : 'Demo Modu, seçtiğin temanın daha önce üretilmiş gerçek örneğini gösterir.'}</p>
+      <p class="lead rise" style="--i:2">${API.live ? `Yapay zekâ seni seçtiğin sahneye, ${esc(CONFIG.event.productBrand + ' ' + p.name)} ile birlikte yerleştirecek.` : 'Demo Modu seçtiğin temanın kayıtlı örneğini gösterir.'}</p>
     </div>
     <div class="grid-3 theme-grid${sel ? ' has-selection' : ''}">${THEMES.map((t, i) => `
-      <button class="choice theme-card rise${sel === t.id ? ' is-selected' : ''}" style="--i:${3 + i}" data-theme="${t.id}">
+      <button type="button" class="choice theme-card rise${sel === t.id ? ' is-selected' : ''}" style="--i:${3 + i}" data-theme="${t.id}" aria-pressed="${sel === t.id}">
         <div class="theme-art">${themeArt(t.id)}</div>
         <span class="check">${icon('check')}</span>
         <div class="theme-meta"><h3>${esc(t.name)}</h3><p>${esc(t.desc)}</p></div>
@@ -3135,7 +3463,7 @@ SCREENS['photo.theme'] = {
     </div>
     <div class="scr-foot between">
       <div class="sel-summary rise" style="--i:9"><div class="mini-pack">${packSVG(p)}</div><span><small>Lezzet ruhun</small><b>${esc(p.name)}</b></span></div>
-      <button class="btn btn-lg btn-primary" data-act="next"${sel ? '' : ' disabled'}>Poz vermeye geç ${icon('arrowRight')}</button>
+      <button type="button" class="btn btn-lg btn-primary" data-act="next"${sel ? '' : ' disabled'}>Poz vermeye geç ${icon('arrowRight')}</button>
     </div>`;
   },
   mount(el) {
@@ -3143,29 +3471,44 @@ SCREENS['photo.theme'] = {
     el.addEventListener('click', (e) => {
       const b = e.target.closest('button[data-theme]');
       if (b) {
-        $$('button[data-theme]', el).forEach((x) => x.classList.toggle('is-selected', x === b));
+        $$('button[data-theme]', grid).forEach((x) => {
+          x.classList.toggle('is-selected', x === b);
+          x.setAttribute('aria-pressed', String(x === b));
+        });
         grid.classList.add('has-selection');
         STATE.photo.themeId = b.dataset.theme;
         next.disabled = false;
         Sound.select();
         return;
       }
-      if (e.target.closest('[data-act="next"]') && STATE.photo.themeId) { Sound.tap(); App.go('photo.camera'); }
+      if (e.target.closest('[data-act="next"]') && !next.disabled && STATE.photo.themeId) {
+        Sound.tap();
+        App.go('photo.camera');
+      }
     });
   },
 };
 
 function createCameraScreen(exp = 'photo') {
-  const theater = exp === 'podcast', state = () => STATE[exp];
+  const theater = exp === 'podcast', factory = exp === 'invention', state = () => STATE[exp];
   return {
-  exp, step: theater ? 4 : 3, title: theater ? 'Zaman yolculuğu selfien' : 'Fotoğraf çekimi',
+  exp, step: theater || factory ? 4 : 3, title: theater ? 'Zaman yolculuğu selfien' : 'Fotoğraf çekimi',
   guard: () => theater
     ? (!state().product ? 'podcast.product' : !state().era?.start ? 'podcast.era' : !state().moment ? 'podcast.moment' : null)
-    : (!state().productId ? 'photo.quiz' : !state().themeId ? 'photo.theme' : null),
+    : factory ? inventionRedirect() : photoPoseRedirect(),
   render() {
-    const p = theater ? state().product : photoDisplayProduct(), t = theater ? null : byId(THEMES, state().themeId);
+    const picks = factory ? inventionPicks(state()) : null;
+    const p = factory ? picks.base : theater ? state().product : photoDisplayProduct();
+    const effect = factory ? picks.power.name : theater ? state().era.name : selectedPhotoTheme().name;
+    const approvalLabel = factory ? API.live ? 'İcadımı oluştur' : 'Demo icadımı göster'
+      : theater ? 'Selfieni kullan' : API.live ? 'Tasarımı başlat' : 'Örnek sonucu göster';
+    const consent = !API.live ? factory ? 'Demo kamera açmaz ve kişisel fotoğraf kullanmaz.' : 'Demo Modu kayıtlı örnek fotoğrafı kullanır; kameraya erişilmez.'
+      : theater ? 'Devam ederek selfienin anındaki halini üretmek için Microsoft Foundry’de işlenmesini kabul edersin.'
+      : factory ? 'Fotoğraf bu cihazda önizlenir. Yalnızca İcadımı oluştur düğmesine bastığında Microsoft Foundry’ye gönderilir. QR paylaşımı ayrı onay ister.'
+      : 'Fotoğrafın, Tasarımı başlat düğmesine basana kadar gönderilmez. Onayladığında yalnızca tasarım için Microsoft Foundry’de işlenir.';
     return `<div class="cam-layout">
       <div class="cam-frame rise">
+        ${factory && !API.live ? `<div class="cam-state invention-demo-guide">${icon('camera')}<h3>Demo Modu</h3><p>Kamera açılmaz. Sonuçta temsili bir sahne göreceksin.</p></div>` : ''}
         <video playsinline muted autoplay></video>
         <img class="cam-shot" alt="${API.live ? 'Çektiğin fotoğraf' : 'Kayıtlı örnek fotoğraf'}">
         <div class="cam-guide">${cameraGuideSVG()}</div>
@@ -3174,47 +3517,60 @@ function createCameraScreen(exp = 'photo') {
         <div class="cam-count" aria-live="assertive"></div>
         <div class="cam-flash"></div>
         <div class="cam-state loading"><div class="spinner"></div><p>Kamera açılıyor…</p></div>
-        <div class="cam-state error">${icon('camera')}<h3>Kameraya ulaşılamadı</h3><p>Kamera izni verilmemiş ya da cihaz bağlı değil. Tekrar deneyebilir ya da örnek bir fotoğrafla devam edebilirsin.</p></div>
+        <div class="cam-state error">${icon('camera')}<h3>Kameraya ulaşılamadı</h3><p>Kamera izni verilmemiş ya da cihaz bağlı değil. ${factory ? 'Kamerayı kontrol edip tekrar dene.' : 'Tekrar deneyebilir ya da örnek bir fotoğrafla devam edebilirsin.'}</p></div>
       </div>
       <div class="cam-side">
-        <div class="eyebrow acc rise" style="--i:1">Adım ${theater ? '4 · Selfieni çek' : '3 · Pozunu ver'}</div>
-        <h2 class="rise" style="--i:2">${theater ? 'Anının kahramanı sensin!' : 'Gülümse, yıldız sensin!'}</h2>
+        <div class="eyebrow acc rise" style="--i:1">Adım ${factory ? '4 · Fotoğraf' : theater ? '4 · Selfieni çek' : '3 · Pozunu ver'}</div>
+        <h2 class="rise" style="--i:2">${factory ? 'Şimdi sıra mucitte!' : theater ? 'Anının kahramanı sensin!' : 'Gülümse, yıldız sensin!'}</h2>
         <ul class="tip-list rise" style="--i:3">
-          <li>${icon('user')} ${theater ? 'Kadrajda yalnızca sen ol' : 'Belden yukarın kadrajda olsun'}</li>
+          <li>${icon('user')} ${theater || factory ? 'Kadrajda yalnızca sen ol' : 'Belden yukarın kadrajda olsun'}</li>
           <li>${icon('sun')} Yüzün ışığa dönük olsun</li>
-          <li>${icon('sparkle')} ${theater ? 'Seçtiğin dönemdeki halini canlandıracağız' : 'İstersen ürünü eline al, pozunu ver'}</li>
+          <li>${icon('sparkle')} ${factory ? 'Seçtiğin süper gücün sahnesinde icadınla birlikte poz ver' : theater ? 'Seçtiğin dönemdeki halini canlandıracağız' : 'İstersen ürünü eline al, pozunu ver'}</li>
         </ul>
-        <div class="chip-row rise" style="--i:4"><span class="chip">${icon('star')} ${esc(p.name)}</span><span class="chip">${icon('sparkle')} ${esc(theater ? state().era.name : t.name)}</span></div>
+        <div class="chip-row rise" style="--i:4"><span class="chip">${icon('star')} ${esc(p.name)}</span><span class="chip">${icon('sparkle')} ${esc(effect)}</span></div>
         <div class="cam-actions live rise" style="--i:5">
           <button class="shutter" data-act="shoot" aria-label="Fotoğrafı çek"><span>${icon('camera')}</span></button>
           <div class="shutter-label"><b>Fotoğrafı çek</b><span>3 saniyelik geri sayım başlar</span></div>
         </div>
         <div class="cam-actions review">
-          <button class="btn btn-lg btn-glass" data-act="retake">${icon('restart')} Tekrar çek</button>
-          <button class="btn btn-lg btn-ai" data-act="start">${icon('sparkle')} ${theater ? 'Selfieni kullan' : 'Tasarımı başlat'}</button>
+          ${!factory || API.live ? `<button class="btn btn-lg btn-glass" data-act="retake">${icon('restart')} Tekrar çek</button>` : ''}
+          <button class="btn btn-lg btn-ai" data-act="start" aria-describedby="${exp}-capture-consent">${icon('sparkle')} ${approvalLabel}</button>
         </div>
         <div class="cam-actions error">
           <button class="btn btn-lg btn-glass" data-act="retry">${icon('refresh')} Tekrar dene</button>
-          <button class="btn btn-lg btn-primary" data-act="demo">${icon('user')} Örnek fotoğrafla devam et</button>
+          ${factory ? '' : `<button class="btn btn-lg btn-primary" data-act="demo">${icon('user')} Örnek fotoğrafla devam et</button>`}
         </div>
-        <p class="consent rise" style="--i:6">${API.live ? (theater ? 'Devam ederek selfienin anındaki halini üretmek için Microsoft Foundry’de işlenmesini kabul edersin.' : 'Devam ederek fotoğrafının yalnızca bu tasarımı üretmek için işlenmesini kabul edersin.') : 'Demo Modu kayıtlı örnek fotoğrafı kullanır; kameraya erişilmez.'} <button class="link-btn inline" data-act="kvkk">Aydınlatma metni</button></p>
+        ${factory ? '<div><button type="button" class="btn btn-glass" data-act="invention-photo-back">Geri</button></div>' : ''}
+        <p class="consent rise" style="--i:6"><span id="${exp}-capture-consent">${consent}</span> <button class="link-btn inline" data-act="kvkk">Aydınlatma metni</button></p>
       </div>
     </div>`;
   },
   mount(el, ctx) {
     const selfie = state();
     el.classList.add('cam-scr');
+    if (factory) el.classList.toggle('invention-camera-demo', !API.live);
     const video = $('video', el), shot = $('.cam-shot', el), cnt = $('.cam-count', el), flash = $('.cam-flash', el);
     const set = (s) => { el.dataset.state = s; };
+    const showPhoto = data => {
+      selfie.photo = data;
+      selfie.estimatedAge = null; selfie.currentAge = null; selfie.age = null;
+      shot.src = data;
+      set('review');
+    };
+    const continueWithPhoto = () => {
+      selfie.variation = 0;
+      App.go(factory ? 'invention.gen' : theater ? 'podcast.age' : 'photo.gen');
+    };
     const fail = error => {
       console.error('Kamera kullanılamadı:', error);
       if (!ctx.alive) return;
       const text = $('.cam-state.error p', el);
-      if (text) text.textContent = `${error.message} Tarayıcı izinlerini kontrol et; tekrar deneyebilir veya örnek fotoğrafı açıkça seçebilirsin.`;
+      if (text) text.textContent = `${error.message} ${factory ? 'Tarayıcı izinlerini ve kamerayı kontrol edip tekrar dene.' : 'Tarayıcı izinlerini kontrol et; tekrar deneyebilir veya örnek fotoğrafı açıkça seçebilirsin.'}`;
       set('error');
     };
     const start = () => {
       if (!API.live) {
+        if (factory) { set('review'); return; }
         selfie.photo = demoPortrait(); shot.src = selfie.photo; set('review');
         return;
       }
@@ -3246,7 +3602,7 @@ function createCameraScreen(exp = 'photo') {
         const data = Camera.capture(video);
         if (!data) throw new Error('Kamera henüz fotoğraf çekmeye hazır değil.');
         cnt.textContent = ''; flash.classList.remove('go'); void flash.offsetWidth; flash.classList.add('go'); Sound.shutter();
-        selfie.photo = data; selfie.estimatedAge = null; selfie.currentAge = null; selfie.age = null; shot.src = data; set('review');
+        showPhoto(data);
         Camera.stop();
       } catch (error) {
         cnt.textContent = '';
@@ -3257,14 +3613,21 @@ function createCameraScreen(exp = 'photo') {
       }
     };
     el.addEventListener('click', (e) => {
-      const a = e.target.closest('[data-act]'); if (!a) return;
+      const a = e.target.closest('[data-act]'); if (!a || !ctx.alive) return;
       const act = a.dataset.act;
       if (act === 'shoot' && el.dataset.state === 'live') shoot();
-      else if (act === 'retake') { Sound.tap(); selfie.photo = null; selfie.estimatedAge = null; selfie.currentAge = null; selfie.age = null; if (Camera.stream) set('live'); else start(); }
-      else if (act === 'start' && el.dataset.state === 'review' && selfie.photo) { Sound.tap(); selfie.variation = 0; App.go(theater ? 'podcast.age' : 'photo.gen'); }
-      else if (act === 'retry') { Sound.tap(); start(); }
-      else if (act === 'demo') { Sound.tap(); selfie.photo = demoPortrait(); selfie.estimatedAge = null; selfie.currentAge = null; selfie.age = null; shot.src = selfie.photo; set('review'); }
-      else if (act === 'kvkk') { Sound.tap(); kvkkModal(); }
+      else if (factory && act === 'invention-photo-back') { Sound.tap(); selfie.photo = null; App.go('invention.power'); }
+      else if (act === 'retake' && el.dataset.state === 'review') {
+        Sound.tap(); selfie.photo = null; selfie.estimatedAge = null; selfie.currentAge = null; selfie.age = null;
+        if (factory) shot.removeAttribute('src');
+        if (Camera.stream) set('live'); else start();
+      }
+      else if (act === 'start' && el.dataset.state === 'review' && (selfie.photo || (factory && !API.live))) { Sound.tap(); continueWithPhoto(); }
+      else if (act === 'retry' && el.dataset.state === 'error') { Sound.tap(); start(); }
+      else if (!factory && act === 'demo' && el.dataset.state === 'error') {
+        Sound.tap();
+        showPhoto(demoPortrait());
+      } else if (act === 'kvkk') { Sound.tap(); kvkkModal(); }
     });
   },
   };
@@ -3273,18 +3636,26 @@ SCREENS['photo.camera'] = createCameraScreen();
 
 SCREENS['photo.gen'] = {
   exp: 'photo', step: 4, noIdle: true, title: 'Yapay zekâ tasarlıyor',
-  guard: () => (!STATE.photo.productId ? 'photo.quiz' : !STATE.photo.themeId ? 'photo.theme' : !STATE.photo.photo ? 'photo.camera' : null),
+  guard: () => photoPoseRedirect() || (!STATE.photo.photo ? 'photo.camera' : null),
   render(ctx) {
-    const p = photoDisplayProduct(), t = byId(THEMES, STATE.photo.themeId);
+    const p = photoDisplayProduct(), t = selectedPhotoTheme();
     ctx.tips = tipsFor('photo');
-    return genViewHTML({ stages: photoStages(p, t), etaSec: API.live ? 20 : 10, sticker: packSVG(p), tips: ctx.tips });
+    return genViewHTML({ stages: photoStages(p, t), etaSec: API.live ? 20 : 10, sticker: packSVG(p), tips: ctx.tips,
+      preparingTitle: API.live ? PHOTO_CONNECTION_LABEL : '' });
   },
   mount(el, ctx) {
-    const s = STATE.photo, p = photoDisplayProduct(), t = byId(THEMES, s.themeId);
+    const s = STATE.photo, p = photoDisplayProduct(), t = selectedPhotoTheme();
+    const controller = new AbortController();
+    let connecting = API.live;
+    ctx.cleanup(() => controller.abort());
     ParticlePortrait($('.gen-canvas', el), ctx, { src: s.photo, palette: t.palette });
     runGenView(el, ctx, {
       stages: photoStages(p, t), estimateMs: API.live ? 20000 : 9500, tipsCount: ctx.tips.length, onRetry: () => App.go('photo.gen'),
-      task: () => API.photo.generate({ photo: s.photo, product: p, theme: t, variation: s.variation || 0 }),
+      finishDelayMs: 0,
+      isPreparing: connecting ? () => connecting : undefined,
+      task: () => API.photo.generate({ photo: s.photo, product: p, theme: t, variation: s.variation || 0 }, {
+        signal: controller.signal, onConnectionReady: () => { connecting = false; },
+      }),
     }).then((img) => { if (!ctx.alive) return; s.result = img; App.go('photo.result'); }).catch(() => {});
   },
 };
@@ -3293,16 +3664,17 @@ SCREENS['photo.result'] = {
   exp: 'photo', step: 4, title: 'Sonuç',
   guard: () => (STATE.photo.result ? null : 'photo.quiz'),
   render() {
-    const s = STATE.photo, p = photoDisplayProduct(), t = byId(THEMES, s.themeId);
+    const s = STATE.photo, p = photoDisplayProduct(), t = selectedPhotoTheme();
     return resultViewHTML({
       img: s.result, alt: `${t.name} temasında, ${p.name} ile yapay zekâ anı fotoğrafı`,
       downloadUrl: API.live ? s.result : SavedSamples.download('photo', t.id),
       title: 'Tatlı anın hazır!',
-      text: API.live ? `${esc(t.name)} sahnesinde, ${esc(CONFIG.event.productBrand + ' ' + p.name)} ile sen. Beğenmezsen yeniden üret; beğendiysen hemen telefonuna al.` : `${esc(t.name)} temasının ${esc(CONFIG.event.productBrand + ' ' + p.name)} ile daha önce oluşturulmuş örneği.`,
+      text: API.live ? `${esc(t.name)} sahnesinde, ${esc(CONFIG.event.productBrand + ' ' + p.name)} ile sen. Beğenmezsen yeniden üret; beğendiysen hemen telefonuna al.`
+        : `${esc(t.name)} temasının ${esc(CONFIG.event.productBrand + ' ' + p.name)} ile daha önce oluşturulmuş örneği.`,
     });
   },
   mount(el, ctx) {
-    const s = STATE.photo, p = photoDisplayProduct(), t = byId(THEMES, s.themeId);
+    const s = STATE.photo, p = photoDisplayProduct(), t = selectedPhotoTheme();
     mountResult(el, ctx, {
       exp: 'photo', img: s.result, meta: { product: p.id, theme: t.id },
       colors: [p.colors[0], p.colors[2], '#ffd166', '#ffffff', '#ff4d6d'],
@@ -3603,7 +3975,11 @@ SCREENS['lab.revision.gen'] = {
   guard: () => (API.live && STATE.lab.revision ? null : 'lab.result'),
   render(ctx) {
     ctx.tips = tipsFor('lab');
-    return genViewHTML({ stages: ['Revizyon isteği değerlendiriliyor', 'Mevcut tasarım düzenleniyor', 'Son dokunuşlar yapılıyor'], etaSec: 20, tips: ctx.tips, cancelLabel: 'Eski tasarıma dön' }) +
+    return genViewHTML({
+      stages: ['Revizyon isteği değerlendiriliyor', 'Mevcut tasarım düzenleniyor', 'Son dokunuşlar yapılıyor'],
+      etaSec: 20, tips: ctx.tips, cancelLabel: 'Eski tasarıma dön',
+      preview: { src: STATE.lab.revision.image, alt: 'Düzenlenen mevcut ambalaj tasarımı' },
+    }) +
       '<div class="scr-foot"><button class="btn" data-act="cancel-revision">Durdur ve eski tasarıma dön</button></div>';
   },
   mount(el, ctx) {
@@ -3800,15 +4176,19 @@ const Samples = {
 function modeLabel() { return API.live ? '' : 'Demo Modu'; }
 
 const Settings = {
-  el: null, fab: null, openConnection: null,
+  el: null, fab: null, openConnection: null, pendingLive: false,
   get open() { return !!this.el?.open || !!this.shared?.open; },
+  get busy() { return !!App.cur?.def.noIdle && !App.cur.ctx?.operationFailed; },
   init() {
     if (this.el) return;
     this.fab = document.createElement('button');
+    this.fab.type = 'button';
     this.fab.className = 'settings-fab';
     this.fab.innerHTML = icon('settings');
-    this.fab.setAttribute('aria-label', 'Open settings');
-    this.fab.title = 'Settings';
+    this.fab.setAttribute('aria-label', 'Ayarları aç');
+    this.fab.setAttribute('aria-haspopup', 'dialog');
+    this.fab.setAttribute('aria-expanded', 'false');
+    this.fab.title = 'Ayarlar';
     this.el = document.createElement('dialog');
     this.el.id = 'kiosk-settings';
     this.el.className = 'settings-panel';
@@ -3820,28 +4200,41 @@ const Settings = {
         <button class="settings-item" data-settings="mode">${icon('key')}<span class="settings-copy"><b>Bağlantı ve arayüz</b><small>Demo, Foundry ve anlatıcı ayarları</small></span></button>
         <p class="settings-note" id="settings-busy" hidden>Mod değişikliği, devam eden işlem tamamlandıktan sonra kullanılabilir.</p>
         <a class="settings-item" href="samples.html">${icon('grid')}<span class="settings-copy"><b>Örnek tasarımlar</b><small>Fotoğraf ve ambalaj galerisini keşfet</small></span>${icon('arrowRight')}</a>
-        <a class="settings-item" href="copilot/">${icon('sparkle')}<span class="settings-copy"><b>Copilot</b><small>Üç deneyimi sohbet içinde kullan</small></span>${icon('arrowRight')}</a>
+        <button type="button" class="settings-item" data-settings="copilot">${icon('sparkle')}<span class="settings-copy"><b>Copilot</b><small>Deneyimleri sohbet içinde kullan</small></span>${icon('arrowRight')}</button>
       </div>`;
     document.body.append(this.fab, this.el);
-    this.fab.addEventListener('click', () => this.openShared());
+    this.fab.addEventListener('click', () => this.openShared('general', this.fab));
     document.addEventListener('click', event => {
-      if (event.target.closest('[data-connection-settings]')) this.openShared('connections');
+      const opener = event.target.closest('[data-connection-settings]');
+      if (opener) this.openShared('connections', opener);
     });
     window.addEventListener('message', event => {
       const frame = this.shared?.querySelector('iframe');
       if (event.origin !== location.origin || event.source !== frame?.contentWindow) return;
-      if (event.data?.type === 'kiosk-settings-interface' && event.data.interface === 'copilot' && FoundrySettings.loadInterface() === 'copilot') {
-        location.assign('copilot/?ui=chat');
+      const { type, launch } = event.data || {};
+      if (type === 'kiosk-settings-interface' && OperatorVault.unlocked && event.data.interface === 'copilot' && FoundrySettings.loadInterface() === 'copilot') {
+        this.openCopilot();
         return;
       }
-      if (event.data?.type !== 'kiosk-settings-close') return;
-      this.shared.close();
-      frame.remove();
-      Idle.reset();
-      if (event.data.launch) {
-        if (FoundrySettings.loadInterface() === 'copilot') location.assign('copilot/?ui=chat');
-        else location.reload();
+      if (type === 'kiosk-photo-sharing-changed' && OperatorVault.unlocked) {
+        document.dispatchEvent(new Event(type));
+        return;
       }
+      if (type !== 'kiosk-settings-close' && type !== 'kiosk-settings-unlocked') return;
+      if ((launch || type === 'kiosk-settings-unlocked') && OperatorVault.unlocked) {
+        try {
+          const wasLive = API.live;
+          FoundrySettings.restoreMode();
+          if (launch || API.live !== wasLive) {
+            if (Settings.pendingLive && (API.live || FoundrySettings.loadMode() === 'mock')) {
+              Settings.pendingLive = false;
+              this.sharedOpener = this.fab;
+            }
+            App.home();
+          }
+        } catch { Toast.show('Kayıtlı bağlantı uygulanamadı. Ayarlar’dan bağlantını kontrol et.'); }
+      }
+      if (type === 'kiosk-settings-close') this.closeShared();
     });
     this.el.addEventListener('close', () => {
       this.fab.setAttribute('aria-expanded', 'false');
@@ -3855,25 +4248,48 @@ const Settings = {
       if (action === 'sound') { CONFIG.sound = !CONFIG.sound; this.refresh(); }
       if (action === 'fullscreen') this.toggleFullscreen();
       if (action === 'mode') { this.toggle(false); this.openConnection(); }
+      if (action === 'copilot') this.openCopilot();
     });
     document.addEventListener('fullscreenchange', () => this.refresh());
     this.refresh();
   },
-  openShared(tab = 'general') {
-    if (App.cur?.def.noIdle) return Toast.show('Devam eden işlemi tamamla veya durdur; ardından ayarları aç.');
+  openCopilot() {
+    if (this.busy || App.cur?.ctx.publishing) return Toast.show('Arayüzü değiştirmeden önce işlemi tamamla veya durdur.');
+    try { KioskSession.show('chat'); }
+    catch (error) { Toast.show(error.message); }
+  },
+  openShared(tab = 'general', opener = this.fab) {
+    if (this.busy) return Toast.show('Devam eden işlemi tamamla veya durdur; ardından ayarları aç.');
+    if (location.protocol === 'file:') return Toast.show('Ayarları açmak için kiosku localhost veya HTTPS üzerinden çalıştır.');
     if (!this.shared) {
       this.shared = document.createElement('dialog');
       this.shared.className = 'shared-settings-host';
-      this.shared.setAttribute('aria-label', 'Settings');
-      this.shared.addEventListener('cancel', () => { this.shared.querySelector('iframe')?.remove(); Idle.reset(); });
+      this.shared.setAttribute('aria-label', 'Ayarlar');
+      this.shared.addEventListener('cancel', event => {
+        event.preventDefault();
+        this.closeShared();
+      });
       document.body.append(this.shared);
     }
     if (this.shared.open) return;
     const frame = document.createElement('iframe');
-    frame.title = 'Settings';
-    frame.src = `copilot/?ui=chat&settings=embedded&tab=${tab === 'connections' ? 'connections' : 'general'}`;
+    frame.title = 'Ortak kiosk ayarları';
+    const resume = this.pendingLive ? '&resume=live' : '';
+    frame.src = `copilot/?ui=chat&settings=embedded&tab=${tab === 'connections' ? 'connections' : 'general'}${resume}`;
     this.shared.replaceChildren(frame);
+    this.sharedOpener = opener;
     this.shared.showModal();
+    opener?.setAttribute('aria-expanded', 'true');
+  },
+  closeShared() {
+    if (!this.shared?.open) return;
+    this.shared.close();
+    this.shared.replaceChildren();
+    const opener = this.sharedOpener;
+    this.sharedOpener = null;
+    opener?.setAttribute('aria-expanded', 'false');
+    (opener?.isConnected ? opener : this.fab)?.focus({ preventScroll: true });
+    Idle.reset();
   },
   refresh() {
     if (!this.el) return;
@@ -3881,7 +4297,7 @@ const Settings = {
     sound.setAttribute('aria-checked', String(CONFIG.sound));
     $('#settings-sound-state', this.el).textContent = CONFIG.sound ? 'Açık' : 'Kapalı';
     $('#settings-fullscreen-label', this.el).textContent = document.fullscreenElement ? 'Tam ekrandan çık' : 'Tam ekran yap';
-    const busy = !!App.cur?.def.noIdle;
+    const busy = this.busy;
     $('[data-settings="mode"]', this.el).disabled = busy;
     $('#settings-busy', this.el).hidden = !busy;
     $$('[data-mode-label]').forEach(el => { el.textContent = modeLabel(); el.hidden = API.live; });
@@ -3889,6 +4305,7 @@ const Settings = {
   },
   toggle(force) {
     const open = force == null ? !this.open : force;
+    if (open && !OperatorVault.unlocked) return this.openShared();
     if (open) { this.refresh(); this.el.showModal(); }
     else this.el.close();
     this.fab.setAttribute('aria-expanded', String(open));
@@ -3930,69 +4347,146 @@ function perfGuard() {
   };
   setTimeout(() => requestAnimationFrame(loop), 900);
 }
-const BlobShare = {
-  settings: null,
-  retentionText: 'Tüm bağlantılar ortak SAS’ın bitişinde kapanır. Eski dosyalar için Azure lifecycle kuralını ayrıca kur; temizlik gün bazlı ve asenkrondur, bir saatlik silinme garantisi yoktur.',
-  get enabled() { return this.settings !== null; },
-  parse(value) {
-    let url;
-    try { url = new URL(value); }
-    catch { throw new Error('Geçerli bir Azure container SAS URL’si gir.'); }
-    if (url.protocol !== 'https:' || !/^[a-z0-9]{3,24}\.blob\.core\.windows\.net$/.test(url.hostname) ||
-        url.port || url.username || url.password || url.hash || !/^\/[a-z0-9](?:[a-z0-9]|-(?!-)){1,61}[a-z0-9]$/.test(url.pathname)) {
-      throw new Error('SAS URL’si HTTPS Azure Blob container adresi olmalı; dosya yolu içermemeli.');
-    }
-    const params = url.searchParams;
-    if ([...params.keys()].some(key => params.getAll(key).length !== 1) ||
-        !params.get('sig') || !params.get('sv') || params.get('sr') !== 'c' || params.get('spr') !== 'https' ||
-        params.has('ss') || params.has('srt') || params.has('si')) {
-      throw new Error('HTTPS ile sınırlı, bitiş tarihi olan container SAS kullan; account SAS veya stored access policy kullanma.');
-    }
-    const permissions = params.get('sp');
-    if (!['rc', 'rw', 'rcw'].includes(permissions)) {
-      throw new Error('SAS Read ve Create veya Write yetkili olmalı; List ve Delete ekleme.');
-    }
-    const expiry = Date.parse(params.get('se'));
-    const start = params.get('st');
-    if (!Number.isFinite(expiry) || expiry <= Date.now() ||
-        (start && (!Number.isFinite(Date.parse(start)) || Date.parse(start) > Date.now()))) {
-      throw new Error('SAS süresi dolmuş veya henüz başlamamış. Geçerli bir SAS gir.');
-    }
-    return { url, expiry };
+const PhotoSharing = {
+  publicNotice: 'Telefondan ulaşmak mı istiyorsun? İşte bağlantın!',
+  get localSupported() { return location.protocol === 'http:' && ['localhost', '127.0.0.1'].includes(location.hostname); },
+  blobStatus() {
+    const value = OperatorVault.read()?.blobSas;
+    if (!value) return null;
+    try { this.containerSas(value); }
+    catch { return { available: false, code: 'share_blob_invalid' }; }
+    return { available: true, localOnly: false, publicBlob: true };
   },
-  readForm(form) {
-    const sas = form.elements.blobSas?.value.trim() || '';
-    return sas ? { sas: this.parse(sas).url.href } : null;
+  containerSas(value, now = Date.now()) {
+    const text = value.trim();
+    const match = /^(https:\/\/[a-z0-9]{3,24}\.blob\.core\.windows\.net\/[a-z0-9](?:[a-z0-9]|-(?!-)){1,61}[a-z0-9])\/?(\?[^#]+)$/.exec(text);
+    if (!match || text.length > 4096 || /[^\x21-\x7e]/.test(text)) {
+      throw new Error('Azure Portal’dan dosya değil, container için oluşturulan tam HTTPS SAS URL’sini kopyala.');
+    }
+    const params = new URLSearchParams(match[2]), names = [...params.keys()];
+    const allowed = new Set('sv spr se st sr sp sig sip skoid sktid skt ske sks skv saoid suoid scid ses'.split(' '));
+    if (names.some(name => !allowed.has(name)) || new Set(names).size !== names.length ||
+        params.get('sr') !== 'c' || params.get('sp') !== 'c' || params.get('spr') !== 'https' ||
+        !params.get('sv') || !params.get('sig')?.trim()) {
+      throw new Error('Container SAS için HTTPS only ve yalnızca Create izni kullan.');
+    }
+    const utc = value => /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}(?:\.\d{1,7})?Z$/.test(value || '') ? Date.parse(value) : NaN;
+    const expires = params.has('ske') ? Math.min(utc(params.get('se')), utc(params.get('ske'))) : utc(params.get('se'));
+    if (!Number.isFinite(expires) || expires <= now || (params.has('st') && !(utc(params.get('st')) <= now))) {
+      throw new Error('Container SAS henüz geçerli değil veya süresi dolmuş. Azure Portal’daki başlangıç ve bitiş saatlerini kontrol et.');
+    }
+    return { url: text, container: match[1], query: match[2] };
   },
-  fill(form) {
-    if (form.elements.blobSas && this.settings) form.elements.blobSas.value = this.settings.sas;
+  parseSettings({ sas = '', removeSas = false }) {
+    const saved = OperatorVault.read();
+    if (!saved) throw new Error('Ayarlar kilitli.');
+    return { blobSas: sas.trim() ? this.containerSas(sas).url : removeSas ? '' : saved.blobSas || '' };
+  },
+  async saveSettings(options) {
+    const sharing = this.parseSettings(options);
+    await OperatorVault.save({ ...OperatorVault.read(), ...sharing });
+  },
+  message(code) {
+    const messages = {
+      share_disabled: 'Görsel paylaşımı Python sunucusunda yapılandırılmamış. Sonucunu bu cihazda indirebilirsin.',
+      share_config: 'Python sunucusundaki görsel paylaşım ayarlarını kontrol et.',
+      share_blob_required: 'Telefon QR’ı için Ayarlar → Connections bölümünde Azure Blob yükleme SAS’ını gir. Sonucunu bu cihazdan indirebilirsin.',
+      share_blob_invalid: 'Oturumdaki Azure SAS geçerli değil. Bağlantılar’dan geçerli bir Create SAS kaydet.',
+      storage_sas_time: 'Sunucudaki Azure SAS’ın süresi dolmuş veya henüz başlamamış.',
+      storage_permissions: 'Sunucudaki container SAS’ın Read ve Create veya Write yetkilerini kontrol et.',
+      storage_auth: 'Sunucudaki SAS imzasını ve UTC geçerlilik süresini kontrol et.',
+      storage_network: 'Python sunucusu Azure Blob’a ulaşamadı. Storage ağ erişimini ve firewall ayarlarını kontrol et.',
+      storage_container: 'Python sunucusundaki Azure container adresini kontrol et.',
+      storage_denied: 'Azure yüklemeyi reddetti. Sunucudaki SAS’ı ve Storage ağ erişimini kontrol et.',
+      storage_response: 'Azure görsel paylaşım isteğini tamamlamadı. Daha sonra tekrar dene.',
+      image_type: 'Paylaşım için PNG, JPEG veya WebP gerekli.',
+      image_size: 'Paylaşılacak görsel 8 MB veya daha küçük olmalı.',
+      image_invalid: 'Görsel yükleme sırasında okunamadı.',
+      share_busy: 'Paylaşım sunucusu şu anda meşgul. Biraz sonra tekrar dene.',
+    };
+    return typeof code === 'string' && Object.hasOwn(messages, code) ? messages[code]
+      : 'Python paylaşım sunucusuna ulaşılamadı. Sonucunu bu cihazda indirebilirsin.';
+  },
+  async status() {
+    return this.blobStatus() || this.localStatus();
+  },
+  async localStatus() {
+    if (!this.localSupported) return { available: false, code: 'share_blob_required' };
+    try {
+      const response = await fetch('/api/share/status', { cache: 'no-store', redirect: 'error', signal: AbortSignal.timeout(3000) });
+      if (!response.ok) return { available: false };
+      const status = await response.json();
+      return { available: status.available === true, localOnly: status.localOnly === true, code: status.code };
+    } catch { return { available: false }; }
+  },
+  async putPhotoBlob(url, blob) {
+    let uploaded;
+    try {
+      uploaded = await fetch(url, {
+        method: 'PUT',
+        headers: {
+          'Content-Type': blob.type, 'If-None-Match': '*', 'x-ms-blob-type': 'BlockBlob',
+          'x-ms-blob-cache-control': 'private, no-store', 'x-ms-version': '2023-11-03',
+        },
+        body: blob, signal: AbortSignal.timeout(30000),
+        cache: 'no-store', credentials: 'omit', redirect: 'error', referrerPolicy: 'no-referrer',
+      });
+    } catch { throw new Error('Azure Blob yüklemesi doğrulanamadı. Storage Blob CORS ve ağ erişimini kontrol et.'); }
+    if (uploaded.status === 401 || uploaded.status === 403) {
+      const code = uploaded.headers.get('x-ms-error-code');
+      throw new Error(code === 'AuthenticationFailed' ? 'Azure SAS imzasını veya geçerlilik süresini kabul etmedi.'
+        : 'Azure yükleme izni vermedi. SAS’ın Create yetkisini ve Storage ağ erişimini kontrol et.');
+    }
+    if (uploaded.status === 409 || uploaded.status === 412) {
+      throw new Error('Azure dosyayı oluşturmadı; bu ad zaten kullanılıyor olabilir. Mevcut fotoğraf paylaşılmadı.');
+    }
+    if (uploaded.status !== 201) throw new Error('Azure Blob fotoğraf yüklemesini onaylamadı. Container’ı ve SAS’ı kontrol et.');
+  },
+  async publishPublicBlob(blob, value) {
+    const sas = this.containerSas(value);
+    const extension = { 'image/jpeg': 'jpg', 'image/png': 'png', 'image/webp': 'webp' }[blob.type];
+    const url = `${sas.container}/${crypto.randomUUID()}.${extension}`;
+    await this.putPhotoBlob(url + sas.query, blob);
+    return { url, localOnly: false, publicBlob: true };
   },
   async publish(image) {
-    if (!this.settings) throw new Error('Azure paylaşım ayarlarını gir.');
-    const upload = this.parse(this.settings.sas), read = new URL(upload.url.href);
-    if (typeof image !== 'string' || !/^data:image\/(?:png|jpeg|webp);base64,/.test(image)) throw new Error('Paylaşılacak görsel PNG, JPEG veya WebP olmalı.');
+    const blobSas = OperatorVault.read()?.blobSas;
+    if (!blobSas && !this.localSupported) throw new Error(this.message('share_blob_required'));
+    if (typeof image !== 'string' || !/^data:image\/(?:png|jpeg|webp);base64,/.test(image)) throw new Error(this.message('image_type'));
     const blob = dataUrlToBlob(image);
-    const extension = { 'image/png': 'png', 'image/jpeg': 'jpg', 'image/webp': 'webp' }[blob.type];
-    if (!extension || !blob.size) throw new Error('Paylaşılacak görsel boş veya geçersiz.');
-    const id = crypto.randomUUID(), filename = `${id}.${extension}`;
-    upload.url.pathname += '/' + filename;
-    read.pathname += '/' + filename;
+    if (!blob.size) throw new Error(this.message('image_invalid'));
+    if (blob.size > 8 * 1024 * 1024) throw new Error(this.message('image_size'));
+    if (blobSas) return this.publishPublicBlob(blob, blobSas);
     let response;
     try {
-      response = await fetch(upload.url.href, {
-        method: 'PUT', body: blob, credentials: 'omit', referrerPolicy: 'no-referrer',
-        headers: { 'Content-Type': blob.type, 'x-ms-blob-type': 'BlockBlob', 'x-ms-blob-cache-control': 'private, no-store', 'If-None-Match': '*' },
-        signal: AbortSignal.timeout(60000),
+      response = await fetch('/api/share', {
+        method: 'POST', body: blob, headers: { 'Content-Type': blob.type },
+        cache: 'no-store', redirect: 'error', signal: AbortSignal.timeout(30000),
       });
-    } catch {
-      throw new Error('Azure yüklemesi tamamlanamadı. Ağ, CORS ve SAS ayarlarını kontrol et.');
+    } catch (error) {
+      if (error?.name === 'TimeoutError') throw new Error('Görsel paylaşımı zaman aşımına uğradı.');
+      throw new Error(this.message());
     }
-    if (!response.ok) throw new Error(`Azure yüklemesi HTTP ${response.status}. SAS yetkilerini, süresini ve ağ erişimini kontrol et.`);
-    return { id, url: read.href, expires: new Date(upload.expiry).toISOString(), blob: true };
+    if (response.status === 413) throw new Error(this.message('image_size'));
+    const result = await response.json().catch(() => null);
+    if (!response.ok) throw new Error(this.message(result?.code));
+    const localOnly = result?.localOnly;
+    const valid = typeof result?.url === 'string' && typeof localOnly === 'boolean' &&
+      Number.isFinite(Date.parse(result.expires));
+    if (!valid) throw new Error('Paylaşım sunucusu geçerli bir görsel bağlantısı döndürmedi.');
+    let url;
+    try { url = new URL(result.url, location.origin); }
+    catch { throw new Error('Paylaşım sunucusu geçerli bir görsel bağlantısı döndürmedi.'); }
+    const directLink = !url.hash && /^\/s\/[A-Za-z0-9_-]{32}$/.test(url.pathname);
+    const sharePage = !localOnly && /\/(?:foto\/|share\.html)$/.test(url.pathname) && /^#[A-Za-z0-9_-]{32}$/.test(url.hash);
+    if ((localOnly ? url.origin !== location.origin : url.protocol !== 'https:') ||
+        url.username || url.password || url.href !== `${url.origin}${url.pathname}${url.hash}` ||
+        (!directLink && !sharePage)) throw new Error('Paylaşım sunucusu geçerli bir görsel bağlantısı döndürmedi.');
+    return { url: url.href, expires: result.expires, localOnly };
   },
 };
 const FoundrySettings = {
-  storageKey: 'mai-kiosk-foundry',
+  get storageKey() { return OperatorVault.storageKey; },
   loadInterface() {
     return localStorage.getItem('mai-kiosk-interface') === 'kiosk' ? 'kiosk' : 'copilot';
   },
@@ -4011,7 +4505,7 @@ const FoundrySettings = {
     if (!['mock', 'live'].includes(mode)) throw new Error('Demo Mode seçimi geçersiz.');
     localStorage.setItem(this.modeStorageKey, mode);
   },
-  fields: ['endpoint', 'key', 'webIQKey', 'imageModel', 'labModel', 'voice', 'blobSas'],
+  get fields() { return OperatorVault.fields; },
   webIQKey(value = '') {
     if (typeof value !== 'string' || value.trim().length > 512 || /[^\x21-\x7e]|\*/.test(value.trim())) {
       throw new Error('Geçerli ve maskelenmemiş bir WebIQ API anahtarı gir.');
@@ -4027,34 +4521,52 @@ const FoundrySettings = {
       if (typeof settings?.[name] === 'string') form.elements[name].value = settings[name];
     }
   },
+  parseConnection({ endpoint = '', key = '', imageModel = '', labModel = '', webIQKey = '', voice = '' }) {
+    const match = /^(https:\/\/[a-z0-9][a-z0-9-]*\.services\.ai\.azure\.com)(?:\/mai\/v1(?:\/images\/(?:generations|edits))?)?\/?$/i.exec(endpoint.trim());
+    if (!match || !key.trim() || !imageModel.trim()) throw new Error('Geçerli bir Foundry adresi, API anahtarı ve görsel modeli dağıtım adı gir.');
+    return {
+      mode: 'live', endpoint: match[1], apiKey: key.trim(), imageDeployment: imageModel.trim(), labDeployment: labModel.trim(),
+      webIQApiKey: this.webIQKey(webIQKey), speechVoice: this.voice(voice || CONFIG.ai.speechVoice),
+    };
+  },
+  restoreMode() {
+    const saved = OperatorVault.read();
+    const preferred = this.loadMode();
+    if (preferred === 'live' && saved?.key) this.apply(this.parseConnection(saved));
+    else if (preferred === 'mock') this.apply({ mode: 'mock', apiKey: '', webIQApiKey: '' });
+  },
   loadSaved(form) {
-    const saved = localStorage.getItem(this.storageKey);
-    if (saved) this.fill(form, JSON.parse(saved));
+    this.fill(form, OperatorVault.read());
   },
   async loadLocal(form) {
-    if (location.protocol !== 'http:' || !['localhost', '127.0.0.1'].includes(location.hostname)) return;
+    if (!OperatorVault.unlocked || OperatorVault.read()?.key || location.protocol !== 'http:' || !['localhost', '127.0.0.1'].includes(location.hostname)) return;
     const response = await fetch('/local-config', { cache: 'no-store', signal: AbortSignal.timeout(5000) });
     if (!response.ok) throw new Error(`Yerel ayarlar HTTP ${response.status}`);
     this.fill(form, await response.json());
   },
-  save({ endpoint, apiKey, webIQApiKey, imageDeployment, labDeployment, speechVoice }, blobSettings = null) {
-    localStorage.setItem(this.storageKey, JSON.stringify({
+  async save({ endpoint, apiKey, webIQApiKey, imageDeployment, labDeployment, speechVoice }, sharing) {
+    await OperatorVault.save({
+      ...OperatorVault.read(),
+      ...sharing,
       endpoint, key: apiKey, webIQKey: this.webIQKey(webIQApiKey), imageModel: imageDeployment, labModel: labDeployment, voice: speechVoice,
-      blobSas: blobSettings?.sas || '',
-    }));
+    });
   },
-  saveVoice(value) {
-    const speechVoice = this.voice(value), saved = localStorage.getItem(this.storageKey);
-    localStorage.setItem(this.storageKey, JSON.stringify({ ...(saved ? JSON.parse(saved) : {}), voice: speechVoice }));
+  async saveVoice(value) {
+    const speechVoice = this.voice(value);
+    await OperatorVault.save({ ...OperatorVault.read(), voice: speechVoice });
     CONFIG.ai.speechVoice = speechVoice;
   },
   apply(settings) {
     Object.assign(CONFIG.ai, settings);
     if (settings.imageDeployment) CONFIG.ai.modelLabel = settings.imageDeployment;
   },
+  clearSessionSecrets() {
+    this.apply({ apiKey: '', webIQApiKey: '' });
+  },
 };
 
 function chooseConnection(start) {
+  if (!OperatorVault.unlocked) return Settings.openShared('connections');
   const dialog = $('#connection-dialog'), form = $('#connection-form'), error = $('#connection-error');
   const choice = $('#connection-choice'), help = $('#connection-help'), title = $('#connection-title');
   let chosen = false, selectedMode = CONFIG.ai.mode, selectedUI = 'kiosk', loading = null;
@@ -4071,7 +4583,6 @@ function chooseConnection(start) {
     loading = (async () => {
       try {
         FoundrySettings.loadSaved(form);
-        BlobShare.fill(form);
         const voice = form.elements.voice.value;
         await FoundrySettings.loadLocal(form);
         form.elements.voice.value = voice;
@@ -4084,19 +4595,18 @@ function chooseConnection(start) {
     return loading;
   };
   const finish = () => {
-    if (selectedUI === 'chat') {
-      try { sessionStorage.setItem('mai-kiosk-launch', JSON.stringify({ mode: CONFIG.ai.mode })); }
-      catch (problem) {
-        console.error('Arayüz tercihi aktarılamadı:', problem);
-        error.textContent = 'Copilot açılamadı. Tarayıcı oturum depolama izinlerini kontrol et.';
-        error.hidden = false;
-        return;
-      }
-    }
     chosen = true;
     form.reset();
     dialog.close();
-    if (selectedUI === 'chat') location.assign('copilot/?ui=chat');
+    if (selectedUI === 'chat') {
+      try { KioskSession.show('chat'); }
+      catch (problem) {
+        chosen = false;
+        error.textContent = problem.message;
+        error.hidden = false;
+        dialog.showModal();
+      }
+    }
     else {
       document.documentElement.setAttribute('data-theme', 'dark');
       start();
@@ -4123,19 +4633,18 @@ function chooseConnection(start) {
   $('#connection-continue').addEventListener('click', () => {
     if (selectedMode !== 'mock') return;
     CONFIG.ai.mode = 'mock';
-    BlobShare.settings = null;
     finish();
   });
-  form.addEventListener('submit', (event) => {
+  form.addEventListener('submit', async (event) => {
     event.preventDefault();
-    if (form.inert || selectedMode !== 'live') return;
+    if (!OperatorVault.unlocked || form.inert || selectedMode !== 'live') return;
     const data = new FormData(form);
     const endpoint = data.get('endpoint').trim();
     const match = /^(https:\/\/[a-z0-9][a-z0-9-]*\.services\.ai\.azure\.com)(?:\/mai\/v1(?:\/images\/(?:generations|edits))?)?\/?$/i.exec(endpoint);
     const apiKey = data.get('key').trim(), imageDeployment = data.get('imageModel').trim();
     const labDeployment = data.get('labModel').trim();
-    let speechVoice, blobSettings, webIQApiKey;
-    try { speechVoice = FoundrySettings.voice(data.get('voice')); blobSettings = BlobShare.readForm(form); webIQApiKey = FoundrySettings.webIQKey(data.get('webIQKey') || ''); }
+    let speechVoice, webIQApiKey;
+    try { speechVoice = FoundrySettings.voice(data.get('voice')); webIQApiKey = FoundrySettings.webIQKey(data.get('webIQKey') || ''); }
     catch (problem) { error.textContent = problem.message; error.hidden = false; return; }
     if (!match || !apiKey || !imageDeployment) {
       error.textContent = 'Geçerli bir HTTPS Foundry endpoint’i, API anahtarı ve görsel modeli dağıtım adı girin.';
@@ -4144,16 +4653,16 @@ function chooseConnection(start) {
     }
     const settings = { mode: 'live', endpoint: match[1], apiKey, webIQApiKey, imageDeployment, labDeployment, speechVoice };
     try {
-      FoundrySettings.save(settings, blobSettings);
+      form.inert = true;
+      await FoundrySettings.save(settings);
       FoundrySettings.saveMode('live');
     } catch (e) {
       console.error('Bağlantı ayarları kaydedilemedi:', e);
       error.textContent = 'Ayarlar tarayıcıya kaydedilemedi. Tarayıcı depolama izinlerini kontrol edin.';
       error.hidden = false;
       return;
-    }
+    } finally { form.inert = false; }
     FoundrySettings.apply(settings);
-    BlobShare.settings = blobSettings;
     finish();
   });
   const open = () => {
@@ -4178,6 +4687,7 @@ function chooseConnection(start) {
   return open;
 }
 function boot() {
+  window.addEventListener('pagehide', () => FoundrySettings.clearSessionSecrets());
   makeGrain();
   perfGuard();
   initGlobalEvents();
@@ -4187,28 +4697,29 @@ function boot() {
   Settings.init();
   Samples.init();
   Idle.init();
+  KioskSession.setCleanup(() => {
+    Settings.closeShared();
+    if (Settings.el.open) Settings.el.close();
+    if (Samples.open) Samples.dialog.close();
+    $('#connection-form').reset();
+    $('#connection-dialog').close();
+    if (Modal.cur) Modal.cur.close(true);
+    App.cur?.ctx.destroy();
+    App.cur = null;
+    Camera.stop();
+    resetState();
+    FoundrySettings.clearSessionSecrets();
+  });
   try {
-    if (FoundrySettings.loadMode() === 'live') {
-      const saved = JSON.parse(localStorage.getItem(FoundrySettings.storageKey) || 'null');
-      if (!saved || !/^https:\/\/[a-z0-9-]+\.services\.ai\.azure\.com\/?$/i.test(saved.endpoint || '') ||
-          !saved.key?.trim() || !saved.imageModel?.trim()) throw new Error('Kayıtlı Foundry bağlantısı eksik veya geçersiz.');
-      const blobSettings = saved.blobSas ? { sas: BlobShare.parse(saved.blobSas).url.href } : null;
-      FoundrySettings.apply({
-        mode: 'live', endpoint: saved.endpoint.replace(/\/$/, ''), apiKey: saved.key,
-        imageDeployment: saved.imageModel, labDeployment: saved.labModel || '',
-        webIQApiKey: FoundrySettings.webIQKey(saved.webIQKey || ''),
-        speechVoice: FoundrySettings.voice(saved.voice || CONFIG.ai.speechVoice),
-      });
-      BlobShare.settings = blobSettings;
-    }
-  } catch (error) {
-    console.error('Kiosk açılış ayarları yüklenemedi:', error);
-    Toast.show('Bağlantı yüklenemedi. Sağ üstteki Ayarlar ikonundan bağlantını kontrol et.');
-  }
+    if (OperatorVault.unlocked) FoundrySettings.restoreMode();
+    Settings.pendingLive = FoundrySettings.loadMode() === 'live' && !API.live;
+  } catch { Toast.show('Kayıtlı bağlantı modu okunamadı. Ayarlar’ı kontrol et.'); }
   App.go('home');
   Settings.openConnection = () => Settings.openShared();
-  if (new URLSearchParams(location.search).get('settings') === 'open') {
-    Settings.openShared();
+  if (Settings.pendingLive) Settings.openShared('connections', $('[data-connection-settings]', App.cur.el));
+  const openSettings = new URLSearchParams(location.search).get('settings') === 'open';
+  if (openSettings) {
+    if (!Settings.pendingLive) Settings.openShared();
     const url = new URL(location.href);
     url.searchParams.delete('settings');
     history.replaceState(null, '', url.href);

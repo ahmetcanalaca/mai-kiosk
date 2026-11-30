@@ -3,24 +3,31 @@
 
   const el = id => document.getElementById(id);
   const embeddedSettings = window.parent !== window && new URLSearchParams(location.search).get('settings') === 'embedded';
+  const embeddedLiveResume = embeddedSettings && new URLSearchParams(location.search).get('resume') === 'live';
   const embeddedSamples = window.parent !== window && new URLSearchParams(location.search).get('samples') === 'embedded';
-  const fullscreenDocument = embeddedSettings ? window.parent.document : document;
+  const fullscreenDocument = embeddedSettings ? window.parent.KioskSession.fullscreenDocument : KioskSession.fullscreenDocument;
   if (embeddedSettings) document.documentElement.classList.add('settings-embedded');
   if (embeddedSamples) {
     document.documentElement.classList.add('samples-embedded');
     el('closeSamples').hidden = false;
   }
+  function clearSettingsSecrets() {
+    for (const input of el('settings').querySelectorAll('input[type="password"]')) input.value = '';
+  }
   function closeSettings(launch = false) {
+    if (settingsSaving && !launch) return;
+    unlockRequest?.abort();
+    el('settingsUnlock').reset();
+    clearSettingsSecrets();
+    el('settingsLock').close();
     el('settings').close();
+    if (launch) {
+      el('liveResume').hidden = true;
+      el('shell').hidden = false;
+    }
     if (embeddedSettings) window.parent.postMessage({ type: 'kiosk-settings-close', launch }, location.origin);
-    else if (launch && FoundrySettings.loadInterface() === 'kiosk') location.assign(new URL('.', document.baseURI).href);
   }
   const uiError = error => ({
-    'Geçerli bir Azure container SAS URL’si gir.': 'Enter a valid Azure container SAS URL.',
-    'SAS URL’si HTTPS Azure Blob container adresi olmalı; dosya yolu içermemeli.': 'Use an HTTPS Azure Blob container SAS URL without a file path.',
-    'HTTPS ile sınırlı, bitiş tarihi olan container SAS kullan; account SAS veya stored access policy kullanma.': 'Use an HTTPS-only container SAS with an expiry date, not an account SAS or stored access policy.',
-    'SAS Read ve Create veya Write yetkili olmalı; List ve Delete ekleme.': 'The SAS needs Read and Create or Write permissions, without List or Delete.',
-    'SAS süresi dolmuş veya henüz başlamamış. Geçerli bir SAS gir.': 'The SAS has expired or is not active yet. Enter a valid SAS.',
     'Geçerli bir Speech ses adı gir.': 'Enter a valid Speech voice name.',
     'Geçerli ve maskelenmemiş bir WebIQ API anahtarı gir.': 'Enter a valid, unmasked WebIQ API key.',
     'Kamera için HTTPS veya localhost üzerinden desteklenen bir tarayıcı kullan.': 'Use a supported browser over HTTPS or localhost to access the camera.',
@@ -67,16 +74,21 @@
     { id: 'photo', name: 'Fotoğraf Stüdyosu', summary: 'Discover your style and create a personalized Ülker portrait.', description: 'Nasıl bir yıldız olduğunu keşfet, temanı seç ve poz ver.', prompt: 'Bir Ülker portresi hazırlayalım' },
     { id: 'lab', name: 'Lezzet Laboratuvarı', summary: 'Invent a new snack with an original name, slogan and package.', description: 'Yeni bir Ülker lezzeti tasarla; adını, sloganını ve ambalajını oluştur.', prompt: 'Yeni bir atıştırmalık tasarlayalım' },
     { id: 'podcast', name: EXPS.podcast.name, summary: 'Turn your memory into a nostalgic, three-scene radio story.', description: EXPS.podcast.desc, prompt: 'Bir ısırıkla o yıla dönelim' },
+    { id: 'invention', name: EXPS.invention.name, summary: 'Invent a snack robot with a superpower and pose alongside it.', description: EXPS.invention.desc, prompt: 'En sevdiğin lezzetten bir icat edelim' },
   ];
   const agentArtwork = {
     photo: '<path class="icon-shadow" d="M6 27h20"/><path class="icon-body" d="M5 9h6l2-3h7l2 3h5a2 2 0 0 1 2 2v13a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V11a2 2 0 0 1 2-2Z"/><path class="icon-panel" d="M3 14h26v8H3Z"/><circle class="icon-body" cx="16" cy="17" r="7"/><circle class="icon-lens" cx="16" cy="17" r="4.5"/><path class="icon-shine" d="M14 15a3 3 0 0 1 3-1M6 11h3"/><circle class="icon-detail" cx="25" cy="12" r="1"/>',
     lab: '<path class="icon-shadow" d="M7 28h18"/><path class="icon-body" d="M12 5h8v3h-1v7l7 10a2 2 0 0 1-1.7 3H7.7A2 2 0 0 1 6 25l7-10V8h-1Z"/><path class="icon-liquid" d="m10 21-3 4.5a1 1 0 0 0 .8 1.5h16.4a1 1 0 0 0 .8-1.5L22 21c-4 2-8-2-12 0Z"/><path class="icon-shine" d="M15 10v6l-4 6"/><path class="icon-detail" d="M12 5h8M13 8h6"/><circle class="icon-bubble" cx="16" cy="23" r="1.2"/><circle class="icon-bubble" cx="20" cy="25" r=".7"/><circle class="icon-detail" cx="23" cy="9" r="1.2"/><path class="icon-detail" d="M8 12v4m-2-2h4"/>',
     podcast: '<path class="icon-shadow" d="M5 28h22"/><path class="icon-detail" d="m18 8 7-5"/><circle class="icon-detail" cx="25" cy="3" r=".7"/><rect class="icon-body" x="3" y="8" width="26" height="19" rx="4"/><rect class="icon-panel" x="6" y="11" width="11" height="13" rx="3"/><path class="icon-grille" d="M8 14h7M8 17h7M8 20h7"/><rect class="icon-lens" x="20" y="12" width="6" height="3" rx="1"/><path class="icon-shine" d="M21 13.5h2M6 10h8"/><circle class="icon-body" cx="23" cy="21" r="3"/><path class="icon-detail" d="m23 21 1-1"/>',
+    invention: '<path class="icon-shadow" d="M6 29h20"/><rect class="icon-body" x="6" y="3" width="20" height="25" rx="3.5"/><rect class="icon-panel" x="9" y="7" width="9" height="8" rx="2"/><path class="icon-detail" d="M21 8h2m-2 3h2m-2 3h2M9 19h14"/><circle class="icon-body" cx="16" cy="23" r="5.6"/><path class="icon-shine" d="M12 25q4 2 8 0"/><path class="icon-detail" d="M14 22h.01m4 0h.01"/>',
   };
   const compact = matchMedia('(max-width: 780px)');
   const threads = [];
+  const hasRunningOperations = () => threads.some(t => t.job || t.messages.some(m => m.result?.publishing));
   let thread = null, mode = new URLSearchParams(location.search).get('ui') === 'chat' ? 'chat' : 'cowork', view = 'catalog', sideOpen = !compact.matches, panelOpen = false;
-  let draftPhoto = null, photoRead = 0, cameraRequest = 0, noticeTimer;
+  let draftPhoto = null, cameraRequest = 0, noticeTimer;
+  const canUsePhoto = () => API.live && view === 'chat' && ['reference', 'podcast-reference'].includes(thread?.phase);
+  const allowsPhotoFile = () => thread?.agent.id !== 'invention';
   const badge = (agent, small = false) => `<span class="agent-badge agent-${agent.id}${small ? ' small' : ''}"><svg class="agent-artwork" viewBox="0 0 32 32" fill="none" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${agentArtwork[agent.id]}</svg></span>`;
   const action = (name, label, cls = 'pill') => `<button type="button" class="${cls}" data-action="${name}">${label}</button>`;
   const normalize = value => trLow(value).normalize('NFD').replace(/\p{M}/gu, '').replaceAll('ı', 'i').replace(/[^\p{L}\p{N}]+/gu, ' ').trim();
@@ -147,7 +159,8 @@
   const libraryUrls = [], previewUrls = [];
   const releaseUrls = urls => { for (const url of urls) URL.revokeObjectURL(url); urls.length = 0; };
   const blobUrl = (blob, urls) => { const url = URL.createObjectURL(blob); urls.push(url); return url; };
-  const sampleAgent = sample => byId(agents, sample.agentId || (sample.kind === 'photo' ? 'photo' : sample.kind === 'pack' ? 'lab' : 'podcast'));
+  const sampleAgent = sample => byId(agents, sample.agentId) ||
+    byId(agents, sample.kind === 'photo' ? 'photo' : sample.kind === 'pack' ? 'lab' : 'podcast');
   const sampleTitle = sample => [sample.title, sample.product].filter(Boolean).join(' · ');
   function renderLibrary() {
     releaseUrls(libraryUrls);
@@ -213,7 +226,10 @@
     const url = video || poster;
     const agent = sampleAgent(sample);
     el('sampleTitle').textContent = sampleTitle(sample);
-    const extension = video ? (sample.videoBlob?.type.startsWith('video/webm') ? 'webm' : 'mp4') : sample.imageBlob?.type === 'image/png' ? 'png' : sample.imageBlob?.type === 'image/webp' ? 'webp' : 'jpg';
+    const extension = video ? (sample.videoBlob?.type.startsWith('video/webm') ? 'webm' : 'mp4')
+      : sample.imageBlob?.type === 'image/png' ? 'png'
+      : sample.imageBlob?.type === 'image/webp' ? 'webp'
+      : sample.imageBlob?.type === 'image/svg+xml' ? 'svg' : 'jpg';
     el('sampleBody').innerHTML = `${video
       ? `<video controls playsinline preload="metadata" poster="${esc(poster)}" src="${esc(url)}"></video>`
       : `<img src="${esc(url)}" alt="${esc(sampleTitle(sample))}">`}
@@ -263,12 +279,46 @@
     el('recent').innerHTML = threadRows(threads.filter(t => t.messages.length).slice(0, 12)) || '<p class="side-empty">No chats yet</p>';
   }
 
+  function photoShareStatus(result) {
+    if (!result?.live || result.podcast) return null;
+    return PhotoSharing.blobStatus() || result.shareStatus;
+  }
+
+  function artifactShareHTML(result) {
+    const share = result.share;
+    if (share) {
+      const label = share.demo ? 'Open saved demo file' : share.localOnly ? 'Open link on this device' : 'Open the image in a new tab';
+      const note = share.demo ? 'Saved demo file from this repository.'
+        : share.publicBlob ? 'Public photo link. Anyone with the link can open it while the photo is accessible in Azure.'
+        : `Link expires: ${new Date(share.expires).toLocaleString('en-US')}`;
+      return `<div class="blob-share">
+        ${share.localOnly ? '' : `<div class="qr-box">${shareQrHTML(share.url)}</div>`}
+        <a class="artifact-action" href="${esc(share.url)}" target="_blank" rel="noopener noreferrer">${label}</a><p class="muted">${esc(note)}</p>
+      </div>`;
+    }
+    if (!result.live) return '';
+    const status = photoShareStatus(result);
+    if (!status) return '<p class="muted">No phone link was created. Download the output on this device.</p>';
+    const hint = !status.available ? PhotoSharing.message(status.code)
+      : status.publicBlob ? PhotoSharing.publicNotice
+      : `Yalnızca üretilen görsel paylaşılır. ${status.localOnly ? 'Bağlantı yalnızca bu cihazda açılır.' : 'Bağlantıyı bilenler süre dolana kadar bu görseli açabilir.'}`;
+    const setup = !result.publishing && (!status.available || status.localOnly || result.shareFailed);
+    const index = thread.messages.findIndex(entry => entry.result === result);
+    return `<div class="blob-share">
+      <p class="muted">${esc(hint)}</p>
+      <div class="pills">
+        ${status.available || result.publishing ? `<button type="button" class="pill" data-action="publish" data-output="${index}"${result.publishing ? ' disabled aria-busy="true"' : ''}>${result.publishing ? 'Uploading…' : status.publicBlob ? 'Upload &amp; Create QR' : 'Upload &amp; Create Link'}</button>` : ''}
+        ${setup ? action('connectionSettings', 'Configure sharing') : ''}
+      </div>
+    </div>`;
+  }
+
   function artifactHTML(result, controls = false, revision = false) {
     return `<figure class="artifact">
       ${result.podcast ? '' : `<img src="${esc(result.image)}" alt="${esc(result.title)}">`}
       <figcaption>${result.podcast ? podcastOutputHTML(result.podcast, { showDetails: false, english: true }) : `<strong>${esc(result.title)}</strong>${result.slogan ? `<p>${esc(result.slogan)}</p>` : ''}${result.story ? `<p class="muted">${esc(result.story)}</p>` : ''}`}</figcaption>
       ${result.podcast ? '' : `<a class="artifact-action" href="${esc(result.share?.demo ? result.share.url : result.image)}" download="${result.file}">${svg('download')} Download image</a>`}
-      ${result.share ? `<div class="blob-share"><div class="qr-box">${QR.svg(result.share.url, { ecl: 'M', border: 2 })}</div><a class="artifact-action" href="${esc(result.share.url)}" target="_blank" rel="noopener noreferrer">${result.share.demo ? 'Open saved demo file' : 'Open image on your phone'}</a><p class="muted">${result.share.demo ? 'Saved demo file from this repository.' : `SAS expires: ${esc(new Date(result.share.expires).toLocaleString('en-US'))}`}</p></div>` : !result.podcast && result.live && BlobShare.enabled ? `<div class="blob-share"><button type="button" class="pill" data-action="publish" data-output="${thread.messages.findIndex(m => m.result === result)}"${result.publishing ? ' disabled aria-busy="true"' : ''}>Upload &amp; Create QR</button></div>` : result.live ? '<p class="muted">No phone link was created. Download the output on this device.</p>' : ''}
+      ${artifactShareHTML(result)}
       ${controls ? `<div class="pills artifact-controls">${action('change', 'Change selections')}${revision ? `<button type="button" class="pill" data-action="revise"${result.canRevise ? '' : ' disabled'}>${svg('edit')} Request revision</button>` : ''}${result.live ? action('retry', 'Retry') : ''}${result.podcast ? action('sources', `${svg('file')} Sources`) : ''}</div>${revision && !result.canRevise ? '<p class="muted">Turn off Demo Mode to request a revision.</p>' : ''}` : ''}
     </figure>`;
   }
@@ -305,8 +355,9 @@
     }
     const current = i === t.messages.length - 1;
     const activeResult = t.result && t.phase === 'finished' && !t.job && !replying(t) && t.messages.some(message => message.result === t.result);
+    const inventionStep = t.agent.id === 'invention' && INVENTION_STEPS.find(step => t.phase === `invention-${step.key}`);
     const options = current ? (entry.options || []).map((o, index) => activeResult && followups.some(item => item.id === o.id) ? '' :
-      `<button type="button" class="pill choice-option${o.image ? ' product-choice' : ''}${t.agent.id === 'podcast' ? ' podcast-choice' : ''}" data-choice="${index}">${o.image ? `<span class="choice-visual"><img src="${esc(o.image)}" alt=""></span>` : ''}<span>${esc(o.name)}</span></button>`
+      `<button type="button" class="pill choice-option${o.image ? ' product-choice' : ''}${t.agent.id === 'podcast' ? ' podcast-choice' : ''}" data-choice="${index}"${inventionStep ? ` style="--option-color:${o.color || '#efad7f'}"` : ''}>${inventionStep ? `<span class="invention-choice-art" aria-hidden="true">${inventionChoiceArt(inventionStep, o)}</span>` : o.image ? `<span class="choice-visual"><img src="${esc(o.image)}" alt=""></span>` : ''}<span>${esc(o.name)}</span></button>`
     ).join('') : '';
     const approval = entry.approval ? `<div class="approval">
       <strong>${current ? 'Approval required' : 'Generation plan'}</strong><p>${esc(entry.approval)}</p>
@@ -315,7 +366,7 @@
     const controls = activeResult && entry.result === t.result;
     return `<div class="answer${options && !entry.error ? ' choice-answer' : ''}" data-answer="${i}" data-message="${i}">
       <p class="answer-text"${entry.error ? ' role="alert"' : ''}>${esc(entry.text)}</p>
-      ${approval}${options ? `<div class="pills">${options}</div>` : ''}${entry.result ? artifactHTML(entry.result, controls, t.agent.id === 'lab') : ''}
+      ${approval}${options ? `<div class="pills${inventionStep ? ' invention-copilot-options' : ''}">${options}</div>` : ''}${entry.result ? artifactHTML(entry.result, controls, t.agent.id === 'lab') : ''}
     </div>`;
   }
 
@@ -337,18 +388,19 @@
   function syncComposer() {
     if (!thread || view !== 'chat') return;
     const working = !!thread.job || replying(thread);
+    const readingPhoto = draftPhoto && !draftPhoto.data;
     el('message').placeholder = thread.job ? 'Agent is working…' : replying(thread) ? 'Typing…' : thread.phase === 'lab-revision' ? 'What would you like to change?' : `Message ${thread.agent.name}`;
     el('message').readOnly = working;
     el('send').hidden = working;
-    el('send').disabled = !el('message').value.trim() && !draftPhoto && thread.phase !== 'podcast-memory';
+    el('send').disabled = readingPhoto || (!el('message').value.trim() && !draftPhoto && thread.phase !== 'podcast-memory');
     el('stop').hidden = !thread.job;
     el('podcastBack').hidden = working || thread.phase !== 'podcast-other';
-    const canAttach = API.live && ['reference', 'podcast-reference'].includes(thread.phase) && !working;
-    el('attachButton').hidden = false;
+    const canAttach = allowsPhotoFile() && canUsePhoto() && !working;
+    el('attachButton').hidden = !allowsPhotoFile();
     el('attachButton').disabled = !canAttach;
     el('attachButton').title = canAttach ? 'Attach photo' : API.live ? 'Photo upload is available at the camera step.' : 'Demo Mode uses the saved reference photo.';
     el('composerMode').innerHTML = '<span>Auto</span> Medium';
-    el('attachment').innerHTML = draftPhoto ? `<span class="pill">${svg('file')}${esc(draftPhoto.name)} ${action('removeAttachment', svg('close'), 'icon-btn')}</span>` : '';
+    el('attachment').innerHTML = draftPhoto ? `<span class="pill">${svg('file')}<span role="status">${readingPhoto ? 'Fotoğraf hazırlanıyor… ' : ''}${esc(draftPhoto.name)}</span> ${action('removeAttachment', svg('close'), 'icon-btn')}</span>` : '';
     el('attachment').querySelector('button')?.setAttribute('aria-label', 'Remove photo');
   }
 
@@ -405,13 +457,25 @@
     releaseUrls(libraryUrls);
     disposePodcastMedia(el('messages'));
     document.querySelectorAll('video').forEach(video => video.pause());
-    photoRead++;
     if (el('photoDialog').open) el('photoDialog').close();
     closeCamera();
     draftPhoto = null;
     el('message').value = '';
     el('photoInput').value = '';
   }
+
+  KioskSession.setCleanup(() => {
+    closeSettings();
+    clearDraft();
+    releaseUrls(previewUrls);
+    el('sampleDialog').close();
+    for (const t of threads) finishReplies(t);
+    threads.length = 0;
+    thread = null;
+    el('messages').replaceChildren();
+    el('workspaceBody').replaceChildren();
+    FoundrySettings.clearSessionSecrets();
+  });
 
   function openThread(t) {
     clearDraft();
@@ -454,6 +518,8 @@
       case 'start':
         if (t.agent.id === 'photo') {
           ask(t, 'character', 'Ofiste nasıl bir yıldızsın? Sana en çok benzeyeni seç; lezzet ruhunu birlikte bulalım.', characters);
+        } else if (t.agent.id === 'invention') {
+          askInventionStep(t, INVENTION_STEPS[0]);
         } else if (t.agent.id === 'podcast') {
           ask(t, 'podcast-product', 'Bu ürün sana hangi yılı hatırlatıyor? Bir Ülker ürünü seç.', PODCAST_PRODUCTS);
         } else {
@@ -477,31 +543,58 @@
         const theme = choice || matchOptions(THEMES, text)[0];
         if (!theme) return ask(t, 'theme', 'Temayı bulamadım. Aşağıdaki seçeneklerden birini seçebilir veya adını yazabilirsin.', THEMES);
         v.theme = theme;
-        ask(t, 'reference', API.live
-          ? 'Poz vermeye geç: kamerayı açıp fotoğrafını çek, bir fotoğraf yükle veya örnek fotoğrafı seç.'
-          : 'Demo Modu kamerayı açmaz. Örnek fotoğrafla devam et; son adımda bu temanın kayıtlı portresini göstereceğim.', referenceOptions());
+        promptPhotoReference(t);
+        break;
+      }
+      case 'invention-base':
+      case 'invention-flavor':
+      case 'invention-power': {
+        const index = INVENTION_STEPS.findIndex(step => t.phase === `invention-${step.key}`);
+        const step = INVENTION_STEPS[index], input = normalize(text);
+        const matches = matchOptions(step.options, text);
+        const selected = choice ? byId(step.options, choice.id)
+          : step.options.find(option => [option.id, option.name].some(value => normalize(value) === input))
+            || (matches.length === 1 ? matches[0] : null);
+        if (!selected) return askInventionStep(t, step, 'Aşağıdaki seçeneklerden yalnızca birini seç.');
+        v[step.key] = selected.id;
+        if (INVENTION_STEPS[index + 1]) askInventionStep(t, INVENTION_STEPS[index + 1]);
+        else promptInventionPhoto(t);
         break;
       }
       case 'reference':
       case 'podcast-reference': {
         const theater = t.agent.id === 'podcast', phase = theater ? 'podcast-reference' : 'reference';
+        const factory = t.agent.id === 'invention';
+        const options = factory ? inventionReferenceOptions() : referenceOptions();
+        if (factory && !API.live) {
+          if (choice?.id !== 'demo' && normalize(text) !== 'demo icadimi goster') return promptInventionPhoto(t);
+          const design = inventionPicks(v);
+          prepare(t, design.title, `${inventionDetails(design)}. Kamera veya servis çağrısı olmadan seçimlerine göre temsili bir sahne çizeceğim.`);
+          break;
+        }
         if (choice?.id === 'camera' || normalize(text) === 'kamerayi ac') {
-          if (!API.live) return ask(t, phase, 'Demo Modu kamerayı açmaz; örnek fotoğrafla devam et.', referenceOptions());
-          ask(t, phase, theater ? 'Selfieni çekip Send düğmesine bas; fotoğraf geçmişteki halini canlandırmak için Foundry’ye gönderilecek.' : 'Fotoğrafını çekip Send düğmesine bas. Üretim ancak son onayından sonra başlayacak.', referenceOptions());
-          el('photoDialog').showModal();
+          if (!API.live) return ask(t, phase, 'Demo Modu kamerayı açmaz; örnek fotoğrafla devam et.', options);
+          ask(t, phase, theater ? 'Selfieni çekip Send düğmesine bas; fotoğraf geçmişteki halini canlandırmak için Foundry’ye gönderilecek.' : 'Fotoğrafını çekip Send düğmesine bas. Üretim ancak son onayından sonra başlayacak.', options);
+          showPhotoDialog();
           openCamera();
           break;
         }
-        if (choice?.id === 'upload' || normalize(text) === 'fotograf yukle') {
-          if (!API.live) return ask(t, phase, 'Demo Modu kayıtlı örnek fotoğrafı kullanır.', referenceOptions());
-          ask(t, phase, theater ? 'Tek yüzlü bir selfie seç ve Send ile anında kullanmak için Foundry’ye gönder.' : 'Bir fotoğraf seçip Send düğmesine bas. Fotoğraf henüz Foundry’ye gönderilmeyecek.', referenceOptions());
+        if (!factory && (choice?.id === 'upload' || normalize(text) === 'fotograf yukle')) {
+          if (!API.live) return ask(t, phase, 'Demo Modu kayıtlı örnek fotoğrafı kullanır.', options);
+          ask(t, phase, theater ? 'Tek yüzlü bir selfie seç ve Send ile anında kullanmak için Foundry’ye gönder.' : 'Bir fotoğraf seçip Send düğmesine bas. Fotoğraf henüz Foundry’ye gönderilmeyecek.', options);
           el('photoInput').click();
           break;
         }
         if (photo) v.photo = photo.data;
-        else if (choice?.id === 'sample' || normalize(text) === 'ornek fotografi kullan') v.photo = theater ? demoPortrait() : null;
-        else return ask(t, phase, 'Henüz bir fotoğraf eklenmedi. Kamera, dosya veya örnek fotoğraf seçeneklerinden birini kullan.', referenceOptions());
+        else if (!factory && (choice?.id === 'sample' || normalize(text) === 'ornek fotografi kullan')) v.photo = theater ? demoPortrait() : null;
+        else return ask(t, phase, factory ? 'Henüz bir fotoğraf çekilmedi. Kamerayı açıp fotoğrafını çek.'
+          : 'Henüz bir fotoğraf eklenmedi. Kamera, dosya veya örnek fotoğraf seçeneklerinden birini kullan.', options);
         if (theater) { v.estimatedAge = null; v.currentAge = null; v.age = null; estimatePodcastAge(t); break; }
+        if (factory) {
+          const design = inventionPicks(v);
+          prepare(t, design.title, `${inventionDetails(design)}. Fotoğrafın yalnızca onayından sonra, mucidi ve icadını aynı karede oluşturmak için Microsoft Foundry’ye gönderilecek.`, true);
+          break;
+        }
         if (API.live) prepare(t, `${v.theme.name} · ${v.product.name}`, 'Referans fotoğraf Microsoft Foundry’ye gönderilecek. Yalnızca kullanma iznin olan bir fotoğrafla devam et.', true);
         else {
           const sample = sampleFor(`photo-${v.theme.id}`);
@@ -618,7 +711,7 @@
           else {
             t.variation++;
             if (t.agent.id === 'lab') prepareLab(t);
-            else prepare(t, t.planTitle, t.plan, ['photo', 'podcast'].includes(t.agent.id) && API.live);
+            else prepare(t, t.planTitle, t.plan, ['photo', 'podcast', 'invention'].includes(t.agent.id) && API.live);
           }
         } else if (choice?.id === 'change' || normalize(text) === 'secimleri degistir') {
           t.values = {}; t.revision = null; t.result = null;
@@ -638,6 +731,21 @@
   ];
   const followups = [{ id: 'change', name: 'Seçimleri değiştir' }, { id: 'retry', name: 'Yeniden dene' }];
   const singleFlavor = { id: 'single-flavor', name: 'Tek malzemeyle devam et' };
+  const inventionReferenceOptions = () => API.live ? [{ id: 'camera', name: 'Kamerayı aç' }]
+    : [{ id: 'demo', name: 'Demo icadımı göster' }];
+  function askInventionStep(t, step, hint = step.hint) {
+    ask(t, `invention-${step.key}`, `${step.question} ${hint}`, step.options);
+  }
+  function promptInventionPhoto(t) {
+    ask(t, 'reference', API.live
+      ? 'İcadınla aynı karede görünmek için kamerayı açıp selfie çek. Send’den sonra üretim onayını alacağım.'
+      : 'Demo kamera açmaz. Seçimlerine göre kişisel fotoğraf içermeyen temsili bir sahne göstereceğim.', inventionReferenceOptions());
+  }
+  function promptPhotoReference(t) {
+    ask(t, 'reference', API.live
+      ? 'Poz vermeye geç: kamerayı açıp fotoğrafını çek, bir fotoğraf yükle veya örnek fotoğrafı seç.'
+      : 'Demo Modu kamerayı açmaz. Örnek fotoğrafla devam et; son adımda bu temanın kayıtlı portresini göstereceğim.', referenceOptions());
+  }
   function promptPodcastSelfie(t) {
     ask(t, 'podcast-reference', API.live
       ? 'Detay adımından önce selfieni çek. Gönderince fotoğraf geçmişteki halini canlandırmak için Foundry’ye gönderilecek.'
@@ -722,12 +830,15 @@
     if (t.job) return;
     const controller = new AbortController(), { signal } = controller, v = t.values;
     const live = API.live, opts = { fast: true, signal };
+    const experience = t.agent.id;
     const revision = t.revision;
     const steps = revision ? ['Review the revision request', 'Revise the existing package', 'Add the revision to chat'] : live ? ({
-      photo: ['Prepare references and generate the portrait', 'Add the portrait to chat'],
+      photo: [PHOTO_CONNECTION_LABEL, 'Add the portrait to chat'],
       podcast: ['Find period headlines with WebIQ', 'Write the radio story', 'Create the newspaper frame', 'Reimagine your past appearance', 'Create the continuation and ending', 'Narrate the scenes', 'Combine film and period music', 'Add the memory video to chat'],
       lab: ['Write the product name, slogan and story', 'Create the package', 'Add the concept to chat'],
-    })[t.agent.id] : t.agent.id === 'podcast' ? ['Load the saved scenes', 'Load the saved radio story', 'Add the output to chat'] : ['Load the saved demo output', 'Add the output to chat'];
+      invention: [PHOTO_CONNECTION_LABEL, 'İcat fotoğrafını sohbete ekle'],
+    })[experience] : experience === 'podcast' ? ['Load the saved scenes', 'Load the saved radio story', 'Add the output to chat']
+      : experience === 'invention' ? ['Demo fabrikasını hazırla', 'İcat görselini sohbete ekle'] : ['Load the saved demo output', 'Add the output to chat'];
     const job = { steps, status: 'running', step: 0, controller, outputs: [] };
     t.phase = 'running';
     t.job = job;
@@ -747,11 +858,13 @@
       signal.throwIfAborted();
       let image, title, story, slogan, concept, podcast;
       const variation = t.variation;
-      if (t.agent.id === 'photo') {
-        image = await API.photo.generate({ photo: v.photo, product: v.product, theme: v.theme, variation }, opts);
+      if (experience === 'photo') {
+        image = await API.photo.generate({ photo: v.photo, product: v.product, theme: v.theme, variation }, {
+          ...opts, onConnectionReady: () => { job.steps[0] = 'Generate the portrait'; update(); },
+        });
         title = v.theme.name;
         output(0, { text: `${title} · ${v.product.name}`, image });
-      } else if (t.agent.id === 'podcast') {
+      } else if (experience === 'podcast') {
         podcast = await API.podcast.generate(v, {
           ...opts, onOutput: output,
           onStage: index => { signal.throwIfAborted(); job.step = index; update(); },
@@ -762,6 +875,14 @@
           },
         });
         ({ image, title } = podcast);
+      } else if (experience === 'invention') {
+        const result = await Invention.generate(v, {
+          ...opts, variation, onConnectionReady: () => { job.steps[0] = 'İcat fotoğrafını oluştur'; update(); },
+        });
+        ({ image } = result);
+        title = result.design.title;
+        story = inventionDetails(result.design);
+        output(0, { text: story, image });
       } else {
         if (revision) {
           ({ concept, img: image } = await API.lab.revise(revision, { ...opts, onCopy: advance }));
@@ -780,13 +901,14 @@
       advance();
       job.step++;
       job.status = 'complete';
-      t.result = { image, title, story, slogan, concept, podcast, live, canRevise: t.agent.id === 'lab' && live, file: `copilot-${t.agent.id}.jpg` };
-      if (!live) t.result.share = await API.share.publish(t.agent.id, image, { theme: v.theme?.id });
+      t.result = { image, title, story, slogan, concept, podcast, live, canRevise: experience === 'lab' && live, file: `copilot-${experience}.jpg` };
+      if (!live && experience !== 'invention') t.result.share = await API.share.publish(experience, image, { theme: v.theme?.id });
+      else if (live && !podcast) t.result.shareStatus = await PhotoSharing.localStatus();
       let historyError;
       try {
         await OutputLibrary.save({
           agentId: t.agent.id, agentName: t.agent.name, title,
-          description: slogan || '', image: dataUrlToBlob(image), video: podcast?.video || null, live,
+          description: slogan || (experience === 'invention' ? story : ''), image: dataUrlToBlob(image), video: podcast?.video || null, live,
         });
         if (view === 'library' && libraryTab === 'recents') loadRecents();
       } catch (error) {
@@ -795,7 +917,8 @@
       }
       t.revision = null;
       if (historyError) say(t, 'Çıktın hazır, ancak tarayıcı hafızasına kaydedilemedi. Bu oturumdan indirebilirsin; tarayıcı depolama izinlerini ve boş alanı kontrol et.', { error: true });
-      say(t, revision ? 'Revizyonun hazır. Önceki tasarımın da sohbette duruyor.' : podcast ? (live ? 'Üç sahneli radyo tiyatron hazır. Buradan izleyebilir ve indirebilirsin.' : 'Kayıtlı demo videosu hazır. Bu işlemde yeni bir video üretilmedi.') : live ? 'Çıktın hazır. Görseli buradan indirebilirsin.' : 'Kayıtlı demo çıktısı hazır. Bu işlemde yeni bir görsel üretilmedi.', {
+      say(t, revision ? 'Revizyonun hazır. Önceki tasarımın da sohbette duruyor.' : podcast ? (live ? 'Üç sahneli radyo tiyatron hazır. Buradan izleyebilir ve indirebilirsin.' : 'Kayıtlı demo videosu hazır. Bu işlemde yeni bir video üretilmedi.') : live ? 'Çıktın hazır. Görseli buradan indirebilirsin.'
+        : experience === 'invention' ? 'Demo icadın hazır. Bu çizim kişisel fotoğraf içermez.' : 'Kayıtlı demo çıktısı hazır. Bu işlemde yeni bir görsel üretilmedi.', {
         result: t.result,
       });
     } catch (error) {
@@ -824,7 +947,8 @@
     el('searchResults').innerHTML = threadRows(found) || '<p class="muted">No matching chats.</p>';
   }
 
-  let settingsLoading = false, settingsRequest = 0, settingsDemo = !API.live;
+  let settingsLoading = false, settingsSaving = false, settingsRequest = 0;
+  let unlockRequest = null, unlockTab = 'general', unlockForLive = false;
   function settingsFeedback(message, error = false) {
     el('settingsStatus').textContent = message;
     el('settingsStatus').setAttribute('role', error ? 'alert' : 'status');
@@ -839,25 +963,124 @@
     if (!settingsLoading) settingsFeedback('');
   }
   function syncSettingsControls() {
+    const busy = settingsLoading || settingsSaving;
     document.querySelectorAll('[data-interface]').forEach(button => {
       button.setAttribute('aria-pressed', String(button.dataset.interface === FoundrySettings.loadInterface()));
-      button.disabled = settingsLoading;
+      button.disabled = busy;
     });
-    el('applyLaunch').disabled = settingsLoading;
-    el('launchDemo').disabled = settingsLoading;
-    el('connection').inert = settingsLoading;
-    el('connectionFields').disabled = settingsLoading;
-    el('voiceSettings').inert = settingsLoading;
+    el('applyLaunch').disabled = busy;
+    el('launchDemo').disabled = busy;
+    el('connection').inert = busy;
+    el('connectionFields').disabled = busy;
+    el('voiceSettings').inert = busy;
+    el('photoShareSettings').inert = busy;
     el('settingsFullscreen').checked = !!fullscreenDocument.fullscreenElement;
     el('settingsFullscreen').disabled = !fullscreenDocument.fullscreenEnabled;
     el('settingsFullscreen').title = fullscreenDocument.fullscreenEnabled ? '' : 'Fullscreen is not supported by this browser.';
     el('settings').querySelector('[role="tablist"]').setAttribute('aria-orientation', compact.matches ? 'horizontal' : 'vertical');
   }
+  function showSettingsLock(tab, resumeLive = false) {
+    const dialog = el('settingsLock'), submit = el('settingsUnlockButton');
+    if (dialog.open) return;
+    unlockTab = tab;
+    unlockForLive = resumeLive;
+    const form = el('settingsUnlock'), help = el('settingsLockHelp');
+    form.reset();
+    submit.disabled = true;
+    el('settingsLockStatus').textContent = '';
+    try {
+      const create = !OperatorVault.hasPassword;
+      form.dataset.create = String(create);
+      el('settingsLockTitle').textContent = create ? 'Ayar parolası oluştur' : resumeLive ? 'Canlı moda devam et' : 'Ayarlar kilitli';
+      help.textContent = create ? 'En az 12 karakterli bir ayar parolası belirle. Anahtarlar yalnızca açık oturumda tutulur.'
+        : resumeLive ? 'Canlı modun bağlantı ayarlarını açmak için parolanı gir.' : 'Bu oturumda ayarları açmak için parolanı gir.';
+      el('settingsPassword').autocomplete = create ? 'new-password' : 'current-password';
+      el('settingsConfirmLabel').hidden = !create;
+      el('settingsConfirm').required = create;
+      submit.textContent = create ? 'Parolayı oluştur' : resumeLive ? 'Canlı modu aç' : 'Ayarları aç';
+      submit.disabled = false;
+    } catch (error) { help.textContent = error.message; }
+    dialog.showModal();
+  }
+  el('settingsUnlock').addEventListener('submit', async event => {
+    event.preventDefault();
+    const submit = el('settingsUnlockButton'), dialog = el('settingsLock');
+    if (unlockRequest || submit.disabled || !dialog.open) return;
+    const create = event.currentTarget.dataset.create === 'true';
+    const status = el('settingsLockStatus');
+    const password = el('settingsPassword').value;
+    if (create && password !== el('settingsConfirm').value) {
+      status.textContent = 'Parolalar eşleşmiyor.';
+      return;
+    }
+    const controller = unlockRequest = new AbortController();
+    submit.disabled = true;
+    status.textContent = 'Ayar kasası açılıyor…';
+    try {
+      await OperatorVault.open(password, { create, signal: controller.signal });
+      if (controller.signal.aborted || !dialog.open) return;
+      el('settingsUnlock').reset();
+      dialog.close();
+      if (unlockForLive) {
+        await resumeSavedLive();
+        return;
+      }
+      if (embeddedSettings) window.parent.postMessage({ type: 'kiosk-settings-unlocked' }, location.origin);
+      try {
+        FoundrySettings.restoreMode();
+        renderCards();
+        render();
+      } catch { notice('Kayıtlı bağlantı uygulanamadı. Ayarlar’dan bağlantını kontrol et.'); }
+      await showSettings(unlockTab);
+    } catch (error) {
+      if (!controller.signal.aborted) {
+        status.textContent = error.message;
+        el('settingsPassword').select();
+      }
+    } finally {
+      if (unlockRequest === controller) unlockRequest = null;
+      submit.disabled = false;
+    }
+  });
+  window.addEventListener('pagehide', () => {
+    unlockRequest?.abort();
+    el('settingsUnlock').reset();
+    clearSettingsSecrets();
+    FoundrySettings.clearSessionSecrets();
+  });
+  async function resumeSavedLive() {
+    if (!OperatorVault.unlocked) return showSettingsLock('connections', true);
+    let problem = 'Canlı mod tercihin korundu. Bu yeni oturum için bağlantı anahtarlarını gir.';
+    try { FoundrySettings.restoreMode(); }
+    catch (error) { problem = error.message; }
+    if (API.live) {
+      renderCards();
+      render();
+      closeSettings(true);
+      return;
+    }
+    await showSettings('connections');
+    if (el('settings').open) settingsFeedback(problem, true);
+  }
+  function loadSharingFields() {
+    const fields = el('photoShareSettings').elements, saved = OperatorVault.read();
+    fields.blobSas.value = '';
+    fields.blobSas.placeholder = saved?.blobSas ? 'Bu oturumda SAS ayarlı' : '';
+    fields.removeSas.checked = false;
+    fields.removeSas.closest('label').hidden = !saved?.blobSas;
+  }
+  function sharingDraft() {
+    const { blobSas, removeSas } = el('photoShareSettings').elements;
+    return { sas: blobSas.value.trim(), removeSas: removeSas.checked };
+  }
   async function showSettings(tab = 'general') {
+    if (!OperatorVault.unlocked) return showSettingsLock(tab);
     const dialog = el('settings'), form = el('connection'), status = el('settingsStatus');
     const request = ++settingsRequest, staged = form.cloneNode(true);
     staged.reset();
     staged.elements.voice.value = CONFIG.ai.speechVoice;
+    loadSharingFields();
+    el('connectionStorageNote').textContent = 'Keys are shared by Kiosk and Copilot within this tab. Reloading or closing it ends the session.';
     settingsLoading = true;
     selectSettingsTab(tab);
     if (!dialog.open) dialog.showModal();
@@ -865,7 +1088,6 @@
     settingsFeedback('Loading shared connection settings…');
     try {
       FoundrySettings.loadSaved(staged);
-      BlobShare.fill(staged);
       const selectedVoice = staged.elements.voice.value;
       await FoundrySettings.loadLocal(staged);
       staged.elements.voice.value = selectedVoice;
@@ -877,45 +1099,26 @@
       if (request !== settingsRequest || !dialog.open) return;
       for (const name of FoundrySettings.fields) form.elements[name].value = staged.elements[name].value;
       el('voiceModel').value = staged.elements.voice.value;
-      console.error('Yerel ayarlar okunamadı:', error);
+      console.error('Yerel ayarlar okunamadı.');
       status.textContent = 'Shared settings could not be fully loaded. Check the connection fields before saving.';
       status.setAttribute('role', 'alert');
     } finally {
       if (request === settingsRequest) { settingsLoading = false; syncSettingsControls(); }
     }
   }
-  function readConnection(data) {
-    const endpoint = (data.get('endpoint') || '').trim().match(/^(https:\/\/[a-z0-9][a-z0-9-]*\.services\.ai\.azure\.com)(?:\/mai\/v1(?:\/images\/(?:generations|edits))?)?\/?$/i);
-    const apiKey = (data.get('key') || '').trim(), imageDeployment = (data.get('imageModel') || '').trim();
-    if (!endpoint || !apiKey || !imageDeployment) throw new Error('Enter a valid HTTPS Foundry endpoint, API key and image deployment.');
-    const speechVoice = FoundrySettings.voice(data.get('voice') || CONFIG.ai.speechVoice);
-    const webIQApiKey = FoundrySettings.webIQKey(data.get('webIQKey') || '');
-    const sas = (data.get('blobSas') || '').trim();
-    return {
-      settings: { mode: 'live', endpoint: endpoint[1], apiKey, webIQApiKey, imageDeployment, labDeployment: (data.get('labModel') || '').trim(), speechVoice },
-      blobSettings: sas ? { sas: BlobShare.parse(sas).url.href } : null,
-    };
-  }
-  function savedConnection() {
-    const saved = localStorage.getItem(FoundrySettings.storageKey);
-    if (!saved) throw new Error('Save a connection in Connections before turning off Demo Mode.');
-    return readConnection(new Map(Object.entries(JSON.parse(saved))));
-  }
-
-  function changeConnection(settings, blobSettings = null, persist = false) {
-    if (threads.some(t => t.job || t.messages.some(m => m.result?.publishing))) {
+  async function changeConnection(settings, persist = false, sharing) {
+    if (!OperatorVault.unlocked) throw new Error('Ayarlar kilitli.');
+    if (hasRunningOperations()) {
       settingsFeedback('Finish or stop running operations before switching modes.', true);
       return false;
     }
-    if (persist) FoundrySettings.save(settings, blobSettings);
+    if (persist) await FoundrySettings.save(settings, sharing);
     FoundrySettings.saveMode(settings.mode);
     FoundrySettings.apply(settings);
-    settingsDemo = settings.mode !== 'live';
-    BlobShare.settings = blobSettings;
     if (settings.mode === 'live') FoundrySettings.fill(el('connection'), {
       endpoint: settings.endpoint, key: settings.apiKey, imageModel: settings.imageDeployment,
       webIQKey: settings.webIQApiKey || '',
-      labModel: settings.labDeployment, voice: settings.speechVoice, blobSas: blobSettings?.sas || '',
+      labModel: settings.labDeployment, voice: settings.speechVoice,
     });
     renderCards();
     for (const t of threads) { finishReplies(t); t.values.photo = null; }
@@ -956,25 +1159,29 @@
       return;
     }
     switch (command) {
+      case 'resumeLive': return resumeSavedLive();
       case 'publish': {
         const owner = thread;
-        const result = thread.messages[Number(target.dataset.output)]?.result;
-        if (!result || result.podcast || !result.live || result.publishing || result.share || replying(thread)) return;
+        const result = owner?.messages[Number(target.dataset.output)]?.result;
+        if (!photoShareStatus(result)?.available || result.publishing || result.share || replying(owner)) return;
         result.publishing = true;
-        let failed = false;
+        result.shareFailed = false;
         render({ scroll: false });
-        try { result.share = await BlobShare.publish(result.image); }
+        try { result.share = await API.share.publish(owner.agent.id, result.image, { uploadConsent: true }); }
         catch (error) {
-          console.error('Azure paylaşımı başarısız:', error);
-          failed = true;
+          result.shareFailed = true;
           say(owner, error.message, { error: true, options: owner.messages.at(-1)?.options });
+          if (!PhotoSharing.blobStatus()) result.shareStatus = await PhotoSharing.localStatus();
         } finally {
           result.publishing = false;
-          if (thread === owner && view === 'chat') render({ scroll: failed });
+          if (thread === owner && view === 'chat') render({ scroll: result.shareFailed });
         }
         return;
       }
-      case 'kiosk': return location.assign(new URL('.', document.baseURI).href);
+      case 'kiosk':
+        if (hasRunningOperations()) return notice('Finish or stop running operations before switching interfaces.');
+        try { return KioskSession.show('kiosk'); }
+        catch (error) { return notice(error.message); }
       case 'agents': return openCatalog();
       case 'library': return openLibrary();
       case 'closeSamples':
@@ -1021,21 +1228,22 @@
         ask(thread, 'podcast-moment', 'O an neredeydin?', PODCAST_MOMENTS);
         return render({ scroll: true, focus: false });
       case 'attach':
-        if (!API.live || !thread || !['reference', 'podcast-reference'].includes(thread.phase) || thread.job || replying(thread)) return;
-        el('cameraStatus').textContent = '';
-        return el('photoDialog').showModal();
+        if (!canUsePhoto() || !allowsPhotoFile() || thread.job || replying(thread)) return;
+        return showPhotoDialog();
       case 'closePhoto': return el('photoDialog').close();
       case 'pickPhoto':
+        if (!allowsPhotoFile()) return;
         el('photoDialog').close();
         return el('photoInput').click();
       case 'camera': return openCamera();
       case 'capture': return capturePhoto();
-      case 'removeAttachment': photoRead++; draftPhoto = null; return syncComposer();
+      case 'removeAttachment': draftPhoto = null; return syncComposer();
       case 'search': renderSearch(); el('searchDialog').showModal(); return el('searchInput').focus();
       case 'closeSearch': return el('searchDialog').close();
       case 'settings': return showSettings();
       case 'connectionSettings': return showSettings('connections');
-      case 'closeSettings': return closeSettings();
+      case 'closeSettings':
+      case 'closeSettingsLock': return closeSettings();
     }
   });
   el('settings').addEventListener('close', () => {
@@ -1058,10 +1266,10 @@
     selectSettingsTab(buttons[index].dataset.settingsTab);
     buttons[index].focus();
   });
-  el('launchDemo').addEventListener('click', () => {
-    if (settingsLoading) return;
+  el('launchDemo').addEventListener('click', async () => {
+    if (settingsLoading || settingsSaving || !el('settings').open) return;
     try {
-      if (changeConnection({ mode: 'mock', apiKey: '' })) closeSettings(true);
+      if (await changeConnection({ mode: 'mock', apiKey: '', webIQApiKey: '' })) closeSettings(true);
     } catch (error) {
       console.error('Connection mode could not be changed:', error);
       settingsFeedback(uiError(error), true);
@@ -1102,30 +1310,53 @@
   el('messages').addEventListener('click', rememberJobExpansion);
   el('workspaceBody').addEventListener('click', rememberJobExpansion);
   el('searchInput').addEventListener('input', renderSearch);
-  el('connection').addEventListener('submit', event => {
+  el('connection').addEventListener('submit', async event => {
     event.preventDefault();
-    if (settingsLoading) return settingsFeedback('Wait for settings to finish loading.', true);
+    if (settingsLoading || settingsSaving || !el('settings').open) return;
     try {
-      const { settings, blobSettings } = readConnection(new FormData(event.currentTarget));
-      if (changeConnection(settings, blobSettings, true)) closeSettings(true);
+      const settings = FoundrySettings.parseConnection(Object.fromEntries(new FormData(event.currentTarget)));
+      const draft = sharingDraft();
+      const changed = draft.sas || draft.removeSas;
+      const sharing = changed ? PhotoSharing.parseSettings(draft) : undefined;
+      settingsSaving = true;
+      syncSettingsControls();
+      if (await changeConnection(settings, true, sharing)) closeSettings(true);
     } catch (error) {
       console.error('Connection settings could not be saved:', error);
       settingsFeedback(uiError(error), true);
-    }
+    } finally { settingsSaving = false; syncSettingsControls(); }
   });
-  el('voiceSettings').addEventListener('submit', event => {
+  el('voiceSettings').addEventListener('submit', async event => {
     event.preventDefault();
-    if (settingsLoading) return settingsFeedback('Wait for settings to finish loading.', true);
+    if (!OperatorVault.unlocked || settingsLoading || settingsSaving || !el('settings').open) return;
     if (threads.some(t => t.job)) return settingsFeedback('Finish or stop running generations before changing the voice.', true);
     try {
-      FoundrySettings.saveVoice(el('voiceModel').value);
+      settingsSaving = true;
+      syncSettingsControls();
+      await FoundrySettings.saveVoice(el('voiceModel').value);
       el('connection').elements.voice.value = CONFIG.ai.speechVoice;
       el('voiceModel').value = CONFIG.ai.speechVoice;
       settingsFeedback('Voice saved.');
     } catch (error) {
       console.error('Voice settings could not be saved:', error);
       settingsFeedback(uiError(error), true);
-    }
+    } finally { settingsSaving = false; syncSettingsControls(); }
+  });
+  el('photoShareSettings').addEventListener('submit', async event => {
+    event.preventDefault();
+    if (!OperatorVault.unlocked || settingsLoading || settingsSaving || !el('settings').open) return;
+    const draft = sharingDraft();
+    try {
+      settingsSaving = true;
+      syncSettingsControls();
+      await PhotoSharing.saveSettings(draft);
+      loadSharingFields();
+      if (embeddedSettings) window.parent.postMessage({ type: 'kiosk-photo-sharing-changed' }, location.origin);
+      else render({ scroll: false });
+      settingsFeedback(PhotoSharing.blobStatus() ? 'Fotoğraf paylaşım ayarları kaydedildi.' : 'Azure fotoğraf paylaşım ayarı kaldırıldı.');
+    } catch (error) {
+      settingsFeedback(error.message, true);
+    } finally { settingsSaving = false; syncSettingsControls(); }
   });
   el('message').addEventListener('input', syncComposer);
   el('message').addEventListener('keydown', event => {
@@ -1135,8 +1366,17 @@
   });
   el('composer').addEventListener('submit', event => {
     event.preventDefault();
+    if (draftPhoto && !draftPhoto.data) return;
     submit(el('message').value.trim(), null, draftPhoto);
   });
+  function showPhotoDialog() {
+    const dialog = el('photoDialog'), files = allowsPhotoFile();
+    el('photoTitle').textContent = files ? 'Attach photo' : 'Take photo';
+    dialog.querySelector('[data-action="pickPhoto"]').hidden = !files;
+    el('cameraStatus').textContent = '';
+    dialog.showModal();
+  }
+  const cameraRetry = () => allowsPhotoFile() ? 'Reopen the camera or choose a file.' : 'Reopen the camera and try again.';
   async function openCamera() {
     const request = ++cameraRequest, preview = el('cameraPreview'), start = el('cameraStart'), status = el('cameraStatus');
     if (!API.live || !thread || !['reference', 'podcast-reference'].includes(thread.phase) || !el('photoDialog').open) return;
@@ -1156,7 +1396,7 @@
       stream.getVideoTracks().forEach(track => track.addEventListener('ended', () => {
         if (request === cameraRequest && el('photoDialog').open) {
           closeCamera();
-          status.textContent = 'The camera disconnected. Reopen it or choose a file.';
+          status.textContent = `The camera disconnected. ${cameraRetry()}`;
         }
       }, { once: true }));
       status.textContent = '';
@@ -1164,7 +1404,7 @@
       if (request !== cameraRequest) return;
       console.error('Kamera açılamadı:', error);
       closeCamera();
-      status.textContent = `${uiError(error)} Check browser permissions or choose a file.`;
+      status.textContent = `${uiError(error)} Check browser permissions. ${cameraRetry()}`;
     }
   }
   async function capturePhoto() {
@@ -1175,8 +1415,7 @@
       if (request !== cameraRequest || !el('photoDialog').open) return;
       const data = Camera.capture(el('cameraPreview'));
       if (!data) throw new Error('The camera is not ready yet.');
-      photoRead++;
-      draftPhoto = { name: 'Camera photo.jpg', data };
+      draftPhoto = { name: 'Kamera fotoğrafı.jpg', data };
       closeCamera();
       el('photoDialog').close();
       syncComposer();
@@ -1184,7 +1423,7 @@
       if (request !== cameraRequest) return;
       console.error('Fotoğraf çekilemedi:', error);
       closeCamera();
-      el('cameraStatus').textContent = `${uiError(error)} Try again or choose a file.`;
+      el('cameraStatus').textContent = `${uiError(error)} ${cameraRetry()}`;
     } finally {
       el('cameraShot').disabled = false;
     }
@@ -1203,59 +1442,45 @@
   el('photoInput').addEventListener('change', async event => {
     const file = event.target.files[0];
     event.target.value = '';
-    if (!file || !API.live || view !== 'chat' || !['reference', 'podcast-reference'].includes(thread.phase)) return;
-    if (!['image/png', 'image/jpeg', 'image/webp'].includes(file.type) || file.size > 10 * 1024 * 1024) {
-      return notice('Choose a JPEG, PNG or WebP file up to 10 MB.');
-    }
-    const read = ++photoRead;
+    if (!file || !canUsePhoto() || !allowsPhotoFile()) return;
+    const selection = draftPhoto = { name: file.name, data: null };
+    const current = () => draftPhoto === selection && canUsePhoto();
+    syncComposer();
     try {
-      const data = await new Promise((resolve, reject) => {
-        const reader = new FileReader();
-        reader.onload = () => resolve(reader.result);
-        reader.onerror = () => reject(reader.error);
-        reader.readAsDataURL(file);
-      });
-      await loadImage(data);
-      if (read !== photoRead) return;
-      draftPhoto = { name: file.name, data };
+      const data = await readPhotoFile(file);
+      if (!current()) return;
+      selection.data = data;
       syncComposer();
     } catch (error) {
+      if (!current()) return;
       console.error('Fotoğraf okunamadı:', error);
-      if (read === photoRead) notice('The photo could not be opened. Choose another file.');
+      draftPhoto = null;
+      syncComposer();
+      notice(error.message);
     }
   });
   compact.addEventListener('change', () => { sideOpen = !compact.matches; panelOpen = false; renderChrome(); syncSettingsControls(); });
   render();
+  let startupMode;
   try {
-    const launch = sessionStorage.getItem('mai-kiosk-launch');
-    sessionStorage.removeItem('mai-kiosk-launch');
-    const mode = launch ? JSON.parse(launch).mode : FoundrySettings.loadMode();
-    if (mode === 'live') {
-      settingsDemo = false;
-      syncSettingsControls();
-      if (localStorage.getItem(FoundrySettings.storageKey)) {
-        const { settings, blobSettings } = savedConnection();
-        changeConnection(settings, blobSettings);
-      } else notice('Enter and save your connection in Settings to enable live generation.');
-    } else if (mode === 'mock') {
-      changeConnection({ mode: 'mock', apiKey: '' });
-    }
-  } catch (error) {
-    console.error('Açılış bağlantısı aktarılamadı:', error);
-    notice('Startup settings could not be loaded. Check the Foundry connection in Settings.');
-  }
+    startupMode = FoundrySettings.loadMode();
+    if (OperatorVault.unlocked) { FoundrySettings.restoreMode(); renderCards(); render(); }
+  } catch { notice('Kayıtlı bağlantı modu okunamadı. Ayarlar’ı kontrol et.'); }
   el('settings').addEventListener('cancel', event => { event.preventDefault(); closeSettings(); });
+  el('settingsLock').addEventListener('cancel', event => { event.preventDefault(); closeSettings(); });
   document.querySelectorAll('[data-interface]').forEach(button => button.addEventListener('click', () => {
     try {
+      if (!OperatorVault.unlocked || !el('settings').open) return;
       const preference = button.dataset.interface;
+      if (!embeddedSettings && preference === 'kiosk' && hasRunningOperations()) {
+        return settingsFeedback('Finish or stop running operations before switching interfaces.', true);
+      }
       FoundrySettings.saveInterface(preference);
       syncSettingsControls();
       if (embeddedSettings && preference === 'copilot') {
         window.parent.postMessage({ type: 'kiosk-settings-interface', interface: preference }, location.origin);
       } else if (!embeddedSettings && preference === 'kiosk') {
-        const destination = new URL('.', document.baseURI);
-        destination.searchParams.set('settings', 'open');
-        location.assign(destination.href);
+        KioskSession.show('kiosk', { openSettings: true });
       } else settingsFeedback('Preferred interface saved.');
     } catch (error) {
       console.error('Interface preference could not be saved:', error);
@@ -1269,5 +1494,11 @@
         window.parent.postMessage({ type: 'kiosk-samples-close' }, location.origin);
       }
     });
-  } else showSettings(embeddedSettings && new URLSearchParams(location.search).get('tab') === 'connections' ? 'connections' : 'general');
+  } else if (embeddedLiveResume) resumeSavedLive();
+  else if (embeddedSettings) showSettings(new URLSearchParams(location.search).get('tab') === 'connections' ? 'connections' : 'general');
+  else if (startupMode === 'live' && !API.live) {
+    el('shell').hidden = true;
+    el('liveResume').hidden = false;
+    resumeSavedLive();
+  }
 })();

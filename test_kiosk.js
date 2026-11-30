@@ -1,4 +1,5 @@
 const assert = require('node:assert/strict');
+const { createHash, webcrypto } = require('node:crypto');
 const fs = require('node:fs');
 const path = require('node:path');
 const test = require('node:test');
@@ -6,6 +7,7 @@ const vm = require('node:vm');
 
 const engine = fs.readFileSync(path.join(__dirname, 'kiosk-engine.js'), 'utf8').replace(/\r\n/g, '\n');
 const sampleSource = fs.readFileSync(path.join(__dirname, 'samples.js'), 'utf8');
+const inventionSource = fs.readFileSync(path.join(__dirname, 'invention.js'), 'utf8');
 const sourceBetween = (start, end) => {
   const offset = engine.indexOf(start);
   assert.notEqual(offset, -1);
@@ -991,19 +993,305 @@ test('image policy refusal remains an explicit failure, not a replacement image'
   await assert.rejects(vm.runInContext('MAI.parse(response)', context), /content_safety_violation/);
 });
 
-test('saving narrator voice preserves shared credentials and rejects invalid names and storage failures', () => {
+test('MAI reports recognized 400 reasons without exposing raw service messages', async () => {
+  const context = vm.createContext({});
+  vm.runInContext(sourceBetween('const MAI =', 'const Chat ='), context);
+  for (const [body, hint] of [
+    [{ error: { code: 'InvalidImageDimensions', message: 'private-test-detail' } }, /referans görselin biçimini, boyutunu/],
+    [{ error: { code: 'BadRequest', message: 'Only 1 to 5 image files are supported (private-test-detail)' } }, /biçimini, boyutunu veya sayısını/],
+    [{ error: { code: 'DeploymentNotFound', message: 'private-test-detail' } }, /tam dağıtım adını/],
+    [{ error: { code: 'UnrecognizedError', message: 'private-test-detail' } }, /destekleyen dağıtımın tam adını/],
+    ['{"private-test-detail":', /destekleyen dağıtımın tam adını/],
+  ]) {
+    context.response = new Response(typeof body === 'string' ? body : JSON.stringify(body), {
+      status: 400, headers: { 'content-type': 'application/problem+json; charset=utf-8' },
+    });
+    await assert.rejects(vm.runInContext('MAI.parse(response)', context), error =>
+      error.message.includes('(400)') && hint.test(error.message) && !error.message.includes('private-test-detail'));
+  }
+});
+
+test('MAI edits send the configured deployment and distinguish deployment-not-found from a generic 404', async () => {
+  const endpoint = 'https://resource.example.test';
+  const deployment = 'custom-image-deployment';
+  const requests = [];
+  let response = Response.json({ error: { code: 'DeploymentNotFound', message: 'private-test-detail' } }, { status: 404 });
+  const context = vm.createContext({
+    FormData, Blob, AbortSignal,
+    CONFIG: { ai: { endpoint, imageDeployment: deployment, apiKey: 'fixture-only' } },
+    fetch: async (url, options) => { requests.push({ url, options }); return response; },
+  });
+  vm.runInContext(sourceBetween('const MAI =', 'const Chat ='), context);
+  const edit = () => vm.runInContext(`MAI.edit('A sample image edit', [new Blob(['sample'], { type: 'image/png' })])`, context);
+  await assert.rejects(edit(), error =>
+    /\(404\).*görsel dağıtımını bulamadı/.test(error.message) && !error.message.includes('private-test-detail'));
+  assert.equal(requests[0].url, `${endpoint}/mai/v1/images/edits`);
+  assert.equal(requests[0].options.body.get('model'), deployment);
+  assert.equal(requests[0].options.body.getAll('image').length, 1);
+  response = new Response('private-test-detail', { status: 404 });
+  await assert.rejects(edit(), error =>
+    /\(404\).*görsel uç noktasını veya dağıtımı/.test(error.message) && !error.message.includes('private-test-detail'));
+  assert.equal(requests.length, 2, 'A failed request does not retry or select another deployment');
+});
+
+function imageEditHarness(fetch, overrides = {}) {
+  const context = vm.createContext({
+    FormData, Blob, AbortSignal, setTimeout, clearTimeout, fetch,
+    CONFIG: { ai: { endpoint: 'https://resource.example.test', imageDeployment: 'test-image', apiKey: 'fixture-only' } },
+    ...overrides,
+  });
+  const mai = vm.runInContext(sourceBetween('const MAI =', 'const Chat =') + '\nMAI;', context);
+  return (signal, retryThrottled = true, preparePhoto = false, onConnectionReady) =>
+    mai.edit('Synthetic portrait', [new Blob(['sample'], { type: 'image/png' })], signal, { retryThrottled, preparePhoto, onConnectionReady });
+}
+
+test('MAI checks the direct photo connection before each edit without sending the key or image', async () => {
+  const calls = [], order = [];
+  const edit = imageEditHarness(async (url, options) => {
+    calls.push({ url, options });
+    order.push(options.method);
+    return options.method === 'HEAD' ? new Response(null, { status: 405 }) : Response.json({ data: [{ b64_json: 'c2FtcGxl' }] });
+  });
+  const generate = () => edit(undefined, false, true, () => order.push('ready'));
+  assert.equal(await generate(), 'data:image/png;base64,c2FtcGxl');
+  await generate();
+  assert.deepEqual(order, ['HEAD', 'ready', 'POST', 'HEAD', 'ready', 'POST']);
+  for (const { url, options } of calls) {
+    assert.equal(url, 'https://resource.example.test/mai/v1/images/edits');
+    assert.equal(options.credentials, 'omit');
+    if (options.method === 'HEAD') {
+      assert.equal(options.mode, 'no-cors');
+      assert.equal(options.referrerPolicy, 'no-referrer');
+      assert.equal(options.headers, undefined);
+      assert.equal(options.body, undefined);
+    } else {
+      assert.equal(options.headers['api-key'], 'fixture-only');
+      assert.equal(options.body.getAll('image').length, 1);
+      assert.notEqual(options.mode, 'no-cors', 'Production still uses normal CORS');
+    }
+  }
+});
+
+test('MAI waits through the observed reconnect delay and does not repeat an ambiguous photo POST', async t => {
+  t.mock.timers.enable({ apis: ['setTimeout'] });
+  const deadlines = [];
+  const methods = [];
+  let ready = false;
+  const edit = imageEditHarness(async (_url, { method }) => {
+    methods.push(method);
+    if (ready && method === 'HEAD') return new Response(null, { status: 405 });
+    throw new TypeError('synthetic disconnected transport');
+  }, { AbortSignal: { any: AbortSignal.any, timeout: ms => { deadlines.push(ms); return new AbortController().signal; } } });
+  const result = assert.rejects(edit(undefined, true, true), /Üretimin başlayıp başlamadığı doğrulanamadı/);
+  const flush = () => new Promise(resolve => setImmediate(resolve));
+  await flush();
+  for (let i = 0; i < 15; i++) {
+    t.mock.timers.tick(2_000);
+    await flush();
+  }
+  assert.equal(methods.length, 16);
+  assert.ok(methods.every(method => method === 'HEAD'));
+  assert.equal(deadlines[0], 45_000, 'Connection recovery has its own bounded budget');
+  ready = true;
+  t.mock.timers.tick(2_000);
+  await result;
+  assert.deepEqual(methods.slice(-2), ['HEAD', 'POST']);
+  assert.equal(methods.filter(method => method === 'POST').length, 1);
+  assert.equal(deadlines.at(-1), 180_000, 'The production timeout starts after reconnecting');
+});
+
+test('MAI stops waiting without sending a photo when reconnecting times out or is cancelled', async () => {
+  const deadline = new AbortController();
+  const methods = [];
+  const edit = imageEditHarness(async (_url, { method }) => {
+    methods.push(method);
+    throw new TypeError('synthetic disconnected transport');
+  }, { AbortSignal: { any: AbortSignal.any, timeout: ms => ms === 45_000 ? deadline.signal : new AbortController().signal } });
+  const controller = new AbortController();
+  const cancelled = assert.rejects(edit(controller.signal, true, true), { name: 'AbortError' });
+  await new Promise(resolve => setImmediate(resolve));
+  controller.abort();
+  await cancelled;
+  const expired = assert.rejects(edit(undefined, true, true), /45 saniye.*Fotoğraf gönderilmedi/);
+  await new Promise(resolve => setImmediate(resolve));
+  deadline.abort(new DOMException('Synthetic timeout', 'TimeoutError'));
+  await expired;
+  assert.deepEqual(methods, ['HEAD', 'HEAD']);
+});
+
+test('MAI sends no connection or production request while the browser remains offline', async () => {
+  const deadline = new AbortController();
+  const edit = imageEditHarness(async () => {
+    assert.fail('No network data should be sent while offline');
+  }, { navigator: { onLine: false }, AbortSignal: { timeout: () => deadline.signal } });
+  const result = assert.rejects(edit(undefined, true, true), /Fotoğraf gönderilmedi/);
+  deadline.abort(new DOMException('Synthetic timeout', 'TimeoutError'));
+  await result;
+});
+
+test('MAI retries an explicitly throttled portrait once after the server delay and cancels the wait on stop', async t => {
+  t.mock.timers.enable({ apis: ['setTimeout'] });
+  const attempts = [];
+  const throttled = () => new Response(null, { status: 429, headers: { 'Retry-After': '1' } });
+  const edit = imageEditHarness(async (_url, options) => {
+    attempts.push(options);
+    return throttled();
+  });
+  const failed = assert.rejects(edit(), /429.*istek sınırına/);
+  await new Promise(resolve => setImmediate(resolve));
+  t.mock.timers.tick(999);
+  assert.equal(attempts.length, 1);
+  t.mock.timers.tick(1);
+  await failed;
+  assert.equal(attempts.length, 2);
+  assert.equal(attempts[0].body, attempts[1].body, 'The same reference payload is retried once');
+  const controller = new AbortController();
+  const cancelled = assert.rejects(edit(controller.signal), { name: 'AbortError' });
+  await new Promise(resolve => setImmediate(resolve));
+  controller.abort();
+  await cancelled;
+  t.mock.timers.tick(1000);
+  assert.equal(attempts.length, 3, 'Cancellation prevents the pending retry');
+  let resumed = 0;
+  const recover = imageEditHarness(async () => ++resumed === 1
+    ? new Response(null, { status: 429, headers: { 'retry-after-ms': '250' } })
+    : Response.json({ data: [{ b64_json: 'c2FtcGxl' }] }));
+  const result = recover();
+  await new Promise(resolve => setImmediate(resolve));
+  t.mock.timers.tick(250);
+  assert.equal(await result, 'data:image/png;base64,c2FtcGxl');
+  assert.equal(resumed, 2);
+});
+
+test('MAI does not automatically resubmit ambiguous failures or throttling without a short valid delay', async () => {
+  for (const [result, message] of [
+    [() => { throw new TypeError('sensitive-fixture'); }, /bağlantısı kurulamadı/],
+    [() => new Response(null, { status: 429 }), /429.*istek sınırına/],
+    [() => new Response(null, { status: 429, headers: { 'Retry-After': '60' } }), /429.*istek sınırına/],
+    [() => new Response(null, { status: 503 }), /503.*geçici/],
+    [() => new Response('sensitive-fixture'), /geçerli bir görsel yanıtı/],
+  ]) {
+    let attempts = 0;
+    const edit = imageEditHarness(async () => { attempts++; return result(); });
+    await assert.rejects(edit(), error => message.test(error.message) && !error.message.includes('sensitive-fixture'));
+    assert.equal(attempts, 1);
+  }
+  const offline = imageEditHarness(async () => { throw new TypeError('Connection failed'); }, { navigator: { onLine: false } });
+  await assert.rejects(offline(), /İnternet bağlantısı kesildi/);
+});
+
+test('MAI applies the image deadline during both the upload and response body', async () => {
+  for (const bodyReceived of [false, true]) {
+    const deadline = new AbortController();
+    const waiting = Promise.withResolvers();
+    let budget, attempts = 0;
+    const edit = imageEditHarness(async (_url, { signal }) => {
+      attempts++;
+      const read = () => new Promise((_resolve, reject) => {
+        signal.addEventListener('abort', () => reject(new DOMException('Read interrupted', 'AbortError')), { once: true });
+        waiting.resolve();
+      });
+      return bodyReceived ? { ok: true, status: 200, json: read } : read();
+    }, { AbortSignal: { timeout: ms => { budget = ms; return deadline.signal; } } });
+    const failed = assert.rejects(edit(), /3 dakika.*zaman aşımı/);
+    await waiting.promise;
+    assert.equal(budget, 180_000);
+    deadline.abort(new DOMException('Synthetic timeout', 'TimeoutError'));
+    await failed;
+    assert.equal(attempts, 1);
+  }
+});
+
+function loadOperatorVault(localStorage, hostname = 'localhost') {
+  const lifecycle = {};
+  const window = { isSecureContext: true, addEventListener: (type, callback) => { lifecycle[type] = callback; } };
+  window.parent = window;
+  const context = vm.createContext({ window, location: { hostname }, localStorage, TextEncoder, TextDecoder, btoa, atob, DOMException, crypto: webcrypto });
+  vm.runInContext(fs.readFileSync(path.join(__dirname, 'operator-vault.js'), 'utf8'), context);
+  return { vault: context.OperatorVault, lifecycle };
+}
+
+test('operator vault keeps credentials only in memory and locks after pagehide', async () => {
+  const password = 'operator-test-password-only';
+  let record = JSON.stringify({ endpoint: 'https://foundry.example.test', key: 'synthetic-api-key', blobSas: 'excluded-test-sas' });
+  const storage = { getItem: () => record, setItem: (_key, value) => { record = value; } };
+  let { vault, lifecycle } = loadOperatorVault(storage);
+  assert.equal(vault.read(), null);
+  assert.equal(vault.hasPassword, false);
+  await assert.rejects(vault.save({ key: 'anything' }), /kilitli/);
+  await vault.open(password, { create: true });
+  assert.equal(vault.hasPassword, true);
+  assert.equal(vault.read().key, undefined);
+  assert.equal(vault.read().endpoint, 'https://foundry.example.test');
+  assert.equal(Object.hasOwn(vault.read(), 'blobSas'), false);
+  assert.doesNotMatch(record, /operator-test-password-only|synthetic-api-key|excluded-test-sas/);
+  const originalIv = JSON.parse(record).iv;
+  await vault.save({ ...vault.read(), key: 'synthetic-api-key', webIQKey: 'synthetic-webiq-key', photoShareKey: 'retired-fixture', blobSas: 'volatile-fixture' });
+  assert.equal(vault.read().webIQKey, 'synthetic-webiq-key');
+  assert.equal(vault.read().blobSas, 'volatile-fixture');
+  assert.equal(vault.read().photoShareKey, undefined);
+  assert.notEqual(JSON.parse(record).iv, originalIv);
+  lifecycle.pagehide();
+  assert.equal(vault.read(), null);
+  ({ vault } = loadOperatorVault(storage));
+  await assert.rejects(vault.open('wrong-test-password', { create: false }), /Parola yanlış/);
+  assert.equal(vault.read(), null);
+  await vault.open(password, { create: false });
+  assert.equal(vault.read().key, undefined);
+  assert.equal(vault.read().webIQKey, undefined);
+  assert.equal(vault.read().blobSas, undefined);
+});
+
+test('the vault purges legacy encrypted credentials and persists only nonsecret preferences in both environments', async () => {
+  const password = 'operator-test-password-only';
+  const credentials = { key: 'foundry-fixture', webIQKey: 'search-fixture' };
+  const preferences = { endpoint: 'https://foundry.example.test', imageModel: 'test-image' };
+  const { subtle } = webcrypto;
+  const salt = webcrypto.getRandomValues(new Uint8Array(16));
+  const iv = webcrypto.getRandomValues(new Uint8Array(12));
+  const material = await subtle.importKey('raw', Buffer.from(password), 'PBKDF2', false, ['deriveKey']);
+  const encryptionKey = await subtle.deriveKey({ name: 'PBKDF2', hash: 'SHA-256', salt, iterations: 600_000 }, material,
+    { name: 'AES-GCM', length: 256 }, false, ['encrypt', 'decrypt']);
+  const legacy = await subtle.encrypt({ name: 'AES-GCM', iv }, encryptionKey, Buffer.from(JSON.stringify({ ...preferences, ...credentials })));
+  const encode = bytes => Buffer.from(bytes).toString('base64');
+  for (const host of ['localhost', 'kiosk.example.test']) {
+    let record = JSON.stringify({ format: 'kiosk-vault-v1', salt: encode(salt), iv: encode(iv), encrypted: encode(legacy) });
+    const storage = { getItem: () => record, setItem: (_key, value) => { record = value; } };
+    const readRecord = async () => {
+      const { iv, encrypted } = JSON.parse(record);
+      return JSON.parse(Buffer.from(await subtle.decrypt({ name: 'AES-GCM', iv: Buffer.from(iv, 'base64') }, encryptionKey,
+        Buffer.from(encrypted, 'base64'))).toString());
+    };
+    const { vault, lifecycle } = loadOperatorVault(storage, host);
+    await vault.open(password, { create: false });
+    assert.deepEqual({ ...vault.read() }, preferences);
+    assert.deepEqual(await readRecord(), preferences, 'Opening the old record scrubs credentials from storage');
+    const sessionData = { ...preferences, ...credentials, blobSas: 'session-only-fixture' };
+    await vault.save(sessionData);
+    assert.deepEqual({ ...vault.read() }, sessionData);
+    assert.deepEqual(await readRecord(), preferences, 'Saving settings never persists the credentials, even encrypted');
+    const inFlight = vault.save(sessionData);
+    lifecycle.pagehide();
+    await assert.rejects(inFlight, { name: 'AbortError' });
+    assert.equal(vault.read(), null);
+  }
+});
+
+test('saving narrator voice preserves shared credentials and rejects invalid names and storage failures', async () => {
   const saved = { endpoint: 'https://test.services.ai.azure.com', key: 'test-placeholder', webIQKey: 'webiq-test-placeholder', imageModel: 'image', labModel: 'text' };
   let record = JSON.stringify(saved);
   const config = { ai: { speechVoice: podcastVoice } };
   const storage = { getItem: () => record, setItem: (_key, value) => { record = value; } };
-  const context = vm.createContext({ CONFIG: config, localStorage: storage });
+  const context = vm.createContext({ CONFIG: config, OperatorVault: {
+    read: () => JSON.parse(record), save: values => storage.setItem('test', JSON.stringify(values)),
+  } });
   vm.runInContext(sourceBetween('const FoundrySettings =', 'function boot()') + '\nglobalThis.foundry = FoundrySettings;', context);
-  context.foundry.saveVoice('en-US-AvaMultilingualNeural');
+  await context.foundry.saveVoice('en-US-AvaMultilingualNeural');
   assert.deepEqual(JSON.parse(record), { ...saved, voice: 'en-US-AvaMultilingualNeural' });
   assert.equal(config.ai.speechVoice, 'en-US-AvaMultilingualNeural');
-  assert.throws(() => context.foundry.saveVoice('<voice>'), /Speech/);
+  await assert.rejects(context.foundry.saveVoice('<voice>'), /Speech/);
   storage.setItem = () => { throw new Error('Storage full'); };
-  assert.throws(() => context.foundry.saveVoice(podcastVoice));
+  await assert.rejects(context.foundry.saveVoice(podcastVoice));
   assert.equal(config.ai.speechVoice, 'en-US-AvaMultilingualNeural');
 });
 
@@ -1013,7 +1301,7 @@ test('preferred interface persists independently of mode and connection settings
     setItem: (key, value) => stored.set(key, value),
   };
   const load = () => {
-    const context = vm.createContext({ localStorage: storage });
+    const context = vm.createContext({ localStorage: storage, OperatorVault: { storageKey: 'mai-kiosk-foundry' } });
     vm.runInContext(sourceBetween('const FoundrySettings =', 'function chooseConnection(') + '\nglobalThis.settings = FoundrySettings;', context);
     return context.settings;
   };
@@ -1036,7 +1324,7 @@ test('Demo Mode preference survives reloads independently of saved credentials',
     setItem: (key, value) => stored.set(key, value),
   };
   const load = () => {
-    const context = vm.createContext({ localStorage: storage });
+    const context = vm.createContext({ localStorage: storage, OperatorVault: { storageKey: 'mai-kiosk-foundry' } });
     vm.runInContext(sourceBetween('const FoundrySettings =', 'function chooseConnection(') + '\nglobalThis.settings = FoundrySettings;', context);
     return context.settings;
   };
@@ -1104,19 +1392,20 @@ test('connection selection can repeatedly switch Demo and Live and cancel withou
     return nodes.get(selector);
   };
   const form = element('#connection-form');
-  form.elements = Object.fromEntries(['endpoint', 'key', 'webIQKey', 'imageModel', 'labModel', 'voice', 'blobSas'].map(name => [name, element(name)]));
+  form.elements = Object.fromEntries(['endpoint', 'key', 'webIQKey', 'imageModel', 'labModel', 'voice'].map(name => [name, element(name)]));
   form.reset = () => Object.values(form.elements).forEach(field => { field.value = ''; });
-  const config = { ai: { mode: 'mock', speechVoice: podcastVoice } }, stored = new Map(), transitions = [], launches = [], session = new Map();
-  let blockSession = false;
+  const config = { ai: { mode: 'mock', speechVoice: podcastVoice } }, stored = new Map(), transitions = [], launches = [];
+  let blockSwitch = false;
   const context = vm.createContext({
     CONFIG: config, $: element, icon: () => '',
+    OperatorVault: { unlocked: true, fields: Object.keys(form.elements), read: () => null, save: () => {} },
     document: { documentElement: { setAttribute() {} } },
-    location: { protocol: 'https:', hostname: 'example.test', assign: url => launches.push(url) },
-    sessionStorage: { setItem(key, value) { if (blockSession) throw new Error('Storage blocked'); session.set(key, value); } },
+    location: { protocol: 'https:', hostname: 'example.test' },
+    KioskSession: { show(view) { if (blockSwitch) throw new Error('Switch blocked'); launches.push(view); } },
     localStorage: { getItem: key => stored.get(key), setItem: (key, value) => stored.set(key, value) },
     FormData: class { constructor(form) { this.form = form; } get(name) { return this.form.elements[name].value; } },
   });
-  vm.runInContext(sourceBetween('const BlobShare =', 'function boot()'), context);
+  vm.runInContext(sourceBetween('const PhotoSharing =', 'function boot()'), context);
   const reopen = context.chooseConnection(() => transitions.push(config.ai.mode));
   assert.equal((await element('#connection-dialog').dispatch('cancel')).prevented, true);
   element('#connection-demo').checked = true;
@@ -1153,15 +1442,14 @@ test('connection selection can repeatedly switch Demo and Live and cancel withou
   assert.equal(element('#connection-demo').listeners.get('change').length, 1);
   reopen();
   await element('#connection-chat').dispatch('click');
-  blockSession = true;
+  blockSwitch = true;
   await element('#connection-continue').dispatch('click');
   assert.equal(element('#connection-dialog').open, true);
   assert.equal(element('#connection-error').hidden, false);
   assert.equal(launches.length, 0);
-  blockSession = false;
+  blockSwitch = false;
   await element('#connection-continue').dispatch('click');
-  assert.deepEqual(launches, ['copilot/?ui=chat']);
-  assert.deepEqual(JSON.parse(session.get('mai-kiosk-launch')), { mode: 'mock' });
+  assert.deepEqual(launches, ['chat']);
   assert.deepEqual(transitions, ['mock', 'live', 'mock', 'live', 'mock'], 'Copilot navigation does not also start the classic kiosk');
 });
 
@@ -1212,28 +1500,35 @@ test('settings reflect sound and busy state and report fullscreen failures expli
   assert.equal(element('[data-settings="mode"]').disabled, false);
 });
 
-test('photo prompts preserve the holding-and-pointing pose across styles and variations', () => {
-  const context = vm.createContext({ CONFIG: { event: { productBrand: 'Brand' } } });
+test('shared photo prompts preserve the holding-and-pointing pose across styles and variations', () => {
+  const context = vm.createContext({});
   vm.runInContext(sourceBetween('function buildPhotoPrompt(', 'async function packagingLogoReference('), context);
-  const product = { name: 'Cocostar', image: 'reference', ingredientEn: 'coconut and chocolate' };
-  for (const id of ['snowglobe', 'adface', 'blocky', 'factory', 'space', 'popart']) {
-    const prompt = context.buildPhotoPrompt(product, { id, prompt: 'Scene: {product} with {ingredient}.' }, 1);
+  for (const id of ['adface', 'space', 'popart']) {
+    const prompt = context.buildPhotoPrompt({ id, prompt: 'Scene: {product} with {ingredient}.' }, 1, true);
     assert.match(prompt, /exactly one hand holds a single product package/);
     assert.match(prompt, /other hand points its index finger/);
     assert.match(prompt, /fingers stay away from the logo and label/);
-    if (id === 'blocky') {
-      assert.match(prompt, /genuine low-resolution pixel art/);
-      assert.match(prompt, /No photographic wrapper/);
-      assert.doesNotMatch(prompt, /preserve its exact silhouette/);
-    } else assert.match(prompt, /preserve its exact silhouette/);
+    assert.match(prompt, /preserve its exact silhouette/);
     assert.match(prompt, /Scene: snack with snack/);
-    assert.doesNotMatch(prompt, /Brand|Cocostar|coconut and chocolate/);
     assert.match(prompt, /keeping the same one-hand-holds, other-hand-points pose/);
     assert.doesNotMatch(prompt, /\{product\}|\{ingredient\}/);
-    if (id === 'blocky') assert.match(prompt, /blocky voxel character/);
-    else if (id === 'popart') assert.match(prompt, /pop-art comic character/);
+    if (id === 'popart') assert.match(prompt, /pop-art comic character/);
     else assert.match(prompt, /3D vinyl\/clay character figurine/);
   }
+});
+
+test('only the Coco Star snow globe uses a blue and green striped scarf matching the package', () => {
+  const context = vm.createContext({});
+  vm.runInContext(sourceBetween('const THEMES =', '/* ---------- Lezzet laboratuvarı') +
+    sourceBetween('function buildPhotoPrompt(', 'async function packagingLogoReference('), context);
+  const [snowglobe, factory] = vm.runInContext("['snowglobe', 'factory'].map(id => THEMES.find(theme => theme.id === id))", context);
+  const cocoStar = { id: 'cocostar' };
+  const cocoPrompt = context.buildPhotoPrompt(snowglobe, 1, true, cocoStar);
+  assert.match(cocoPrompt, /knitted scarf with wide alternating bands of vivid blue and deep green, matching the Coco Star wrapper in reference image 2/);
+  assert.match(cocoPrompt, /without covering the face or package/);
+  assert.doesNotMatch(cocoPrompt, /plain knit scarf/);
+  assert.match(context.buildPhotoPrompt(snowglobe, 1, true, { id: 'gofret' }), /plain knit scarf/);
+  assert.doesNotMatch(context.buildPhotoPrompt(factory, 1, true, cocoStar), /knitted scarf/);
 });
 
 test('photo compositors omit left-hand captions and product thumbnails but retain the signature band', async () => {
@@ -1261,7 +1556,7 @@ test('photo compositors omit left-hand captions and product thumbnails but retai
   }
 });
 
-test('Demo camera uses samples/reference.jpg without requesting webcam access, including retakes', () => {
+test('Demo camera uses samples/reference.jpeg without requesting webcam access, including retakes', () => {
   const elements = Object.fromEntries(['video', '.cam-shot', '.cam-count', '.cam-flash'].map(selector => [selector, {}]));
   let click;
   const el = { dataset: {}, classList: { add() {} }, addEventListener: (_type, handler) => { click = handler; } };
@@ -1275,11 +1570,11 @@ test('Demo camera uses samples/reference.jpg without requesting webcam access, i
   vm.runInContext(sourceBetween('function demoPortrait()', '/* ---------- Fotoğraf temaları'), context);
   vm.runInContext(sourceBetween("function createCameraScreen(", "SCREENS['photo.gen'] ="), context);
   context.SCREENS['photo.camera'].mount(el, { alive: true, cleanup() {} });
-  assert.equal(context.STATE.photo.photo, 'samples/reference.jpg');
-  assert.equal(elements['.cam-shot'].src, 'samples/reference.jpg');
+  assert.equal(context.STATE.photo.photo, 'samples/reference.jpeg');
+  assert.equal(elements['.cam-shot'].src, 'samples/reference.jpeg');
   assert.equal(el.dataset.state, 'review');
   click({ target: { closest: () => ({ dataset: { act: 'retake' } }) } });
-  assert.equal(context.STATE.photo.photo, 'samples/reference.jpg');
+  assert.equal(context.STATE.photo.photo, 'samples/reference.jpeg');
   assert.equal(el.dataset.state, 'review');
 });
 
@@ -1403,44 +1698,78 @@ test('failed live capture shows an error without silently substituting the demo 
   assert.deepEqual(transitions, []);
 });
 
-test('kiosk and Cowork reuse saved Foundry credentials and local settings override saved values', async () => {
-  const stored = new Map(), form = { elements: Object.fromEntries(['endpoint', 'key', 'webIQKey', 'imageModel', 'labModel', 'blobSas'].map(name => [name, { value: '' }])) };
+test('leaving the live pose screen during the countdown never captures or starts a design', async () => {
+  const elements = Object.fromEntries(['video', '.cam-shot', '.cam-count', '.cam-flash']
+    .map(selector => [selector, { classList: { add() {}, remove() {} } }]));
+  const sleeping = Promise.withResolvers(), timers = [];
+  let click, cleanup, captured = 0, launched = 0, stopped = 0;
+  const ctx = { alive: true, cleanup: fn => { cleanup = fn; }, sleep: ms => { timers.push(ms); return sleeping.promise; } };
+  const el = { dataset: {}, classList: { add() {} }, addEventListener: (_type, handler) => { click = handler; } };
+  const context = vm.createContext({
+    SCREENS: {}, API: { live: true }, STATE: { photo: {} }, $: selector => elements[selector],
+    Camera: {
+      start: async () => ({ getVideoTracks: () => [] }),
+      capture: () => { captured++; return 'synthetic-capture'; },
+      stop: () => { stopped++; },
+    },
+    Sound: { tick() {} }, App: { go: () => { launched++; } },
+  });
+  vm.runInContext(sourceBetween("function createCameraScreen(", "SCREENS['photo.gen'] ="), context);
+  context.SCREENS['photo.camera'].mount(el, ctx);
+  await new Promise(resolve => setImmediate(resolve));
+  click({ target: { closest: () => ({ dataset: { act: 'shoot' } }) } });
+  assert.equal(el.dataset.state, 'countdown');
+  ctx.alive = false;
+  cleanup();
+  sleeping.resolve();
+  await new Promise(resolve => setImmediate(resolve));
+  assert.deepEqual(timers, [1000]);
+  assert.deepEqual([captured, launched, stopped], [0, 0, 1]);
+  assert.equal(context.STATE.photo.photo, undefined);
+});
+
+test('local connection defaults do not replace credentials already entered in the open session', async () => {
+  const fields = ['endpoint', 'key', 'webIQKey', 'imageModel', 'labModel', 'voice'];
+  const form = { elements: Object.fromEntries(fields.map(name => [name, { value: '' }])) };
+  let saved;
+  const vault = { fields, unlocked: true, save: values => { saved = values; }, read: () => saved };
   const context = vm.createContext({
     CONFIG: { ai: {} }, AbortSignal,
-    localStorage: { getItem: key => stored.get(key), setItem: (key, value) => stored.set(key, value) },
+    OperatorVault: vault,
     location: { hostname: 'localhost', protocol: 'http:' },
     fetch: async () => ({ ok: true, json: async () => ({ key: 'local-test-key', webIQKey: 'local-webiq-test-key', labModel: '' }) }),
   });
   vm.runInContext(sourceBetween('const FoundrySettings =', 'function chooseConnection(') + '\nglobalThis.settings = FoundrySettings;', context);
   const settings = { endpoint: 'https://test.services.ai.azure.com', apiKey: 'shared-test-key', webIQApiKey: 'webiq-test-placeholder', imageDeployment: 'test-image', labDeployment: 'test-text' };
-  const { sas } = blobShareHarness();
-  context.settings.save(settings, { sas });
+  await context.settings.save(settings);
   context.settings.loadSaved(form);
   assert.equal(form.elements.key.value, 'shared-test-key');
   assert.equal(form.elements.webIQKey.value, 'webiq-test-placeholder');
   assert.equal(form.elements.imageModel.value, 'test-image');
-  assert.equal(form.elements.blobSas.value, sas);
-  context.settings.saveVoice('en-US-Harper:MAI-Voice-2-Flash');
-  assert.equal(JSON.parse(stored.get(context.settings.storageKey)).blobSas, sas);
+  await context.settings.saveVoice('en-US-Harper:MAI-Voice-2-Flash');
+  await context.settings.loadLocal(form);
+  assert.equal(form.elements.key.value, 'shared-test-key');
+  assert.equal(form.elements.webIQKey.value, 'webiq-test-placeholder');
+  assert.equal(form.elements.labModel.value, 'test-text');
+  const active = saved;
+  saved = { endpoint: active.endpoint };
   await context.settings.loadLocal(form);
   assert.equal(form.elements.key.value, 'local-test-key');
   assert.equal(form.elements.webIQKey.value, 'local-webiq-test-key');
   assert.equal(form.elements.labModel.value, '');
   assert.equal(form.elements.endpoint.value, settings.endpoint);
-  assert.equal(form.elements.blobSas.value, sas);
-  context.settings.save(settings, null);
-  context.settings.loadSaved(form);
-  assert.equal(form.elements.blobSas.value, '');
+  saved = active;
   context.settings.apply(settings);
   assert.equal(context.CONFIG.ai.modelLabel, 'test-image');
   assert.equal(context.CONFIG.ai.webIQApiKey, 'webiq-test-placeholder');
-  const beforeInvalid = stored.get(context.settings.storageKey);
-  assert.throws(() => context.settings.save({ ...settings, webIQApiKey: 'masked***key' }), /maskelenmemiş/);
-  assert.equal(stored.get(context.settings.storageKey), beforeInvalid);
+  const beforeInvalid = saved;
+  await assert.rejects(context.settings.save({ ...settings, webIQApiKey: 'masked***key' }), /maskelenmemiş/);
+  assert.equal(saved, beforeInvalid);
+  saved = {};
   context.fetch = async () => ({ ok: false, status: 500 });
   await assert.rejects(context.settings.loadLocal(form), /HTTP 500/);
-  context.localStorage.setItem = () => { throw new Error('Storage blocked'); };
-  assert.throws(() => context.settings.save(settings), /Storage blocked/);
+  vault.save = () => { throw new Error('Storage blocked'); };
+  await assert.rejects(context.settings.save(settings), /Storage blocked/);
 });
 
 test('Demo returns saved gallery outputs and matching Lab copy without generating images or text', async () => {
@@ -1478,91 +1807,208 @@ test('Demo returns saved gallery outputs and matching Lab copy without generatin
   await assert.rejects(context.api.lab.packaging(concept), /Foundry endpoint/);
 });
 
-function blobShareHarness() {
-  let now = Date.now();
+function photoSharingHarness() {
   const calls = [];
+  const link = `https://photos.example.test/s/${'a'.repeat(32)}`;
+  const expires = new Date(Date.now() + 900000).toISOString();
   const context = vm.createContext({
-    URL, Blob, Uint8Array, atob, AbortSignal,
-    Date: class extends Date { static now() { return now; } },
-    crypto: require('node:crypto').webcrypto,
-    fetch: async (url, options) => { calls.push({ url, options }); return new Response('', { status: 201 }); },
+    URL, URLSearchParams, Blob, Uint8Array, atob, AbortSignal, crypto: webcrypto,
+    location: { protocol: 'http:', hostname: 'localhost', origin: 'http://localhost:8000' },
+    saved: {},
+    OperatorVault: { read: () => context.saved, save: async values => { context.saved = values; } },
+    fetch: async (url, options) => {
+      calls.push({ url, options });
+      return Response.json({ url: link, expires, localOnly: false }, { status: 201 });
+    },
   });
   vm.runInContext(sourceBetween('function dataUrlToBlob(', 'function makeCanvas('), context);
-  vm.runInContext(sourceBetween('const BlobShare =', 'const FoundrySettings =') + '\nglobalThis.share = BlobShare;', context);
-  const url = new URL('https://kioskupload.blob.core.windows.net/kiosk-results');
-  url.search = new URLSearchParams({ sv: '2023-11-03', sr: 'c', sp: 'rc', spr: 'https', se: new Date(now + 3600000).toISOString(), sig: 'unit-test-placeholder' }).toString();
-  return { context, calls, sas: url.href, expire: () => { now += 3600001; } };
+  vm.runInContext(sourceBetween('const PhotoSharing =', 'const FoundrySettings =') + '\nglobalThis.share = PhotoSharing;', context);
+  return { context, calls, link, expires };
 }
 
-test('Azure single SAS upload uses GUID names, correct image bytes and the same token in the download link', async () => {
-  const { context, calls, sas } = blobShareHarness();
-  const form = { elements: { blobSas: { value: sas } } };
-  context.share.settings = context.share.readForm(form);
-  for (const [mime, extension] of [['image/png', 'png'], ['image/jpeg', 'jpg'], ['image/webp', 'webp']]) {
+function containerSasFixture(container, overrides = {}) {
+  const signed = new URLSearchParams({
+    sr: 'c', sp: 'c', spr: 'https', sv: '2023-11-03', se: new Date(Date.now() + 120_000).toISOString(),
+    sig: Buffer.alloc(32, 255).toString('base64'), ...overrides,
+  });
+  return `${container}?${signed}`;
+}
+
+test('public Blob QR reuses one Create SAS and returns a distinct unsigned HTTPS file URL for each upload', async () => {
+  const { context } = photoSharingHarness();
+  const container = 'https://kiosktest.blob.core.windows.net/results';
+  context.location = { protocol: 'https:', hostname: 'kiosk.example.test', origin: 'https://kiosk.example.test' };
+  const uploadSas = containerSasFixture(container, { se: new Date(Date.now() + 48 * 60 * 60_000).toISOString() });
+  const calls = [];
+  context.fetch = async (url, options) => {
+    calls.push({ url, options });
+    return new Response(null, { status: 201 });
+  };
+  await context.share.saveSettings({ sas: uploadSas });
+  assert.deepEqual({ ...await context.share.status() }, { available: true, localOnly: false, publicBlob: true });
+  assert.equal(calls.length, 0, 'Saving or viewing settings is not upload consent');
+  const links = new Set();
+  for (const [mime, extension] of [['image/jpeg', 'jpg'], ['image/png', 'png'], ['image/webp', 'webp'], ['image/jpeg', 'jpg']]) {
+    const result = await context.share.publish(`data:${mime};base64,aW1hZ2U=`);
+    const url = new URL(result.url);
+    assert.equal(url.origin + '/results', container);
+    assert.match(url.pathname, new RegExp(`^/results/[0-9a-f-]{36}\\.${extension}$`));
+    assert.equal(url.search, '');
+    assert.equal(url.hash, '');
+    assert.equal(result.expires, undefined, 'The upload grant does not set the lifetime of a public link');
+    assert.equal(result.publicBlob, true);
+    assert.equal(result.localOnly, false);
+    links.add(result.url);
+    const { url: destination, options } = calls.at(-1);
+    assert.equal(destination === result.url + new URL(uploadSas).search, true, 'Only the upload URL has the Create SAS');
+    assert.equal(options.method, 'PUT');
+    assert.equal(options.headers['If-None-Match'], '*');
+    assert.equal(options.headers['Content-Type'], mime);
+    assert.equal(options.credentials, 'omit');
+    assert.equal(options.redirect, 'error');
+    assert.equal(await options.body.text(), 'image');
+  }
+  assert.equal(links.size, 4);
+  assert.equal(calls.length, 4, 'Only the consented uploads are sent to Azure');
+});
+
+test('public Blob QR does not expose a URL when Azure rejects creation', async () => {
+  const { context } = photoSharingHarness();
+  const container = 'https://kiosktest.blob.core.windows.net/results';
+  await context.share.saveSettings({ sas: containerSasFixture(container) });
+  const calls = [];
+  context.fetch = async url => {
+    calls.push(new URL(url).pathname);
+    return new Response(null, { status: 412 });
+  };
+  const image = 'data:image/jpeg;base64,aW1hZ2U=';
+  await assert.rejects(context.share.publish(image), /Mevcut fotoğraf paylaşılmadı/);
+  assert.equal(calls.length, 1, 'No automatic retry after a write is rejected');
+});
+
+test('public Blob QR reports a stale session grant before any upload', async () => {
+  const { context, calls } = photoSharingHarness();
+  context.saved = { blobSas: containerSasFixture('https://kiosktest.blob.core.windows.net/results', {
+    se: new Date(Date.now() - 60_000).toISOString(),
+  }) };
+  assert.deepEqual({ ...await context.share.status() }, { available: false, code: 'share_blob_invalid' });
+  await assert.rejects(context.share.publish('data:image/jpeg;base64,aW1hZ2U='), /süresi dolmuş/);
+  assert.equal(calls.length, 0);
+});
+
+test('public Blob sharing is off without an upload SAS and changes separately from Foundry settings', async () => {
+  const { context, calls } = photoSharingHarness();
+  const container = 'https://kiosktest.blob.core.windows.net/results';
+  const sas = containerSasFixture(container);
+  const image = 'data:image/jpeg;base64,aW1hZ2U=';
+  context.saved = { key: 'foundry-fixture' };
+  context.location = { protocol: 'https:', hostname: 'kiosk.example.test', origin: 'https://kiosk.example.test' };
+  await assert.rejects(context.share.publish(image), /Connections bölümünde Azure Blob yükleme SAS/);
+  assert.equal(calls.length, 0, 'No upload without a Create grant on Pages');
+  await context.share.saveSettings({ sas });
+  assert.equal(context.saved.key, 'foundry-fixture');
+  vm.runInContext(sourceBetween('const FoundrySettings =', 'function chooseConnection(') + '\nglobalThis.foundry = FoundrySettings;', context);
+  await context.foundry.save({ endpoint: 'https://foundry.example.test', apiKey: 'replacement-fixture', webIQApiKey: '', imageDeployment: 'image', speechVoice: 'voice-fixture' });
+  assert.equal(context.saved.blobSas, sas);
+  await context.share.saveSettings({ removeSas: true });
+  assert.equal(context.saved.blobSas, '');
+  assert.equal(context.saved.key, 'replacement-fixture');
+});
+
+test('container SAS sharing refuses broader grants and sanitizes denied uploads', async () => {
+  const { context } = photoSharingHarness();
+  const container = 'https://kiosktest.blob.core.windows.net/results';
+  const image = 'data:image/jpeg;base64,aW1hZ2U=';
+  for (const fields of [{ sr: 'b' }, { sp: 'rc' }, { sp: 'rcw' }, { sp: 'rl' }, { spr: 'https,http' }]) {
+    await assert.rejects(context.share.saveSettings({ sas: containerSasFixture(container, fields) }), /HTTPS only ve yalnızca Create/);
+  }
+  await assert.rejects(context.share.saveSettings({ sas: containerSasFixture(container, { se: new Date(Date.now() - 1).toISOString() }) }), /süresi dolmuş/);
+  await context.share.saveSettings({ sas: containerSasFixture(container) });
+  let attempts = 0;
+  context.fetch = async (_url, options) => {
+    attempts++;
+    assert.equal(options.method, 'PUT');
+    return new Response('private-fixture-do-not-show', {
+      status: 403, headers: { 'x-ms-error-code': 'AuthenticationFailed' },
+    });
+  };
+  await assert.rejects(context.share.publish(image), error => /Azure SAS imzasını/.test(error.message) && !error.message.includes('private-fixture'));
+  assert.equal(attempts, 1, 'A failed upload never probes or returns a phone link');
+});
+
+test('private sharing POSTs only image bytes and accepts a short HTTPS application link', async () => {
+  const { context, calls, link, expires } = photoSharingHarness();
+  for (const mime of ['image/png', 'image/jpeg', 'image/webp']) {
     const result = await context.share.publish(`data:${mime};base64,aW1hZ2U=`);
     const call = calls.at(-1);
-    assert.match(new URL(call.url).pathname, new RegExp(`^/kiosk-results/[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}\\.${extension}$`));
-    assert.equal(call.url, result.url);
-    assert.equal(new URL(result.url).search, new URL(sas).search);
-    assert.equal(call.options.method, 'PUT');
-    assert.equal(call.options.headers['x-ms-blob-type'], 'BlockBlob');
-    assert.equal(call.options.headers['If-None-Match'], '*');
-    assert.equal(call.options.headers['x-ms-blob-cache-control'], 'private, no-store');
-    assert.equal(call.options.credentials, 'omit');
-    assert.equal(call.options.referrerPolicy, 'no-referrer');
+    assert.equal(call.url, '/api/share');
+    assert.equal(result.url, link);
+    assert.equal(call.options.method, 'POST');
+    assert.deepEqual(Object.keys(call.options.headers), ['Content-Type']);
     assert.equal(call.options.headers['Content-Type'], mime);
     assert.equal(await call.options.body.text(), 'image');
-    assert.equal(result.expires, new URL(sas).searchParams.get('se'));
+    assert.equal(result.expires, expires);
   }
-  assert.equal(new Set(calls.map(call => call.url)).size, 3);
-  form.elements.blobSas.value = '';
-  assert.equal(context.share.readForm(form), null);
-  form.elements.blobSas.value = 'must not persist';
-  context.share.fill(form);
-  assert.equal(form.elements.blobSas.value, sas);
-  context.share.settings = null;
-  context.share.fill(form);
-  assert.equal(form.elements.blobSas.value, sas, 'Inactive sharing must not erase the restored form value');
 });
 
-test('Azure rejects invalid or expired SAS and surfaces HTTP and network upload failures without leaking the token', async () => {
-  const { context, calls, sas, expire } = blobShareHarness();
-  for (const edit of [
-    url => { url.protocol = 'http:'; },
-    url => { url.hostname = 'untrusted.example'; },
-    url => { url.pathname += '/file.jpg'; },
-    url => { url.searchParams.set('sp', 'r'); },
-    url => { url.searchParams.set('sp', 'rcwdl'); },
-    url => { url.searchParams.set('sr', 'b'); },
-    url => { url.searchParams.set('spr', 'https,http'); },
-    url => { url.searchParams.set('srt', 'o'); },
-    url => { url.searchParams.set('si', 'stored-policy'); },
-    url => { url.searchParams.delete('sig'); },
-    url => { url.searchParams.append('sp', 'rc'); },
-    url => { url.searchParams.set('se', 'invalid'); },
-    url => { url.searchParams.set('st', new Date(Date.now() + 86400000).toISOString()); },
+test('private sharing rejects a signed or unsafe URL and exposes only known server error hints', async () => {
+  const { context, link, expires } = photoSharingHarness();
+  const image = 'data:image/png;base64,aW1hZ2U=';
+  for (const url of [link + '?sig=private-test-secret', link.replace('https:', 'http:'), 'https://azure.blob.core.windows.net/container/file.png']) {
+    context.fetch = async () => Response.json({ url, expires, localOnly: false }, { status: 201 });
+    await assert.rejects(context.share.publish(image), error => /geçerli bir görsel bağlantısı/.test(error.message) && !error.message.includes('private-test-secret'));
+  }
+  context.fetch = async () => Response.json({ code: 'storage_permissions', detail: 'private-test-secret' }, { status: 502 });
+  await assert.rejects(context.share.publish(image), error => /Read ve Create/.test(error.message) && !error.message.includes('private-test-secret'));
+  context.fetch = async () => Response.json({ code: 'private-test-secret' }, { status: 502 });
+  await assert.rejects(context.share.publish(image), error => /sunucusuna ulaşılamadı/.test(error.message) && !error.message.includes('private-test-secret'));
+});
+
+test('private sharing accepts token-only Pages links for phone sharing, not local links or SAS queries', async () => {
+  const { context, expires } = photoSharingHarness();
+  const image = 'data:image/png;base64,aW1hZ2U=';
+  const url = `https://kiosk.example.test/mai-kiosk/foto/#${'a'.repeat(32)}`;
+  context.fetch = async () => Response.json({ url, expires, localOnly: false }, { status: 201 });
+  assert.equal((await context.share.publish(image)).url, url);
+  const legacy = url.replace('/foto/', '/share.html');
+  context.fetch = async () => Response.json({ url: legacy, expires, localOnly: false }, { status: 201 });
+  assert.equal((await context.share.publish(image)).url, legacy);
+  for (const [invalid, localOnly] of [
+    [url.replace('#', '?sig=private-test-secret#'), false], [url + '/oops', false],
+    [url.replace('https://kiosk.example.test', 'http://localhost:8000'), true],
+    [url.replace(/#.+$/, '1'), false],
   ]) {
-    const url = new URL(sas);
-    edit(url);
-    assert.throws(() => context.share.readForm({ elements: { blobSas: { value: url.href } } }));
+    context.fetch = async () => Response.json({ url: invalid, expires, localOnly }, { status: 201 });
+    await assert.rejects(context.share.publish(image), /geçerli bir görsel bağlantısı/);
   }
-  context.share.settings = { sas };
-  await assert.rejects(context.share.publish('data:text/html;base64,aW1hZ2U='), /PNG, JPEG/);
-  await assert.rejects(context.share.publish('data:image/png;base64,'), /boş/);
-  assert.equal(calls.length, 0);
-  context.fetch = async () => new Response('', { status: 403 });
-  await assert.rejects(context.share.publish('data:image/png;base64,aW1hZ2U='), /HTTP 403/);
-  context.fetch = async () => { throw new Error(sas); };
-  await assert.rejects(context.share.publish('data:image/png;base64,aW1hZ2U='), error => /CORS/.test(error.message) && !error.message.includes('unit-test-placeholder'));
-  expire();
-  await assert.rejects(context.share.publish('data:image/png;base64,aW1hZ2U='), /süresi dolmuş/);
 });
 
-test('Demo sharing uses static repository files and Live without SAS never fabricates a download URL', async () => {
+test('short and dense share links use correct byte-mode QR matrices and a four-module quiet zone', () => {
+  const context = vm.createContext({ TextEncoder });
+  const qr = vm.runInContext(sourceBetween('const QR =', '/* ==========================================================================') + 'QR;', context);
+  // Independent qrcodegen 1.8 byte-mode vectors (M, mask 0, no ECC boost).
+  for (const [length, expected] of [
+    [32, '398e5b59bf0c5ef658b324ce5e307c464c02a1c12ccbafbb0c14d9b1de9b4661'],
+    [205, 'ef5f9d6fc5cb07e0a8c735fa8938c62c4f377fd5f6bd595977ec5aa6656c9ea0'],
+    [460, '80c97857b9cafd49950bcbdf465c77f267d6d7c8480b03951e109f741bad5ca7'],
+  ]) {
+    const url = 'https://example.test/results/photo.jpg?fixture=' + 'a'.repeat(length);
+    const { size, modules } = qr.encode(url, 'M', 0);
+    const digest = createHash('sha256').update(modules.flat().map(Number).join('')).digest('hex');
+    assert.equal(digest, expected);
+    assert.ok(qr.svg(url).includes(`viewBox="0 0 ${size + 8} ${size + 8}"`));
+    assert.match(qr.svg(url), /<path d="M4 4h7/);
+  }
+});
+
+test('sharing uses saved Demo files, keeps video sharing and requires consent for private photo uploads', async () => {
+  const calls = [];
   const context = vm.createContext({
     URL, document: { baseURI: 'https://example.test/mai-kiosk/' },
     CONFIG: { ai: { mode: 'mock' } },
-    BlobShare: { enabled: false },
+    PhotoSharing: { publish: async image => { calls.push(['python-share', image]); return { url: 'https://example.test/short' }; } },
+    Backend: { post: async (...args) => { calls.push(args); return { url: 'https://example.test/result.jpg' }; } },
+    uid: () => 'synthetic-id',
   });
   vm.runInContext(sampleSource, context);
   vm.runInContext(sourceBetween('const SavedSamples =', 'function shareUrlFor(') + '\nglobalThis.api = API;', context);
@@ -1574,9 +2020,18 @@ test('Demo sharing uses static repository files and Live without SAS never fabri
   assert.equal((await context.api.share.publish('lab', '')).url, 'https://example.test/mai-kiosk/samples/reference-photo/pack-cake.jpg');
   assert.equal((await context.api.share.publish('podcast', '')).url, 'https://example.test/mai-kiosk/samples/podcast/radio-theater.mp4');
   context.CONFIG.ai.mode = 'live';
-  await assert.rejects(context.api.share.publish('photo', ''), /Azure SAS/);
+  await assert.rejects(context.api.share.publish('photo', ''), /yüklemeyi onayla/);
+  context.CONFIG.ai.shareUploadUrl = 'https://example.test/share';
+  const result = await context.api.share.publish('podcast', 'synthetic-image');
+  assert.equal(result.url, 'https://example.test/result.jpg');
+  assert.equal(calls[0][0], 'https://example.test/share');
+  assert.equal(JSON.stringify(calls[0][1]), '{"image":"synthetic-image","meta":{"exp":"podcast"}}');
+  context.Backend.post = async () => ({ url: 'javascript:void(0)' });
+  await assert.rejects(context.api.share.publish('podcast', 'synthetic-image'), /HTTP veya HTTPS/);
+  await context.api.share.publish('photo', 'synthetic-image', { uploadConsent: true, theme: 'blocky' });
+  assert.deepEqual(calls[1], ['python-share', 'synthetic-image']);
 });
-test('Minecraft package references become low-resolution pixel images while other themes retain the source', async () => {
+test('the legacy canvas mock still pixelates the blocky package and keeps the source in other themes', async () => {
   const pack = { naturalWidth: 1000, naturalHeight: 300 };
   let output;
   const context = vm.createContext({
@@ -1858,9 +2313,35 @@ test('podcast recording setup rejects blocked audio or cancellation and closes i
   assert.equal(closed, 2);
 });
 
+test('invention prompts use three distinct compositions with the selected flavor and side or location variations', () => {
+  const context = vm.createContext({ byId: (list, id) => list.find(item => item.id === id) });
+  vm.runInContext(sourceBetween('const LAB_BASES =', 'const LAB_MOMENTS =') +
+    inventionSource.slice(0, inventionSource.indexOf('function inventionRedirect(')), context);
+  assert.deepEqual(Array.from(vm.runInContext('INVENTION_POWERS.map(power => power.id)', context)), ['flight', 'gravity', 'ice']);
+  const design = context.inventionPicks({ base: 'bar', flavor: 'hcevizi', power: 'flight' });
+  const prompt = context.buildInventionPrompt(design);
+  assert.equal(design.title, 'Kokoro Pervane');
+  assert.match(prompt, /inventor stands on the right.*FLIES at upper left.*waves its raised open hand/);
+  assert.match(context.buildInventionPrompt(design, 1), /inventor stands on the left.*FLIES at upper right/);
+  assert.match(prompt, /image 1 only as the likeness.*molded chocolate bar.*coconut as the only featured flavor.*shredded coconut/);
+  const gravity = context.inventionPicks({ base: 'biskuvi', flavor: 'tuzlu', power: 'gravity' });
+  assert.match(context.buildInventionPrompt(gravity), /inventor FLOATING.*small objects float separately.*robot stays ON THE FLOOR.*contact shadow.*salt crystals/);
+  const ice = context.inventionPicks({ base: 'kek', flavor: 'visne', power: 'ice' });
+  const winter = [0, 1, 2].map(variation => context.buildInventionPrompt(ice, variation));
+  assert.equal(new Set(winter).size, 3);
+  for (const scene of winter) assert.match(scene, /Istanbul.*Galata Bridge.*Golden Horn.*snow covers the street/);
+  for (const scene of [prompt, context.buildInventionPrompt(gravity), ...winter]) {
+    assert.match(scene, /Image 2 is the official Ülker wordmark.*small, legible red-and-white.*front of the chocolate torso.*one fifth of the torso width/);
+  }
+  assert.throws(() => context.inventionPicks({ base: 'bar', flavor: 'hcevizi', power: 'teleport' }), /bir süper güç/);
+  assert.throws(() => context.inventionPicks({ base: 'bar', flavor: ['findik', 'hcevizi'], power: 'flight' }), /bir lezzet/);
+});
+
 test('kiosk, gallery and Copilot application scripts parse', () => {
   new vm.Script(engine);
   new vm.Script(sampleSource);
+  new vm.Script(inventionSource);
+  new vm.Script(fs.readFileSync(path.join(__dirname, 'kiosk-session.js'), 'utf8'));
   new vm.Script(fs.readFileSync(path.join(__dirname, 'podcast.js'), 'utf8'));
   new vm.Script(fs.readFileSync(path.join(__dirname, 'podcast-video.js'), 'utf8'));
   new vm.Script(fs.readFileSync(path.join(__dirname, 'podcast-music.js'), 'utf8'));

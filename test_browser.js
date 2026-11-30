@@ -15,6 +15,7 @@ const platforms = [
 ];
 const endpoint = 'https://kiosk-test.services.ai.azure.com';
 const key = 'browser-regression-placeholder';
+const operatorPassword = 'browser-settings-fixture-only';
 const png = fs.readFileSync(path.join(__dirname, 'assets', 'ulker-logo.png')).toString('base64');
 const concept = JSON.parse(fs.readFileSync(path.join(__dirname, 'samples', 'reference-photo', 'pack-cake.json'), 'utf8')).concept;
 const podcastMP3 = () => fs.readFileSync(path.join(__dirname, 'samples', 'podcast', 'radio-memory.mp3'));
@@ -31,7 +32,15 @@ before(async () => {
   const port = listener.address().port;
   await new Promise(resolve => listener.close(resolve));
   baseURL = `http://localhost:${port}`;
-  server = spawn('python', [path.join(__dirname, 'local_server.py'), '--port', String(port)], { stdio: ['ignore', 'pipe', 'pipe'] });
+  // Use the real handlers without loading workstation configuration or enabling live storage.
+  server = spawn('python', ['-B', '-c', `
+from functools import partial
+from sys import argv
+from local_server import LocalHandler, LocalServer
+with LocalServer(("127.0.0.1", int(argv[1])), partial(LocalHandler, directory=argv[2])) as server:
+    print("ready", flush=True)
+    server.serve_forever()
+`, String(port), __dirname], { cwd: __dirname, stdio: ['ignore', 'pipe', 'pipe'] });
   let errors = '';
   server.stderr.on('data', data => { errors = (errors + data).slice(-2000); });
   await new Promise((resolve, reject) => {
@@ -40,24 +49,24 @@ before(async () => {
     server.stdout.once('data', resolve);
   });
   assert.equal((await fetch(baseURL)).status, 200);
-  browsers.chromium = await chromium.launch({
-    ...(process.env.PLAYWRIGHT_CHROMIUM_CHANNEL ? { channel: process.env.PLAYWRIGHT_CHROMIUM_CHANNEL } : {}),
-    args: ['--use-fake-device-for-media-stream', '--use-fake-ui-for-media-stream'],
-  });
-  browsers.webkit = await webkit.launch();
 }, { timeout: 120000 });
 
 after(async () => {
-  await Promise.all(Object.values(browsers).map(browser => browser.close()));
-  server?.kill();
+  try {
+    await Promise.allSettled(Object.values(browsers).map(async launch => (await launch).close()));
+  } finally { server?.kill(); }
 });
 
 async function withPage(platform, task) {
   const { name, browser, ...options } = platform;
-  const context = await browsers[browser].newContext({ ...options, reducedMotion: 'reduce', acceptDownloads: true });
+  const instance = await (browsers[browser] ??= browser === 'chromium' ? chromium.launch({
+    ...(process.env.PLAYWRIGHT_CHROMIUM_CHANNEL ? { channel: process.env.PLAYWRIGHT_CHROMIUM_CHANNEL } : {}),
+    args: ['--use-fake-device-for-media-stream', '--use-fake-ui-for-media-stream'],
+  }) : webkit.launch());
+  const context = await instance.newContext({ ...options, reducedMotion: 'reduce', acceptDownloads: true });
   const page = await context.newPage();
   page.setDefaultTimeout(15000);
-  const state = { calls: [], errors: [], localFailures: [], failure: null, hasTouch: Boolean(options.hasTouch), windowsWebKit: process.platform === 'win32' && browser === 'webkit' };
+  const state = { calls: [], photoProbes: 0, probeFailures: 0, errors: [], localFailures: [], failure: null, hasTouch: Boolean(options.hasTouch), windowsWebKit: process.platform === 'win32' && browser === 'webkit' };
   page.on('pageerror', error => state.errors.push(error.message));
   page.on('requestfailed', request => {
     if (request.url().startsWith(baseURL)) state.localFailures.push({ path: new URL(request.url()).pathname, error: request.failure()?.errorText });
@@ -74,9 +83,18 @@ async function withPage(platform, task) {
     };
   });
   await page.route('**/local-config', route => route.fulfill({ json: {} }));
+  await page.route('**/samples/reference.jpeg', route => route.fulfill({ contentType: 'image/png', body: Buffer.from(png, 'base64') }));
   await page.route('https://**/*', async route => {
     const request = route.request();
     assert.ok(request.url().startsWith(endpoint + '/') || request.url() === 'https://api.microsoft.ai/v3/search/web', 'No real external service may be called by a regression test');
+    if (request.method() === 'HEAD') {
+      assert.equal(request.url(), endpoint + '/mai/v1/images/edits');
+      assert.equal(request.headers()['api-key'], undefined);
+      assert.equal(request.postDataBuffer(), null);
+      state.photoProbes++;
+      if (state.probeFailures > 0) { state.probeFailures--; return route.abort('failed'); }
+      return route.fulfill({ status: 405 });
+    }
     state.calls.push({ path: new URL(request.url()).pathname, key: request.headers()['api-key'] || request.headers()['ocp-apim-subscription-key'] || request.headers()['x-apikey'], body: request.postDataBuffer()?.toString('utf8'), bytes: request.postDataBuffer(), contentType: request.headers()['content-type'] });
     if (state.failure === 'hold') return;
     if (state.failure === 'network') return route.abort('failed');
@@ -120,103 +138,123 @@ async function withPage(platform, task) {
   }
 }
 
-async function settingsButton(page) {
-  if (await page.locator('#openSidebar').isVisible()) await page.locator('#openSidebar').click();
-  await page.locator('[data-action="settings"]').click();
-  await page.locator('[data-settings-tab="connections"]').click();
+async function submitSettingsPassword(surface) {
+  await surface.locator('#settingsPassword').fill(operatorPassword);
+  if (await surface.locator('#settingsConfirm').isVisible()) await surface.locator('#settingsConfirm').fill(operatorPassword);
+  await surface.locator('#settingsUnlockButton').click();
 }
 
-async function initialize(page, state, ui, live, scheme = 'light') {
-  state.calls.length = 0;
-  await page.goto(`${baseURL}/${ui === 'classic' ? '' : 'copilot/'}?scoutTheme=${scheme}${ui === 'classic' ? '' : `&ui=${ui}`}`);
-  await page.evaluate(() => { CONFIG.sound = false; CONFIG.ambientMotion = false; CONFIG.mock.speed = 0; });
-  if (ui === 'classic') {
-    await page.locator('#connection-demo').setChecked(!live);
-    if (!live) { await page.locator('#connection-continue').click(); return; }
-    await page.waitForFunction(() => !document.getElementById('connection-form').inert);
-  } else {
-    if (!live) return;
-    await settingsButton(page);
-    await page.waitForFunction(() => !document.getElementById('connection').inert);
-    await page.locator('#connectionsDemo').setChecked(false);
-  }
-  const form = page.locator(ui === 'classic' ? '#connection-form' : '#connection');
+async function applyTestConnection(surface) {
+  const form = surface.locator('#connection:not([inert])');
   await form.locator('[name="endpoint"]').fill(endpoint);
   await form.locator('[name="key"]').fill(key);
   await form.locator('[name="webIQKey"]').fill('webiq-test-placeholder');
   await form.locator('[name="imageModel"]').fill('test-image');
   await form.locator('[name="labModel"]').fill('gpt-test-text');
-  await form.locator('[type="submit"]').click();
-  if (ui !== 'classic') {
-    await page.locator('[data-action="closeSettings"]').click();
+  await surface.locator('#applyLaunch').click();
+}
+
+async function resumeSavedMode(page, ui) {
+  const surface = ui === 'classic' ? page.frameLocator('.shared-settings-host iframe') : page;
+  await surface.locator('#settingsLock[open]').waitFor();
+  await submitSettingsPassword(surface);
+  await surface.locator('#settings[open]').waitFor();
+  await applyTestConnection(surface);
+  await page.waitForFunction(() => API.live);
+  if (ui === 'classic') await page.locator('.shared-settings-host').waitFor({ state: 'hidden' });
+}
+
+async function unlockSettings(surface) {
+  await surface.locator('#settings[open], #settingsLock[open]').waitFor();
+  if (await surface.locator('#settingsLock').isVisible()) await submitSettingsPassword(surface);
+  await surface.locator('#settings[open]').waitFor();
+}
+
+async function settingsButton(page) {
+  if (!await page.locator('#settings[open], #settingsLock[open]').count()) {
+    if (await page.locator('#openSidebar').isVisible()) await page.locator('#openSidebar').click();
+    await page.locator('[data-action="settings"]').click();
   }
-  await page.waitForFunction(() => CONFIG.ai.mode === 'live');
+  await unlockSettings(page);
+  await page.locator('[data-settings-tab="connections"]').click();
+}
+
+async function initialize(page, state, ui, live, scheme = 'light', site = baseURL) {
+  state.calls.length = 0;
+  await page.goto(`${site}/${ui === 'classic' ? '' : 'copilot/'}?scoutTheme=${scheme}${ui === 'classic' ? '' : `&ui=${ui}`}`);
+  const classic = ui === 'classic';
+  const savedLive = await page.evaluate(() => FoundrySettings.loadMode() === 'live');
+  if (savedLive) await resumeSavedMode(page, ui);
+  if (live || savedLive) {
+    if (classic) {
+      await screenIs(page, 'home');
+      await page.locator('.settings-fab').click();
+    } else await settingsButton(page);
+    const settings = classic ? page.frameLocator('.shared-settings-host iframe') : page;
+    await unlockSettings(settings);
+    if (live) {
+      await settings.locator('[data-settings-tab="connections"]').click();
+      await applyTestConnection(settings);
+    } else {
+      await settings.locator('[data-settings-tab="connections"]').click();
+      await settings.locator('#launchDemo').click();
+    }
+    if (classic) {
+      await page.waitForFunction(live => typeof API !== 'undefined' && API.live === live && !Settings.open, live);
+    } else await settings.locator('#settings').waitFor({ state: 'hidden' });
+  }
+  await page.waitForFunction(live => API.live === live, live);
+  await page.evaluate(() => { CONFIG.sound = false; CONFIG.ambientMotion = false; CONFIG.mock.speed = 0; });
 }
 
 describe('Copilot tabbed settings', () => {
+  test('a new connection requires the actual Foundry image deployment name', () => withPage(platforms[0], async (page, state) => {
+    await initialize(page, state, 'chat', false);
+    await settingsButton(page);
+    const form = page.locator('#connection:not([inert])'), model = form.locator('[name="imageModel"]');
+    await form.locator('[name="endpoint"]').fill(endpoint);
+    await form.locator('[name="key"]').fill(key);
+    assert.equal(await model.inputValue(), '');
+    await page.locator('#applyLaunch').click();
+    assert.equal(await model.evaluate(input => input.validity.valueMissing), true);
+    assert.equal(await page.evaluate(() => API.live), false);
+    await model.fill('custom-image-deployment');
+    await page.locator('#applyLaunch').click();
+    await page.waitForFunction(() => API.live && CONFIG.ai.imageDeployment === 'custom-image-deployment');
+    assert.equal(state.calls.length, 0, 'Saving connection settings does not start image generation');
+  }));
   for (const platform of platforms.filter(platform => platform.browser === 'chromium')) {
-    test(`${platform.name}: defaults, connection locking and independent voice persistence`, () => withPage(platform, async (page, state) => {
-      await initialize(page, state, 'chat', false);
-      assert.equal(await page.locator('nav [data-action="new"]').isDisabled(), true);
-      assert.equal(await page.locator('nav [data-action="search"]').isDisabled(), true);
-      assert.equal(await page.locator('#catalog .intro').innerText(), 'Bir agent seç ve hemen konuşmaya başla.');
-      await page.locator('#modeBadge').click();
-      await page.waitForFunction(() => !document.getElementById('connection').inert);
-      assert.equal(await page.locator('#connectionsTab').getAttribute('aria-selected'), 'true');
-      await page.locator('[data-action="closeSettings"]').click();
-      if (await page.locator('#openSidebar').isVisible()) await page.locator('#openSidebar').click();
-      await page.locator('[data-action="settings"]').click();
-      await page.waitForFunction(() => !document.getElementById('connection').inert);
-      assert.equal(await page.locator('#generalTab').getAttribute('aria-selected'), 'true');
-      assert.equal(await page.locator('#generalDemo').isChecked(), true);
-      assert.equal(await page.locator('#settingsFullscreen').isChecked(), false);
-      assert.equal(await page.locator('#settingsLanguage').isDisabled(), true);
-      assert.equal(await page.locator('#settingsLanguage').inputValue(), 'English');
-      assert.equal(await page.locator('#settingsTheme').isDisabled(), true);
-      assert.equal(await page.locator('#settingsTheme').inputValue(), 'System');
-      assert.equal(await page.locator('#connection [name="key"]').isDisabled(), true);
-      await page.locator('#generalDemo').click();
-      assert.equal(await page.locator('#generalDemo').isChecked(), false);
-      assert.equal(await page.locator('#connectionsDemo').isChecked(), false);
-      assert.equal(await page.locator('#connectionsTab').getAttribute('aria-selected'), 'true');
-      assert.equal(await page.evaluate(() => API.live), false, 'No live generation until a valid connection is saved');
-      assert.equal(await page.locator('#connection [name="key"]').isEnabled(), true);
-      assert.equal(await page.locator('#connection [type="submit"]').isEnabled(), true);
-      const form = page.locator('#connection');
-      const sas = `https://kioskexample.blob.core.windows.net/results?sv=2023-11-03&sr=c&sp=rc&spr=https&se=${encodeURIComponent(new Date(Date.now() + 3600000).toISOString())}&sig=settings-test-placeholder`;
-      await form.locator('[name="endpoint"]').fill(endpoint);
-      await form.locator('[name="key"]').fill(key);
-      await form.locator('[name="blobSas"]').fill(sas);
-      await form.locator('[type="submit"]').click();
-      assert.equal(await page.evaluate(() => API.live), true, 'Saving applies the configured connection');
-      assert.equal(await page.locator('#settings').evaluate(dialog => dialog.open), true);
-      await page.locator('#connectionsDemo').setChecked(true);
-      assert.equal(await page.locator('#generalDemo').isChecked(), true);
-      assert.equal(await form.locator('[name="key"]').isDisabled(), true);
-      assert.equal(await form.locator('[type="submit"]').isDisabled(), true);
-      await page.evaluate(() => {
-        const form = document.getElementById('connection');
-        form.elements.key.value = 'unsaved-placeholder';
-        form.dispatchEvent(new Event('submit', { bubbles: true, cancelable: true }));
-      });
-      assert.equal(await page.evaluate(() => JSON.parse(localStorage.getItem(FoundrySettings.storageKey)).key), key);
+    test(`${platform.name}: the operator password keeps Connections and Voice private until unlock`, { timeout: 35000 }, () => withPage(platform, async (page, state) => {
+      await initialize(page, state, 'chat', true);
+      assert.equal(await page.evaluate(() => API.live && OperatorVault.unlocked), true);
+      await settingsButton(page);
+      assert.equal(await page.locator('#settingsLock').isVisible(), false, 'Closing Settings does not lock the page');
+      const form = page.locator('#connection:not([inert])');
+      assert.equal(await form.locator('[name="key"]').inputValue(), key);
+      await form.locator('[name="key"]').fill('unsaved-test-placeholder');
       await page.locator('#voiceTab').click();
       await page.locator('#voiceModel').fill('en-US-AvaMultilingualNeural');
       await page.locator('#voiceSettings [type="submit"]').click();
-      const saved = await page.evaluate(() => JSON.parse(localStorage.getItem(FoundrySettings.storageKey)));
+      await page.getByText('Voice saved.').waitFor();
+      const saved = await page.evaluate(() => OperatorVault.read());
       assert.equal(saved.key, key, 'Voice saving cannot commit unsaved connection edits');
-      assert.equal(saved.blobSas, sas);
       assert.equal(saved.voice, 'en-US-AvaMultilingualNeural');
-      await page.locator('#voiceModel').fill('invalid voice');
-      await page.locator('#voiceSettings [type="submit"]').click();
-      assert.match(await page.locator('#settingsStatus').innerText(), /valid Speech voice/);
-      assert.equal(await page.evaluate(() => CONFIG.ai.speechVoice), saved.voice);
+      assert.equal(await page.evaluate(plain => localStorage.getItem(FoundrySettings.storageKey).includes(plain), key), false);
       await page.reload();
+      assert.equal(await page.evaluate(() => !API.live && !OperatorVault.unlocked && CONFIG.ai.apiKey === ''), true);
+      assert.equal(await page.locator('#settings').isVisible(), false);
+      assert.equal(await page.locator('#shell').isVisible(), false, 'A saved live connection does not open Demo on reload');
+      await page.locator('#settingsLock[open]').waitFor();
+      await page.locator('#settingsPassword').fill('incorrect-fixture-password');
+      await page.locator('#settingsUnlockButton').click();
+      await page.getByText('Parola yanlış veya ayar kasası açılamadı.').waitFor();
+      assert.equal(await page.locator('#settings').isVisible(), false);
+      assert.equal(await page.locator('#shell').isVisible(), false);
+      await resumeSavedMode(page, 'chat');
+      assert.equal(await page.locator('#shell').isVisible(), true);
+      assert.equal(await page.locator('#settings').isVisible(), false, 'Applying credentials for a new session resumes Live');
       await settingsButton(page);
-      await page.waitForFunction(() => !document.getElementById('connection').inert);
       assert.equal(await form.locator('[name="key"]').inputValue(), key);
-      assert.equal(await form.locator('[name="blobSas"]').inputValue(), sas);
-      assert.equal(await page.locator('#connectionsDemo').isChecked(), true, 'Reload defaults to Demo Mode');
       await page.locator('#voiceTab').click();
       assert.equal(await page.locator('#voiceModel').inputValue(), saved.voice);
       assert.equal(state.calls.length, 0);
@@ -226,6 +264,25 @@ describe('Copilot tabbed settings', () => {
 });
 
 describe('opening mode and interface choices', { concurrency: 3 }, () => {
+  test('classic resumes the saved live connection on reload without falling back to Demo on cancel', { timeout: 35000 }, () => withPage(platforms[0], async (page, state) => {
+    await initialize(page, state, 'classic', true);
+    await page.reload();
+    const host = page.locator('.shared-settings-host');
+    const settings = page.frameLocator('.shared-settings-host iframe');
+    await settings.locator('#settingsLock[open]').waitFor();
+    assert.equal(await page.evaluate(() => !API.live && !OperatorVault.unlocked && CONFIG.ai.apiKey === ''), true);
+    assert.equal(await page.locator('.exp-card').count(), 0);
+    await settings.locator('[data-action="closeSettingsLock"]').click();
+    await host.waitFor({ state: 'hidden' });
+    assert.equal(await page.getByRole('heading', { name: 'Canlı mod kilitli' }).isVisible(), true);
+    assert.equal(await page.locator('.exp-card').count(), 0);
+    await page.getByRole('button', { name: 'Canlı modu aç', exact: true }).click();
+    await resumeSavedMode(page, 'classic');
+    await screenIs(page, 'home');
+    assert.equal(await screen(page, '.exp-card').count(), 4);
+    assert.equal(await screen(page, '.live-chip').isVisible(), false);
+    assert.equal(state.calls.length, 0, 'Unlocking the saved connection does not start generation');
+  }));
   for (const platform of platforms) {
     test(`${platform.name}: Home stays selected and Library previews samples without losing the chat`, { timeout: 45000 }, () => withPage(platform, async (page, state) => {
       for (const ui of ['chat', 'cowork']) {
@@ -233,7 +290,7 @@ describe('opening mode and interface choices', { concurrency: 3 }, () => {
         if (await page.locator('#openSidebar').isVisible()) await page.locator('#openSidebar').click();
         assert.equal(await page.locator('#homeTab').getAttribute('aria-pressed'), 'true');
         assert.equal(await page.locator('#codeTab').isDisabled(), true);
-        assert.equal(await page.locator('#pinned [data-agent]').count(), 3);
+        assert.deepEqual(await page.locator('#pinned [data-agent]').evaluateAll(cards => cards.map(card => card.dataset.agent)), ['photo', 'lab', 'podcast', 'invention']);
         await page.locator('#pinned [data-agent="photo"]').click();
         await page.locator('#conversation [data-action="start"]').click();
         const firstReply = await agentText(page);
@@ -241,10 +298,10 @@ describe('opening mode and interface choices', { concurrency: 3 }, () => {
         await page.locator('nav [data-action="library"]').click();
         assert.equal(await page.locator('#library').isVisible(), true);
         assert.equal(await page.locator('#conversation').isVisible(), false);
-        assert.equal(await page.locator('#libraryGrid [data-sample]').count(), await page.evaluate(() => latestSamples().length));
+        assert.equal(await page.locator('#libraryGrid [data-sample]').count(), 12);
         await page.locator('[data-action="libraryFilter"]').click();
         await page.locator('#libraryKind').selectOption('photo');
-        assert.equal(await page.locator('#libraryGrid [data-sample]').count(), await page.evaluate(() => PHOTO_SAMPLE_CASES.length));
+        assert.equal(await page.locator('#libraryGrid [data-sample]').count(), 6);
         await page.locator('[data-action="librarySearch"]').click();
         await page.locator('#libraryInput').fill('unmatched-library-query');
         assert.equal(await page.locator('#libraryGrid [data-sample]').count(), 0);
@@ -266,50 +323,31 @@ describe('opening mode and interface choices', { concurrency: 3 }, () => {
       }
     }));
   }
-  for (const platform of platforms) for (const live of [false, true]) for (const ui of ['kiosk', 'chat']) {
-    test(`${platform.name}: opening ${live ? 'Live' : 'Demo'} / ${ui} applies only after Continue`, { timeout: 30000 }, () => withPage(platform, async (page, state) => {
-      await page.goto(`${baseURL}/?scoutTheme=light`);
-      assert.equal(await page.locator('.connection-group').count(), 1);
-      assert.equal(await page.locator('#connection-demo').isChecked(), true);
-      assert.equal(await page.locator('#connection-voice').isVisible(), false);
-      await page.locator('#connection-demo').setChecked(!live);
-      await page.locator(ui === 'chat' ? '#connection-chat' : '#connection-kiosk').click();
-      assert.equal(await page.locator('#connection-dialog').evaluate(node => node.open), true);
-      assert.equal(await page.evaluate(() => CONFIG.ai.mode), 'mock');
-      assert.equal(await page.locator('#connection-form').isVisible(), live);
-      if (live) {
-        await page.waitForFunction(() => !document.getElementById('connection-form').inert);
-        assert.equal(await page.locator('#connection-voice').isVisible(), true);
-        await page.locator('#connection-demo').check();
-        assert.equal(await page.locator('#connection-form').isVisible(), false);
-        assert.equal(await page.locator(ui === 'chat' ? '#connection-chat' : '#connection-kiosk').getAttribute('aria-pressed'), 'true');
-        await page.locator('#connection-demo').uncheck();
-        await page.waitForFunction(() => !document.getElementById('connection-form').inert);
-        const form = page.locator('#connection-form');
-        await form.locator('[name="endpoint"]').fill(endpoint);
-        await form.locator('[name="key"]').fill(key);
-        await form.locator('[name="imageModel"]').fill('test-image');
-        await form.locator('[name="labModel"]').fill('gpt-test-text');
-        await form.locator('[type="submit"]').click();
-      } else await page.locator('#connection-continue').click();
-      if (ui === 'chat') {
-        await page.waitForURL('**/copilot/?ui=chat');
-        await page.waitForFunction(live => CONFIG.ai.mode === (live ? 'live' : 'mock'), live);
-        assert.equal(await page.locator('#homeTab').getAttribute('aria-pressed'), 'true');
-        assert.equal(await page.locator('#codeTab').isDisabled(), true);
-        assert.equal(await page.locator('#modeBadge').isVisible(), !live);
-        assert.equal(await page.evaluate(() => sessionStorage.getItem('mai-kiosk-launch')), null);
-        if (live) {
-          assert.deepEqual(await page.evaluate(() => ({ endpoint: CONFIG.ai.endpoint, key: CONFIG.ai.apiKey, image: CONFIG.ai.imageDeployment })), { endpoint, key, image: 'test-image' });
-        }
-      } else {
-        await page.waitForFunction(() => !document.getElementById('connection-dialog').open);
-        await screenIs(page, 'home');
-        assert.equal(await page.locator('html').getAttribute('data-theme'), 'dark');
-        assert.equal(await page.evaluate(() => CONFIG.ai.mode), live ? 'live' : 'mock');
-        assert.equal(await screen(page, '.home-top .live-chip').isVisible(), !live);
-      }
-      assert.equal(state.calls.length, 0, 'Choosing an interface does not start generation');
+  for (const platform of platforms) {
+    test(`${platform.name}: the classic gear reuses unlock only within the current page`, { timeout: 35000 }, () => withPage(platform, async (page, state) => {
+      await initialize(page, state, 'classic', false);
+      await screenIs(page, 'home');
+      const gear = page.locator('.settings-fab'), host = page.locator('dialog.shared-settings-host');
+      const settings = page.frameLocator('dialog.shared-settings-host iframe');
+      await gear.click();
+      await settings.getByRole('heading', { name: 'Ayar parolası oluştur' }).waitFor();
+      assert.equal(await settings.locator('#settings').isVisible(), false);
+      await unlockSettings(settings);
+      await settings.locator('[data-action="closeSettings"]').click();
+      await host.waitFor({ state: 'hidden' });
+      await gear.click();
+      await settings.locator('#settings[open]').waitFor();
+      assert.equal(await settings.locator('#settingsLock').isVisible(), false);
+      await page.reload();
+      await screenIs(page, 'home');
+      assert.equal(await page.evaluate(() => OperatorVault.unlocked), false);
+      await gear.click();
+      await settings.locator('#settingsLock[open]').waitFor();
+      assert.equal(await settings.locator('#settingsConfirm').isVisible(), false);
+      await settings.locator('[data-action="closeSettingsLock"]').click();
+      await host.waitFor({ state: 'hidden' });
+      assert.equal(await page.evaluate(() => API.live), false);
+      assert.equal(state.calls.length, 0);
     }));
   }
 });
@@ -317,6 +355,20 @@ describe('opening mode and interface choices', { concurrency: 3 }, () => {
 const screen = (page, selector = '') => page.locator(`.screen.is-in${selector ? ' ' + selector : ''}`);
 const option = (page, index) => page.locator(`#messages [data-choice="${index}"]`);
 const screenIs = (page, id, timeout = 15000) => page.waitForFunction(value => App.cur.id === value && App.cur.el.classList.contains('is-in'), id, { timeout });
+const multipart = call => new Response(call.bytes, { headers: { 'Content-Type': call.contentType } }).formData();
+const syntheticPhoto = (page, color = '#2c78b4') => page.evaluate(color => {
+  const c = makeCanvas(448, 560);
+  const g = c.getContext('2d');
+  g.fillStyle = color;
+  g.fillRect(0, 0, c.width, c.height);
+  g.fillStyle = '#f9df92';
+  g.fillRect(160, 76, 128, 132);
+  g.fillStyle = '#151820';
+  g.fillRect(180, 118, 18, 18);
+  g.fillRect(250, 118, 18, 18);
+  return c.toDataURL('image/png');
+}, color);
+const photoFile = (data, name = 'test-selfie.png') => ({ name, mimeType: 'image/png', buffer: Buffer.from(data.split(',')[1], 'base64') });
 async function startAgent(page, id) {
   await page.locator(`#cards [data-agent="${id}"]`).click();
   await page.locator('#conversation [data-action="start"]').click();
@@ -356,40 +408,50 @@ async function output(page, state, ui, live, samplePath) {
   }
 }
 
-async function photoFlow(page, state, ui, live, index, setup) {
-  const theme = themes[index];
-  await initialize(page, state, ui, live, index % 2 ? 'dark' : 'light');
+async function classicPhotoPose(page, theme, useSample = false, touch = false) {
+  await screen(page, '[data-go="photo.quiz"]').click();
+  await screen(page, '[data-pick]').first().click();
+  await screen(page, '[data-go="photo.theme"]').click();
+  assert.equal(await screen(page, '[data-act="next"]').isDisabled(), true);
+  const card = screen(page, `button[data-theme="${theme}"] .theme-art`);
+  await (touch ? card.tap() : card.click());
+  if (useSample) await page.evaluate(() => {
+    if (!navigator.mediaDevices) return;
+    navigator.mediaDevices.getUserMedia = async () => {
+      window.cameraTest.calls++;
+      throw new DOMException('Camera permission denied for regression', 'NotAllowedError');
+    };
+  });
+  const next = screen(page, '[data-act="next"]');
+  await (touch ? next.tap() : next.click());
+  await screenIs(page, 'photo.camera');
+  assert.equal(await page.evaluate(() => STATE.photo.themeId), theme);
+}
+
+async function photoFlow(page, state, ui, live, index, setup, site = baseURL) {
+  await initialize(page, state, ui, live, index % 2 ? 'dark' : 'light', site);
   if (setup) await setup();
+  return generatePhoto(page, state, ui, live, index);
+}
+
+async function generatePhoto(page, state, ui, live, index) {
+  const theme = themes[index];
   if (ui === 'classic') {
-    const touch = state.hasTouch;
-    await screen(page, '[data-go="photo.quiz"]').click();
-    await screen(page, '[data-pick]').first().click();
-    await screen(page, '[data-go="photo.theme"]').click();
-    assert.equal(await screen(page, '[data-act="next"]').isDisabled(), true);
-    const card = screen(page, `button[data-theme="${theme}"] .theme-art`);
-    await (touch ? card.tap() : card.click());
-    if (live) await page.evaluate(() => {
-      if (!navigator.mediaDevices) return;
-      navigator.mediaDevices.getUserMedia = async () => {
-        window.cameraTest.calls++;
-        throw new DOMException('Camera permission denied for regression', 'NotAllowedError');
-      };
-    });
-    const next = screen(page, '[data-act="next"]');
-    await (touch ? next.tap() : next.click());
-    await screenIs(page, 'photo.camera');
-    assert.equal(await page.evaluate(() => STATE.photo.themeId), theme);
+    await classicPhotoPose(page, theme, live, state.hasTouch);
+    assert.equal(state.calls.length, 0, 'Opening the camera screen does not send a photo');
     if (live) {
       await page.waitForFunction(() => App.cur.el.dataset.state === 'error');
       assert.equal(await page.evaluate(() => STATE.photo.photo || null), null, 'No silent sample substitution');
+      assert.equal(await screen(page, '[data-act="start"]').isVisible(), false);
       await screen(page, '[data-act="demo"]').click();
     } else {
       await screen(page, '[data-act="retake"]').click();
     }
-
-    assert.equal(await page.evaluate(() => STATE.photo.photo), 'samples/reference.jpg');
-    assert.equal(state.calls.length, 0);
-    await screen(page, '[data-act="start"]').click();
+    const approvePhoto = screen(page, '[data-act="start"]');
+    await approvePhoto.waitFor();
+    assert.equal(await page.evaluate(() => STATE.photo.photo), 'samples/reference.jpeg');
+    assert.equal(state.calls.length, 0, 'Selecting an example is not consent to start generation');
+    await approvePhoto.click();
     await screenIs(page, 'photo.result');
   } else {
     await startAgent(page, 'photo');
@@ -408,12 +470,440 @@ async function photoFlow(page, state, ui, live, index, setup) {
   if (live) {
     assert.equal(state.calls.length, 1);
     assert.equal(state.calls[0].path, '/mai/v1/images/edits');
-    assert.match(state.calls[0].body, /name="image"/);
-    assert.match(state.calls[0].body, /Cocostar/);
+    const form = await multipart(state.calls[0]);
+    const files = theme === 'space' ? ['ref1.jpg', 'ref2.png', 'ref3.png'] : ['ref1.jpg', 'ref2.png'];
+    assert.deepEqual(form.getAll('image').map(file => file.name), files);
+    assert.match(form.get('prompt'), /Reference image 2/);
   }
 }
 
+test('classic: six photo themes fill two desktop rows and lead to pose preview', () => withPage(platforms[0], async (page, state) => {
+  await initialize(page, state, 'classic', false);
+  await screen(page, '[data-go="photo.quiz"]').click();
+  await screen(page, '[data-pick]').first().click();
+  await screen(page, '[data-go="photo.theme"]').click();
+  await screenIs(page, 'photo.theme');
+  const cards = screen(page, '.theme-grid .theme-card');
+  const layout = await cards.evaluateAll(nodes => nodes.map(node => [node.dataset.theme, node.offsetLeft, node.offsetTop]));
+  assert.deepEqual(layout.map(([id]) => id), themes);
+  const columns = layout.slice(0, 3).map(([, x]) => x);
+  assert.equal(new Set(columns).size, 3);
+  assert.deepEqual(layout.slice(3).map(([, x]) => x), columns);
+  const [firstRow, secondRow] = [layout[0][2], layout[3][2]];
+  assert.ok(firstRow < secondRow);
+  assert.deepEqual(layout.map(([, , y]) => y), [firstRow, firstRow, firstRow, secondRow, secondRow, secondRow]);
+  const next = screen(page, '[data-act="next"]');
+  assert.equal(await next.isDisabled(), true);
+  const blocky = screen(page, '.theme-grid button[data-theme="blocky"]');
+  await blocky.click();
+  assert.equal(await blocky.getAttribute('aria-pressed'), 'true');
+  assert.match(await next.innerText(), /Poz vermeye geç/);
+  await next.click();
+  await screenIs(page, 'photo.camera');
+  await screen(page, '[data-act="start"]').click();
+  await screenIs(page, 'photo.result');
+  await output(page, state, 'classic', false, 'samples/photo-blocky.jpg');
+}));
+
+for (const platform of platforms.filter(platform => platform.browser === 'chromium')) {
+  test(`${platform.name}: the Yıldız Holding wordmark fits the header and appears in photo and packaging exports`, () => withPage(platform, async (page, state) => {
+    await initialize(page, state, 'classic', false);
+    await screenIs(page, 'home');
+    const headerFits = async selector => {
+      const logo = page.locator(selector);
+      assert.equal(await logo.getAttribute('alt'), 'Yıldız Holding');
+      assert.equal(await logo.evaluate(image => image.closest('.brand').textContent.trim()), 'Microsoft');
+      const box = await logo.evaluate(async image => {
+        await image.decode();
+        const { left, right, width, height } = image.getBoundingClientRect();
+        const header = image.closest('header');
+        return {
+          left, right, width, height, naturalRatio: image.naturalWidth / image.naturalHeight,
+          stepsRight: header.querySelector('.steps')?.getBoundingClientRect().right ?? 0,
+          gearLeft: header.querySelector('.settings-fab').getBoundingClientRect().left,
+        };
+      });
+      assert.ok(box.width >= 48, 'The wordmark stays visible');
+      assert.ok(Math.abs(box.width / box.height / box.naturalRatio - 1) < 0.02, 'The logo keeps its original proportions');
+      assert.ok(box.left >= box.stepsRight && box.right <= box.gearLeft, 'The wordmark avoids the steps and settings button');
+    };
+    await headerFits('.screen.is-in .home-top .partner-logo');
+    await screen(page, '[data-go="photo.quiz"]').click();
+    await screenIs(page, 'photo.quiz');
+    await headerFits('.topbar .partner-logo');
+
+    const photo = await syntheticPhoto(page);
+    const { signatures, hasSeparator } = await page.evaluate(async photo => {
+      const prototype = CanvasRenderingContext2D.prototype, fillText = prototype.fillText;
+      let hasSeparator = false, outputs;
+      prototype.fillText = function (text, ...args) {
+        hasSeparator ||= /^[×x]$/i.test(text.trim());
+        return fillText.call(this, text, ...args);
+      };
+      try { outputs = await Promise.all([composePhoto(photo), composePack(photo, { name: 'Test', slogan: 'Test sloganı' })]); }
+      finally { prototype.fillText = fillText; }
+      const signatures = await Promise.all(outputs.map(async output => {
+        const img = await loadImage(output);
+        const g = makeCanvas(img.width, img.height).getContext('2d');
+        g.drawImage(img, 0, 0);
+        const pixels = g.getImageData(804, img.height - 101, 232, 26).data;
+        let red = 0, white = 0;
+        for (let i = 0; i < pixels.length; i += 4) {
+          const r = pixels[i], green = pixels[i + 1], b = pixels[i + 2];
+          if (r > 140 && green < 75 && b < 115) red++;
+          if (r > 155 && green > 155 && b > 155) white++;
+        }
+        return { width: img.width, height: img.height, red, white };
+      }));
+      return { signatures, hasSeparator };
+    }, photo);
+    assert.equal(hasSeparator, false, 'The image signature does not draw the separator');
+    for (const { width, height, red, white } of signatures) {
+      assert.deepEqual([width, height], [1080, 1350]);
+      assert.ok(red > 20 && white > 150, `The export includes the red star and white wordmark (red: ${red}, white: ${white})`);
+    }
+    assert.equal(state.calls.length, 0);
+  }));
+}
+
+test('Live blocky edits rebuild the selfie as a block character and foreground each exact wrapper', () => withPage(platforms[0], async (page, state) => {
+  await initialize(page, state, 'classic', true);
+  const photo = await syntheticPhoto(page);
+  state.png = (await syntheticPhoto(page, '#d66c42')).split(',')[1];
+  const result = await page.evaluate(photo => API.photo.generate({
+    photo, product: byId(PRODUCTS, 'biskrem'), theme: byId(THEMES, 'blocky'), variation: 2,
+  }), photo);
+  assert.equal(state.calls.length, 1);
+  assert.equal(state.calls[0].path, '/mai/v1/images/edits');
+  const form = await multipart(state.calls[0]);
+  assert.equal(form.get('model'), 'test-image');
+  const prompt = form.get('prompt');
+  assert.ok(prompt.length <= 2300);
+  assert.match(prompt, /^Product first: reference image 2 is the hero.*legible wordmark and logo.*Do not pixelate the wrapper/);
+  assert.match(prompt, /vertical 4:5.*front-facing on a low foreground grass step.*roughly half the frame width.*entire silhouette sharp, unobstructed/);
+  assert.match(prompt, /Reference image 1 is for likeness only.*fully dressed 3D block character.*cuboid head.*square-pixel eyes.*stepped block hair.*block-shaped arms and hands/);
+  assert.match(prompt, /No realistic human face, pasted selfie, flat portrait texture on the head or unconverted body parts/);
+  assert.match(prompt, /beside the package.*both the face and the product sharp.*stepped cubic grass and soil.*cube-canopy trees/);
+  assert.match(prompt, /Do not borrow game characters, skins, logos, UI or assets.*wrapper carries the only branding.*lowest 8%.*Variation 2/);
+  assert.doesNotMatch(prompt, /Reference image 1 defines the person|chest level|points its index finger/);
+
+  const files = form.getAll('image');
+  assert.deepEqual(files.map(file => [file.name, file.type]), [['ref1.jpg', 'image/jpeg'], ['ref2.png', 'image/png']]);
+  const expectedPhoto = await page.evaluate(photo => resizeDataUrl(photo, 896, 1120), photo);
+  const first = Buffer.from(await files[0].arrayBuffer());
+  const second = Buffer.from(await files[1].arrayBuffer());
+  assert.ok(first.equals(Buffer.from(expectedPhoto.split(',')[1], 'base64')), 'The correct resized selfie is image 1');
+  assert.deepEqual([second.readUInt32BE(16), second.readUInt32BE(20)], [1024, 1024]);
+  const geometry = await page.evaluate(async ({ first, second, result }) => {
+    const selfie = await loadImage('data:image/jpeg;base64,' + first);
+    const reference = await loadImage('data:image/png;base64,' + second);
+    const original = await loadImage(byId(PRODUCTS, 'biskrem').image);
+    const full = makeCanvas(1024, 1024).getContext('2d');
+    full.drawImage(reference, 0, 0);
+    const native = makeCanvas(960, 367).getContext('2d', { alpha: false });
+    native.fillStyle = '#fff';
+    native.fillRect(0, 0, 960, 367);
+    native.drawImage(original, 0, 0);
+    const artwork = native.getImageData(0, 0, 960, 367).data;
+    const centered = full.getImageData(32, 328, 960, 367).data;
+    const output = await loadImage(result);
+    const c = makeCanvas(output.width, output.height), g = c.getContext('2d');
+    g.drawImage(output, 0, 0);
+    const pixel = (x, y) => [...g.getImageData(x, y, 1, 1).data].slice(0, 3);
+    return {
+      selfie: [selfie.width, selfie.height], white: [...full.getImageData(8, 8, 1, 1).data],
+      artworkPreserved: artwork.every((value, i) => value === centered[i]),
+      output: [output.width, output.height], top: pixel(70, 200), bottom: pixel(70, 1345),
+    };
+  }, { first: first.toString('base64'), second: second.toString('base64'), result });
+  assert.deepEqual(geometry.selfie, [896, 1120]);
+  assert.deepEqual(geometry.white, [255, 255, 255, 255]);
+  assert.equal(geometry.artworkPreserved, true, 'Image 2 keeps the native wrapper pixels without stretching or pixelation');
+  assert.deepEqual(geometry.output, [1080, 1350]);
+  assert.ok(geometry.top.every((x, i) => Math.abs(x - [214, 108, 66][i]) < 8), 'The returned scene is not replaced by a product overlay');
+  assert.ok(geometry.bottom[0] < geometry.top[0] / 2, 'The kiosk footer is still composed');
+
+  await page.evaluate(photo => API.photo.generate({ photo, product: {}, theme: byId(THEMES, 'blocky') }), photo);
+  const withoutPack = await multipart(state.calls[1]);
+  assert.equal(withoutPack.getAll('image').length, 1);
+  assert.doesNotMatch(withoutPack.get('prompt'), /reference image 2/i);
+  await assert.rejects(page.evaluate(photo => API.photo.generate({
+    photo, product: { image: 'data:image/png;base64,YnJva2Vu' }, theme: byId(THEMES, 'blocky'),
+  }), photo), /ambalaj görseli hazırlanamadı/);
+  assert.equal(state.calls.length, 2, 'A broken configured reference never starts a paid edit');
+
+  const expectedWrappers = await page.evaluate(async photo => {
+    const theme = byId(THEMES, 'blocky'), hashes = [];
+    for (const product of PRODUCTS.filter(product => product.id !== 'biskrem')) {
+      await API.photo.generate({ photo, product, theme, variation: 2 });
+      const wrapper = await cleanPhotoPackReference(product.image);
+      const hash = await crypto.subtle.digest('SHA-256', await wrapper.arrayBuffer());
+      hashes.push([...new Uint8Array(hash)].map(byte => byte.toString(16).padStart(2, '0')).join(''));
+    }
+    return hashes;
+  }, photo);
+  assert.equal(state.calls.length, 5);
+  const actualWrappers = [];
+  for (const call of state.calls.slice(2)) {
+    const nextForm = await multipart(call), [nextSelfie, nextPack] = nextForm.getAll('image');
+    assert.equal(nextForm.get('prompt'), prompt, 'All four wrappers use the same product-first prompt within the QA budget');
+    assert.deepEqual(Buffer.from(await nextSelfie.arrayBuffer()), first);
+    actualWrappers.push(createHash('sha256').update(Buffer.from(await nextPack.arrayBuffer())).digest('hex'));
+  }
+  assert.deepEqual(actualWrappers, expectedWrappers);
+  assert.equal(new Set([...actualWrappers, createHash('sha256').update(second).digest('hex')]).size, 4);
+}));
+
+test('live snow globe and factory edits keep the selected package sealed and held in one hand', () => withPage(platforms[0], async (page, state) => {
+  await initialize(page, state, 'classic', true);
+  const photo = await syntheticPhoto(page);
+  const products = ['gofret', 'halley', 'cocostar', 'biskrem'];
+  const cases = ['snowglobe', 'factory'].flatMap(theme => products.map(product => ({ theme, product })));
+  await page.evaluate(async ({ photo, cases }) => {
+    for (const { theme, product } of cases) await API.photo.generate({ photo, product: byId(PRODUCTS, product), theme: byId(THEMES, theme), variation: 1 });
+  }, { photo, cases });
+  assert.equal(state.calls.length, cases.length);
+  const packageDigests = new Map();
+  for (const [i, { theme, product }] of cases.entries()) {
+    assert.equal(state.calls[i].path, '/mai/v1/images/edits');
+    const form = await multipart(state.calls[i]), prompt = form.get('prompt');
+    assert.match(prompt, /vertical 4:5.*Reference image 1.*Reference image 2 is the exact selected snack package/);
+    assert.match(prompt, /Preserve its proportions, orientation, colors, wrapper artwork, wordmark and logo/);
+    assert.match(prompt, /wrapper fully sealed with its ends intact.*do not show any unwrapped snack/);
+    assert.match(prompt, /holds the sealed package in one hand.*front facing the camera.*without covering the label or logo/);
+    assert.match(prompt, /Variation 1: vary only the background lights; keep the same sealed package/);
+    assert.doesNotMatch(prompt, /partly opened|open only one end|expose the end|points at the exposed snack/i);
+    if (theme === 'snowglobe') assert.match(prompt, /clear crystal snow globe/);
+    else assert.match(prompt, /copper tempering equipment.*production conveyor/);
+    if (theme === 'factory' && product === 'cocostar') assert.match(prompt, /sunlit tropical glasshouse with tall coconut palms/);
+    else assert.doesNotMatch(prompt, /tropical glasshouse/);
+    const refs = form.getAll('image');
+    assert.deepEqual(refs.map(file => file.name), ['ref1.jpg', 'ref2.png']);
+    const wrapper = Buffer.from(await refs[1].arrayBuffer());
+    assert.deepEqual([wrapper.readUInt32BE(16), wrapper.readUInt32BE(20)], [1024, 1024]);
+    const digest = createHash('sha256').update(wrapper).digest('hex');
+    if (theme === 'snowglobe') packageDigests.set(product, digest);
+    else assert.equal(digest, packageDigests.get(product), 'Both themes use the same cleaned original wrapper for the selected product');
+  }
+  assert.equal(new Set(packageDigests.values()).size, 4, 'Each product uses its own image');
+  for (const theme of ['snowglobe', 'factory']) {
+    await assert.rejects(page.evaluate(({ photo, theme }) => API.photo.generate({
+      photo, product: { id: 'gofret' }, theme: byId(THEMES, theme),
+    }), { photo, theme }), /gerçek ambalaj görseli gerekli/);
+  }
+  assert.equal(state.calls.length, cases.length, 'No invented replacement when the reference is absent');
+}));
+
+test('Live space edits send the four-color Microsoft mark on a transparent third reference', () => withPage(platforms[0], async (page, state) => {
+  await initialize(page, state, 'classic', true);
+  const photo = await syntheticPhoto(page);
+  const result = await page.evaluate(photo => API.photo.generate({
+    photo, product: byId(PRODUCTS, 'cocostar'), theme: byId(THEMES, 'space'),
+  }), photo);
+  assert.match(result, /^data:image\/jpeg;base64,/);
+  const form = await multipart(state.calls[0]), prompt = form.get('prompt');
+  assert.match(prompt, /deep violet and cyan nebula.*ringed planet.*bright comet/);
+  assert.match(prompt, /Reference image 2 is the snack package.*Reference image 3 is the four-color Microsoft symbol only/);
+  assert.match(prompt, /upper left chest.*No background box, badge border or wordmark.*space scene remains fully rendered/);
+  const files = form.getAll('image');
+  assert.deepEqual(files.map(file => file.name), ['ref1.jpg', 'ref2.png', 'ref3.png']);
+  const bytes = Buffer.from(await files[2].arrayBuffer());
+  const mark = await page.evaluate(async reference => {
+    const image = await loadImage('data:image/png;base64,' + reference);
+    const g = makeCanvas(image.width, image.height).getContext('2d');
+    g.drawImage(image, 0, 0);
+    return { size: [image.width, image.height], pixels: [[0, 0], [512, 512], [350, 350], [650, 350], [350, 650], [650, 650]]
+      .map(([x, y]) => [...g.getImageData(x, y, 1, 1).data]) };
+  }, bytes.toString('base64'));
+  assert.deepEqual(mark.size, [1024, 1024]);
+  assert.deepEqual(mark.pixels, [[0, 0, 0, 0], [0, 0, 0, 0], [242, 80, 34, 255], [127, 186, 0, 255], [0, 164, 239, 255], [255, 185, 0, 255]]);
+}));
+
+test('Chat waits for both the first photo and a replacement before allowing Send', () => withPage(platforms[0], async (page, state) => {
+  await initialize(page, state, 'chat', true);
+  await startAgent(page, 'photo');
+  await option(page, 0).click();
+  await option(page, 2).click();
+  await agentText(page);
+  const first = await syntheticPhoto(page), second = await syntheticPhoto(page, '#994fb2');
+  const expected = await page.evaluate(photo => resizeDataUrl(photo, 896, 1120), second);
+  await page.evaluate(fixtures => {
+    const decode = loadImage;
+    window.finishPhotoRead = [];
+    window.restorePhotoDecode = () => { loadImage = decode; };
+    loadImage = src => fixtures.includes(src)
+      ? new Promise(resolve => window.finishPhotoRead.push(resolve)).then(() => decode(src))
+      : decode(src);
+  }, [first, second]);
+  const input = page.locator('#photoInput'), message = page.locator('#message'), send = page.locator('#send');
+  for (const [index, photo] of [first, second].entries()) {
+    const text = index === 0 ? 'Bu fotoğrafı kullan' : '';
+    await message.fill(text);
+    await input.setInputFiles(photoFile(photo));
+    await page.waitForFunction(n => window.finishPhotoRead.length === n, index + 1);
+    assert.equal(await send.isDisabled(), true, 'No Send with text alone or a stale attachment');
+    assert.match(await page.locator('#attachment').innerText(), /Fotoğraf hazırlanıyor/);
+    await message.press('Enter');
+    await page.locator('#composer').evaluate(form => form.requestSubmit());
+    assert.equal(await message.inputValue(), text);
+    await page.evaluate(index => window.finishPhotoRead[index](), index);
+    await page.waitForFunction(() => !document.getElementById('send').disabled);
+  }
+  // The actual edit must use the newer photo, not the previously ready attachment.
+  await page.evaluate(() => window.restorePhotoDecode());
+  await send.click();
+  await page.locator('[data-action="approve"]').waitFor();
+  assert.equal(state.calls.length, 0, 'No model call before approval');
+  state.failure = 'unauthorized';
+  await page.locator('[data-action="approve"]').click();
+  await page.locator('#messages [data-choice]').filter({ hasText: 'Yeniden dene' }).waitFor();
+  assert.match(await agentText(page), /MAI isteği başarısız.*401/);
+  assert.equal(state.calls.length, 1, 'A Foundry error must not trigger an automatic paid retry');
+  const form = await multipart(state.calls[0]);
+  const actual = Buffer.from(await form.getAll('image')[0].arrayBuffer());
+  assert.ok(actual.equals(Buffer.from(expected.split(',')[1], 'base64')), 'The edited selfie is the replacement');
+}));
+
+test('Cowork distinguishes local decode failure, then accepts the same filename on reselect', () => withPage(platforms[0], async (page, state) => {
+  await initialize(page, state, 'cowork', true);
+  await startAgent(page, 'photo');
+  await option(page, 0).click();
+  await option(page, 0).click();
+  await agentText(page);
+  const picked = page.waitForEvent('filechooser');
+  await option(page, 1).click();
+  await (await picked).setFiles({ name: 'test-selfie.png', mimeType: 'image/png', buffer: Buffer.from('not an image') });
+  await page.locator('#notice').waitFor();
+  assert.match(await page.locator('#notice').innerText(), /Fotoğraf açılamadı.*Foundry’ye gönderilmedi/);
+  assert.equal(state.calls.length, 0);
+  await page.locator('#photoInput').setInputFiles(photoFile(await syntheticPhoto(page)));
+  await page.locator('#send:enabled').waitFor();
+  assert.equal(await page.locator('#photoInput').inputValue(), '');
+  await page.locator('#send').click();
+  await page.locator('[data-action="approve"]').waitFor();
+  assert.equal(state.calls.length, 0);
+  await approve(page, 'cowork', true);
+  assert.equal(state.calls.length, 1);
+}));
+
+for (const platform of [platforms[0], platforms[2]]) {
+  test(`${platform.name}: Settings opens on the classic result and restores the gear focus`, { timeout: 45000 }, () => withPage(platform, async (page, state) => {
+    const gear = page.locator('.settings-fab'), host = page.locator('dialog.shared-settings-host');
+    const settings = page.frameLocator('dialog.shared-settings-host iframe');
+    await photoFlow(page, state, 'classic', true, 0, async () => {
+      await gear.click();
+      await settings.locator('#settings[open]').waitFor();
+      await settings.locator('[data-action="closeSettings"]').click();
+      await host.waitFor({ state: 'hidden' });
+    });
+    const download = screen(page, 'a[download]');
+    const result = await screen(page, '.res-img').getAttribute('src');
+    await download.focus();
+    // Click without moving browser focus first, as can happen with touch and WebKit.
+    await gear.evaluate(button => button.click());
+    const close = settings.locator('[data-action="closeSettings"]');
+    await close.waitFor();
+    assert.equal(await close.evaluate(button => button.ownerDocument.activeElement === button), true);
+    await close.click();
+    await host.waitFor({ state: 'hidden' });
+    await page.waitForFunction(() => document.activeElement === Settings.fab, null, { timeout: 2500 });
+    assert.equal(await host.locator('iframe').count(), 0);
+    await gear.press('Enter');
+    await close.waitFor();
+    await close.press('Escape');
+    await host.waitFor({ state: 'hidden' });
+    await page.waitForFunction(() => document.activeElement === Settings.fab);
+    assert.equal(await screen(page, '.res-img').getAttribute('src'), result);
+  }));
+}
+
+test('Classic Settings stays guarded while generating but opens after a terminal image error', { timeout: 45000 }, () => withPage(platforms[0], async (page, state) => {
+  await photoFlow(page, state, 'classic', true, 0);
+  let release;
+  const pending = new Promise(resolve => { release = resolve; });
+  await page.route(endpoint + '/mai/v1/images/edits', async route => {
+    await pending;
+    await route.fulfill({ status: 401, json: { error: 'Test authorization failure' } });
+  });
+  const gear = page.locator('.settings-fab'), host = page.locator('dialog.shared-settings-host');
+  try {
+    await screen(page, '[data-act="regen"]').click();
+    await screenIs(page, 'photo.gen');
+    await gear.click();
+    assert.match(await page.locator('.toast').innerText(), /Devam eden işlemi/);
+    assert.equal(await host.isVisible(), false);
+  } finally { release(); }
+  await screen(page, '.gen-error.show').waitFor();
+  await gear.click();
+  await host.waitFor({ timeout: 2500 });
+  assert.match(await screen(page, '.gen-error .lead').innerText(), /MAI isteği başarısız.*401/);
+}));
+
+test('Classic photo after sleep warms the connection and only manual retry resends a failed edit', { timeout: 45000 }, () => withPage(platforms[0], async (page, state) => {
+  const targets = [];
+  page.on('request', request => {
+    if (request.method() === 'POST' && new URL(request.url()).pathname.endsWith('/images/edits')) targets.push(request.url());
+  });
+  await photoFlow(page, state, 'classic', true, 0);
+  assert.equal(state.photoProbes, 1);
+  await page.evaluate(() => {
+    const now = Date.now.bind(Date);
+    Date.now = () => now() + 30 * 60_000;
+  });
+  await page.getByRole('button', { name: 'Devam ediyorum' }).click();
+  state.probeFailures = 2;
+  state.failure = 'network';
+  await screen(page, '[data-act="regen"]').click();
+  await screen(page, '.gen-title').filter({ hasText: 'Foundry bağlantısı bekleniyor' }).waitFor();
+  assert.equal(await screen(page, '[role="progressbar"]').getAttribute('aria-valuenow'), '0');
+  assert.equal(state.calls.length, 1, 'The next photo is held while the network is still reconnecting');
+  await screen(page, '.gen-error.show .lead').filter({ hasText: 'tarayıcı yanıt alamadı' }).waitFor();
+  assert.equal(state.photoProbes, 4, 'Only the credentialless connection check was retried');
+  assert.equal(state.calls.length, 2, 'No automatic retry after a transport failure');
+  state.failure = null;
+  await screen(page, '[data-act="gen-retry"]').evaluate(button => { button.click(); button.click(); });
+  await screenIs(page, 'photo.result');
+  assert.equal(state.calls.length, 3, 'Even a double click restarts only one generation');
+  assert.deepEqual(targets, Array(3).fill(endpoint + '/mai/v1/images/edits'), 'All photo attempts go directly to Foundry, even on localhost');
+  const [failed, retried] = await Promise.all(state.calls.slice(1).map(multipart));
+  assert.equal(failed.get('prompt'), retried.get('prompt'));
+  const refs = async form => Promise.all(form.getAll('image').map(async file => createHash('sha256').update(Buffer.from(await file.arrayBuffer())).digest('hex')));
+  assert.deepEqual(await refs(failed), await refs(retried));
+}));
+
 describe('Copilot output history', () => {
+  test('a saved output from the retired route agent still previews and downloads', () => withPage(platforms[0], async (page, state) => {
+    await initialize(page, state, 'cowork', false);
+    const svg = '<svg xmlns="http://www.w3.org/2000/svg" width="1" height="1"><rect width="1" height="1"/></svg>';
+    await page.evaluate(async svg => {
+      await OutputLibrary.list();
+      await new Promise((resolve, reject) => {
+        const request = indexedDB.open('mai-kiosk-outputs');
+        request.onerror = () => reject(request.error);
+        request.onsuccess = () => {
+          const db = request.result;
+          const transaction = db.transaction('outputs', 'readwrite');
+          transaction.oncomplete = () => { db.close(); resolve(); };
+          transaction.onabort = () => { db.close(); reject(transaction.error); };
+          transaction.objectStore('outputs').add({
+            id: 'legacy-demo-photo', createdAt: Date.now(), agentId: 'season-route', agentName: 'Mevsim Rotası',
+            title: 'Archived demo', image: new Blob([svg], { type: 'image/svg+xml' }), video: null, live: false,
+          });
+        };
+      });
+    }, svg);
+    await page.locator('nav [data-action="library"]').click();
+    await page.locator('[data-library-tab="recents"]').click();
+    await page.locator('#libraryGrid [data-sample]').filter({ hasText: 'Archived demo' }).click();
+    assert.equal(await page.locator('#sampleBody img').evaluate(async img => { await img.decode(); return img.naturalWidth; }), 1);
+    const download = page.waitForEvent('download');
+    await page.locator('#sampleBody a[download]').click();
+    const file = await download;
+    assert.equal(file.suggestedFilename(), 'output.svg');
+    assert.equal(fs.readFileSync(await file.path(), 'utf8'), svg);
+    await page.locator('#sampleBody [data-agent="photo"]').click();
+    assert.match(await page.locator('#conversation [data-action="start"]').innerText(), /Bir Ülker portresi hazırlayalım/);
+  }));
   test('Completed output history survives reload, is shared with Cowork and keeps only the latest 20 outputs', { timeout: 60000 }, () => withPage(platforms[0], async (page, state) => {
     await photoFlow(page, state, 'chat', false, 0);
     const initial = await page.evaluate(async () => {
@@ -471,50 +961,39 @@ describe('Copilot output history', () => {
   }));
 });
 
-describe('Azure single SAS photo sharing', { concurrency: 2 }, () => {
+async function stubPrivateShare(page, { failFirst = false, localOnly = false, pages = false } = {}) {
+  const uploads = [];
+  const token = 'a'.repeat(32), sharePath = '/s/' + token;
+  const url = localOnly ? sharePath : pages ? `https://kiosk.example.test/mai-kiosk/foto/#${token}` : 'https://photos.example.test' + sharePath;
+  await page.route('**/api/share/status', route => route.fulfill({ json: { available: true, localOnly } }));
+  await page.route('**/api/share', async route => {
+    uploads.push(route.request());
+    if (failFirst && uploads.length === 1) return route.fulfill({ status: 502, json: { code: 'storage_permissions' } });
+    await route.fulfill({ status: 201, json: { url, expires: new Date(Date.now() + 900000).toISOString(), localOnly } });
+  });
+  return { url: new URL(url, baseURL).href, uploads };
+}
+
+describe('Private Python photo sharing', { concurrency: 2 }, () => {
   for (const ui of ['classic', 'chat', 'cowork']) {
-    test(`${ui}: optional SAS, explicit upload, retry and GUID download link`, { timeout: 60000 }, () => withPage(platforms[0], async (page, state) => {
-      const sas = `https://kioskupload.blob.core.windows.net/kiosk-results?sv=2023-11-03&sr=c&sp=rc&spr=https&se=${encodeURIComponent(new Date(Date.now() + 3600000).toISOString())}&sig=browser-test-placeholder`;
-      const uploads = [];
-      await page.route('https://kioskupload.blob.core.windows.net/**', async route => {
-        if (route.request().method() === 'OPTIONS') return route.fulfill({ status: 204, headers: {
-          'access-control-allow-origin': '*', 'access-control-allow-methods': 'PUT',
-          'access-control-allow-headers': 'content-type,x-ms-blob-type,x-ms-blob-cache-control,if-none-match',
-        } });
-        uploads.push(route.request());
-        await route.fulfill({ status: uploads.length === 1 ? 403 : 201, headers: { 'access-control-allow-origin': '*' }, body: '' });
-      });
-      await photoFlow(page, state, ui, true, 0, async () => {
-        if (ui === 'classic') {
-          await page.locator('.settings-fab').click();
-          await page.locator('[data-settings="mode"]').click();
-        } else {
-          await settingsButton(page);
-          await page.locator('#connectionsDemo').setChecked(false);
-        }
-        const form = page.locator(ui === 'classic' ? '#connection-form' : '#connection');
-        await form.locator('[name="blobSas"]').fill(sas);
-        await form.locator('[type="submit"]').click();
-        if (ui !== 'classic') {
-          await page.locator('#connectionsDemo').setChecked(false);
-          await page.locator('[data-action="closeSettings"]').click();
-        }
-      });
+    test(`${ui}: explicit private upload, retry and short download link`, { timeout: 60000 }, () => withPage(platforms[0], async (page, state) => {
+      const { uploads, url } = await stubPrivateShare(page, { failFirst: true, pages: ui === 'classic' });
+      await photoFlow(page, state, ui, true, 0);
       assert.equal(uploads.length, 0, 'Generation alone does not upload a personal image');
       const image = ui === 'classic' ? screen(page, '.res-img') : page.locator('.artifact img');
       const original = await image.getAttribute('src');
       const button = ui === 'classic' ? screen(page, '[data-act="publish"]') : page.locator('#messages [data-action="publish"]');
       await button.click();
-      await page.getByText(/Azure yüklemesi HTTP 403/).waitFor();
+      await page.getByText(/Read ve Create veya Write/).waitFor();
       if (ui !== 'classic') {
-        assert.match(await page.locator('#messages .answer .answer-text[role="alert"]').last().innerText(), /Azure yüklemesi HTTP 403/);
+        assert.match(await page.locator('#messages .answer .answer-text[role="alert"]').last().innerText(), /Read ve Create veya Write/);
         assert.equal(await page.locator('#messages .artifact [role="alert"]').count(), 0);
       }
       assert.equal(await image.getAttribute('src'), original);
       assert.equal(await button.isEnabled(), true);
       await button.click();
       const root = ui === 'classic' ? screen(page) : page.locator('#messages .artifact');
-      await root.locator('.qr-box svg').waitFor();
+      await root.locator('.qr-box svg[aria-label="QR kod"]').waitFor();
       if (ui !== 'classic') {
         const qr = await root.locator('.qr-box svg').evaluate(node => ({
           width: node.getBoundingClientRect().width,
@@ -525,29 +1004,22 @@ describe('Azure single SAS photo sharing', { concurrency: 2 }, () => {
         assert.ok(Math.abs(qr.width - qr.boxWidth) < 1 && Math.abs(qr.width - qr.height) < 1);
       }
       assert.equal(uploads.length, 2);
-      const url = uploads[1].url();
-      assert.match(new URL(url).pathname, /^\/kiosk-results\/[0-9a-f-]{36}\.jpg$/);
-      assert.equal(new URL(url).searchParams.get('sig'), 'browser-test-placeholder');
-      assert.equal(uploads[1].method(), 'PUT');
+      assert.equal(uploads[1].url(), `${baseURL}/api/share`);
+      assert.equal(uploads[1].method(), 'POST');
+      assert.equal(uploads[1].headers()['content-type'], 'image/jpeg');
       assert.deepEqual(uploads[1].postDataBuffer(), Buffer.from(original.split(',')[1], 'base64'));
       const shared = ui === 'classic' ? await page.evaluate(() => STATE.lastShare.url) : await root.locator('a[target="_blank"]').getAttribute('href');
       assert.equal(shared, url);
-      assert.equal(await page.evaluate(() => JSON.parse(localStorage.getItem('mai-kiosk-foundry')).blobSas), sas);
-      assert.equal(await page.evaluate(() => JSON.stringify(sessionStorage).includes('browser-test-placeholder')), false);
-      await page.reload();
-      assert.equal(await page.evaluate(() => BlobShare.enabled), false);
-      await initialize(page, state, ui, true);
-      assert.equal(await page.evaluate(() => BlobShare.settings?.sas), sas);
+      assert.equal(await root.locator('[name="blobSas"]').count(), 0, 'The result screen never contains the operator’s SAS field');
     }));
-    test(`${ui}: without SAS Live still generates; Demo links open the static selected photo`, { timeout: 60000 }, () => withPage(platforms[0], async (page, state) => {
+    test(`${ui}: without private sharing Live still generates and Demo links open the static file`, { timeout: 60000 }, () => withPage(platforms[0], async (page, state) => {
       await photoFlow(page, state, ui, true, 0);
+      await page.getByText(/Python sunucusunda yapılandırılmamış/).waitFor();
       if (ui === 'classic') {
         assert.equal(await screen(page, '.qr-box svg').count(), 1, 'Info icon rather than a fabricated QR');
-        assert.match(await screen(page, '.qr-url').innerText(), /SAS girilmedi/);
         assert.equal(await page.evaluate(() => STATE.lastShare), null);
         assert.equal(await screen(page, 'a[download]').count(), 1);
       } else {
-        assert.match(await page.locator('.artifact').innerText(), /Telefon bağlantısı oluşturulmadı/);
         assert.equal(await page.locator('.artifact .qr-box').count(), 0);
       }
       await photoFlow(page, state, ui, false, 5);
@@ -559,6 +1031,548 @@ describe('Azure single SAS photo sharing', { concurrency: 2 }, () => {
     }));
   }
 });
+
+async function stubStaticPages(page, site) {
+  const projectPath = new URL(site).pathname;
+  await page.route(`${site}/**`, async route => {
+    const path = new URL(route.request().url()).pathname.slice(projectPath.length);
+    assert.ok(!path.startsWith('/api/share'), 'Pages never receives the photo upload');
+    const response = await fetch(baseURL + path);
+    return route.fulfill({ status: response.status, headers: Object.fromEntries(response.headers), body: Buffer.from(await response.arrayBuffer()) });
+  });
+}
+
+describe('shared Kiosk/Copilot tab session', { concurrency: 2 }, () => {
+  for (const entry of ['classic', 'cowork']) {
+    test(`${entry}: one saved connection enables Foundry and QR after switching interfaces`, { timeout: 60000 }, () => withPage(platforms[0], async (page, state) => {
+      const site = entry === 'classic' ? 'https://kiosk.example.test/mai-kiosk' : baseURL;
+      if (entry === 'classic') await stubStaticPages(page, site);
+      const container = 'https://kiosktest.blob.core.windows.net/results';
+      const grant = new URLSearchParams({
+        sr: 'c', sp: 'c', spr: 'https', sv: '2023-11-03', se: new Date(Date.now() + 86_400_000).toISOString(),
+        sig: Buffer.alloc(32, 217).toString('base64'),
+      }).toString();
+      const value = `${container}?${grant}`;
+      const cors = { 'access-control-allow-origin': new URL(site).origin };
+      let upload;
+      await page.route(`${container}/**`, async route => {
+        const request = route.request(), url = new URL(request.url());
+        if (request.method() === 'OPTIONS') return route.fulfill({
+          status: 204, headers: { ...cors, 'access-control-allow-methods': 'PUT', 'access-control-allow-headers': request.headers()['access-control-request-headers'] },
+        });
+        assert.equal(request.method(), 'PUT');
+        assert.equal(url.search === '?' + grant, true);
+        assert.equal(upload, undefined, 'Only the consented result is uploaded');
+        upload = { url: url.origin + url.pathname, bytes: request.postDataBuffer() };
+        return route.fulfill({ status: 201, headers: cors });
+      });
+
+      await initialize(page, state, entry, true, 'light', site);
+      const timeOrigin = await page.evaluate(() => performance.timeOrigin);
+      const classic = entry === 'classic';
+      const settings = classic ? page.frameLocator('.shared-settings-host iframe') : page;
+      if (classic) {
+        await page.locator('.settings-fab').click();
+        await unlockSettings(settings);
+        await settings.locator('#connectionsTab').click();
+      } else {
+        await settingsButton(page);
+      }
+      const sharing = settings.locator('#photoShareSettings:not([inert])');
+      await sharing.getByLabel('Azure Blob container SAS URL (optional)').fill(value);
+      await sharing.getByRole('button', { name: 'Paylaşımı kaydet', exact: true }).click();
+      await settings.getByRole('status').filter({ hasText: 'Fotoğraf paylaşım ayarları kaydedildi.' }).waitFor();
+      if (classic) {
+        await settings.locator('[data-settings-tab="general"]').click();
+        await settings.getByRole('button', { name: 'Copilot UI', exact: true }).click();
+      } else {
+        await settings.locator('[data-action="closeSettings"]').click();
+        await page.getByRole('button', { name: 'Open Kiosk UI' }).click();
+      }
+
+      const destination = classic ? 'chat' : 'classic';
+      const frameSelector = `iframe.kiosk-session-view[data-session-view="${classic ? 'chat' : 'kiosk'}"]`;
+      const panel = page.locator(frameSelector);
+      await panel.contentFrame().locator(classic ? '#catalog h1' : '.exp-card').first().waitFor();
+      const view = await (await panel.elementHandle()).contentFrame();
+      assert.equal(await page.evaluate(() => performance.timeOrigin), timeOrigin, 'The same parent document owns the tab session');
+      assert.equal(await view.evaluate(() => OperatorVault === parent.OperatorVault), true, 'Both interfaces use the same in-memory vault');
+      assert.equal(await view.evaluate(({ key, value }) =>
+        API.live && CONFIG.ai.apiKey === key && CONFIG.ai.webIQApiKey === 'webiq-test-placeholder' && OperatorVault.read()?.blobSas === value,
+      { key, value }), true);
+      assert.equal(await view.locator('#settingsLock[open], .shared-settings-host[open]').count(), 0, 'No unlock dialog on interface switching');
+      assert.equal(await page.evaluate(({ key, value }) => {
+        const entries = [location.href, ...[...document.querySelectorAll('iframe')].map(frame => frame.src),
+          ...Object.values(localStorage), ...Object.values(sessionStorage)];
+        return entries.some(entry => entry.includes(key) || entry.includes(value) || entry.includes('sig='));
+      }, { key, value }), false);
+
+      await generatePhoto(view, state, destination, true, 0);
+      const result = classic ? view.locator('.artifact') : screen(view);
+      const image = result.locator(classic ? 'img' : '.res-img');
+      assert.equal(upload, undefined, 'No upload on switch or generation');
+      await result.locator(classic ? '[data-action="publish"]' : '[data-act="publish"]').click();
+      await result.locator('.qr-box svg[aria-label="QR kod"]').waitFor();
+      const publicLink = await result.locator('a[target="_blank"]').getAttribute('href');
+      assert.equal(publicLink, upload.url);
+      assert.equal(new URL(publicLink).search, '');
+      assert.deepEqual(upload.bytes, Buffer.from((await image.getAttribute('src')).split(',')[1], 'base64'));
+
+      if (classic) {
+        const separate = await page.context().newPage();
+        try {
+          await separate.route('https://**/*', route => route.abort());
+          await stubStaticPages(separate, site);
+          await separate.goto(`${site}/copilot/?ui=chat`);
+          await separate.locator('#settingsLock[open]').waitFor();
+          assert.equal(await separate.evaluate(() => !API.live && !OperatorVault.unlocked && CONFIG.ai.apiKey === ''), true);
+        } finally { await separate.close(); }
+        await view.getByRole('button', { name: 'Open Kiosk UI' }).click();
+        const returned = page.locator('iframe.kiosk-session-view[data-session-view="kiosk"]');
+        await returned.contentFrame().locator('.exp-card').first().waitFor();
+        assert.equal(await (await (await returned.elementHandle()).contentFrame()).evaluate(() => API.live && PhotoSharing.blobStatus()?.available), true);
+      }
+      await page.reload();
+      const resumed = page.frameLocator('.shared-settings-host iframe');
+      await resumed.locator('#settingsLock[open]').waitFor();
+      await submitSettingsPassword(resumed);
+      const form = resumed.locator('#connection:not([inert])');
+      await form.waitFor();
+      assert.equal(await form.locator('[name="key"]').inputValue(), '');
+      assert.equal(await form.locator('[name="webIQKey"]').inputValue(), '');
+      assert.equal(await page.evaluate(() => !API.live && !OperatorVault.read()?.blobSas), true, 'New document has no former session credentials');
+      assert.equal(state.calls.length, 1, 'No generation while switching or reopening');
+    }));
+  }
+});
+
+describe('Public Blob QR', { concurrency: 2 }, () => {
+  for (const [ui, expiredServer] of [['classic', false], ['chat', false], ['cowork', false], ['chat', true], ['cowork', true]]) {
+    test(`${ui}: ${expiredServer ? 'an expired server SAS can be replaced for the same output' : 'Connections alone enables an unsigned phone QR after approval'}`, { timeout: 60000 }, () => withPage(platforms[0], async (page, state) => {
+      const site = expiredServer ? baseURL : 'https://kiosk.example.test/mai-kiosk';
+      const container = 'https://kiosktest.blob.core.windows.net/results';
+      const uploadQuery = new URLSearchParams({
+        sr: 'c', sp: 'c', spr: 'https', sv: '2023-11-03', se: new Date(Date.now() + 2 * 24 * 60 * 60_000).toISOString(),
+        sig: Buffer.alloc(32, 255).toString('base64'),
+      }).toString();
+      const cors = { 'access-control-allow-origin': new URL(site).origin };
+      const release = Promise.withResolvers();
+      let uploaded;
+      if (expiredServer) {
+        await page.route('**/api/share/status', route => route.fulfill({ json: { available: false, code: 'storage_sas_time' } }));
+        await page.route('**/api/share', () => assert.fail('The expired server must not receive the photo'));
+      } else {
+        await stubStaticPages(page, site);
+      }
+      await page.route(`${container}/**`, async route => {
+        const request = route.request(), url = new URL(request.url());
+        if (request.method() === 'OPTIONS') return route.fulfill({
+          status: 204, headers: { ...cors, 'access-control-allow-methods': 'PUT', 'access-control-allow-headers': request.headers()['access-control-request-headers'] },
+        });
+        if (request.method() === 'PUT') {
+          assert.equal(url.search === '?' + uploadQuery, true, 'Only the upload request carries a SAS');
+          assert.match(url.pathname, /^\/results\/[0-9a-f-]{36}\.jpg$/);
+          assert.equal(request.headers()['if-none-match'], '*');
+          assert.equal(uploaded, undefined, 'The output is uploaded once');
+          uploaded = { url: url.origin + url.pathname, bytes: request.postDataBuffer() };
+          await release.promise;
+          return route.fulfill({ status: 201, headers: cors });
+        }
+        assert.equal(request.method(), 'GET');
+        assert.equal(request.url() === uploaded?.url, true, 'The phone opens the blob without an upload grant');
+        assert.equal(request.headers()['authorization'], undefined);
+        return route.fulfill({ status: 200, contentType: 'image/jpeg', body: uploaded.bytes });
+      });
+      await photoFlow(page, state, ui, true, 0, null, site);
+      const classic = ui === 'classic';
+      const root = classic ? screen(page) : page.locator('#messages .artifact');
+      const publish = root.locator(classic ? '[data-act="publish"]' : '[data-action="publish"]');
+      const image = root.locator(classic ? '.res-img' : 'img'), original = await image.getAttribute('src');
+      await root.getByText(expiredServer ? /Sunucudaki Azure SAS’ın süresi dolmuş/ : /Connections bölümünde Azure Blob yükleme SAS/).waitFor();
+      assert.equal(await publish.isVisible(), false);
+      assert.equal(await root.locator('a[download]').isVisible(), true);
+
+      const settings = classic ? page.frameLocator('.shared-settings-host iframe') : page;
+      if (classic) {
+        await page.locator('.settings-fab').click();
+        await unlockSettings(settings);
+        await settings.locator('#connectionsTab').click();
+      } else {
+        await root.getByRole('button', { name: 'Configure sharing' }).click();
+        await unlockSettings(settings);
+      }
+      assert.deepEqual(await settings.getByRole('tab').allTextContents(), ['General', 'Connections', 'Voice']);
+      assert.equal(await settings.getByRole('button', { name: 'Azure Blob SAS / QR', exact: true }).count(), 0);
+      const form = settings.locator('#settingsConnections #photoShareSettings:not([inert])');
+      const field = form.getByLabel('Azure Blob container SAS URL (optional)');
+      assert.equal(await form.locator('textarea').count(), 0);
+      await field.fill(`${container}?${uploadQuery}`);
+      await form.getByRole('button', { name: 'Paylaşımı kaydet', exact: true }).click();
+      await settings.getByRole('status').filter({ hasText: 'Fotoğraf paylaşım ayarları kaydedildi.' }).waitFor();
+      assert.equal(await field.inputValue(), '');
+      await settings.locator('[data-action="closeSettings"]').click();
+      await root.getByText(await page.evaluate(() => PhotoSharing.publicNotice), { exact: true }).waitFor();
+      await publish.waitFor();
+      assert.equal(await image.getAttribute('src'), original, 'The same output can be shared without regenerating it');
+      assert.equal(state.calls.length, 1, 'Changing sharing settings does not call Foundry');
+      assert.equal(uploaded, undefined, 'Saving settings does not upload');
+
+      const upload = page.waitForRequest(request => request.method() === 'PUT' && request.url().startsWith(container + '/'));
+      const link = root.locator('a[target="_blank"]');
+      try {
+        await publish.click();
+        await upload;
+        assert.equal(await link.isVisible(), false, 'No QR link before Azure confirms creation');
+      } finally { release.resolve(); }
+      const qr = root.locator('.qr-box svg[aria-label="QR kod"]');
+      await qr.waitFor();
+      assert.equal(await link.getAttribute('href'), uploaded.url);
+      assert.equal(await qr.evaluate((node, url) => node.isEqualNode(new DOMParser().parseFromString(QR.svg(url), 'text/html').body.firstElementChild), uploaded.url), true);
+      assert.doesNotMatch(await root.innerText(), /Bitiş:|Link expires:|Invalid Date/);
+      assert.deepEqual(uploaded.bytes, Buffer.from(original.split(',')[1], 'base64'));
+      if (classic) {
+        await page.reload();
+        const resume = page.frameLocator('.shared-settings-host iframe');
+        await unlockSettings(resume);
+        await resume.locator('#connection:not([inert])').waitFor();
+        assert.equal(await page.evaluate(() => !!OperatorVault.read()?.blobSas), false);
+      }
+      assert.equal((await page.goto(uploaded.url)).status(), 200);
+    }));
+  }
+});
+
+async function inventionChoices(page, picks, beforeFlavorContinue) {
+  await screen(page, '[data-go="invention.base"]').click();
+  for (const [step, id, count] of [['base', picks.base, 4], ['flavor', picks.flavor, 12], ['power', picks.power, 3]]) {
+    await screenIs(page, `invention.${step}`);
+    const root = screen(page);
+    assert.equal(await root.locator('[data-invention-choice]').count(), count);
+    const next = root.locator('[data-act="invention-next"]');
+    assert.equal(await next.isDisabled(), true);
+    await root.locator(`[data-invention-choice="${id}"]`).click();
+    if (step === 'flavor' && beforeFlavorContinue) await beforeFlavorContinue(root);
+    assert.equal(await root.locator('[data-invention-choice][aria-pressed="true"]').getAttribute('data-invention-choice'), id);
+    await next.click();
+  }
+  await screenIs(page, 'invention.camera');
+}
+
+async function stubInventionCamera(page, photos) {
+  await page.evaluate(images => {
+    Camera.start = async video => {
+      cameraTest.calls++;
+      const stream = new MediaStream();
+      Camera.stream = video.srcObject = stream;
+      Camera.video = video;
+      return stream;
+    };
+    Camera.ready = async () => {};
+    Camera.capture = () => images[cameraTest.calls - 1];
+  }, photos);
+}
+
+describe('Lezzet 2.0 invention', { concurrency: 2 }, () => {
+  test('classic Live invention: starts the camera automatically and recovers sharing from an expired SAS', { timeout: 65000 }, () => withPage(platforms[0], async (page, state) => {
+    const container = 'https://kiosktest.blob.core.windows.net/inventions';
+    const query = new URLSearchParams({
+      sr: 'c', sp: 'c', spr: 'https', sv: '2023-11-03', se: new Date(Date.now() + 86400000).toISOString(),
+      sig: Buffer.alloc(32, 219).toString('base64'),
+    }).toString();
+    const cors = { 'access-control-allow-origin': new URL(baseURL).origin };
+    let upload;
+    await page.route('**/api/share/status', route => route.fulfill({ json: { available: false, code: 'storage_sas_time' } }));
+    await page.route('**/api/share', () => assert.fail('Do not upload to the expired server SAS'));
+    const blobCreated = Promise.withResolvers();
+    await page.route(`${container}/**`, async route => {
+      const request = route.request(), url = new URL(request.url());
+      if (request.method() === 'OPTIONS') return route.fulfill({
+        status: 204, headers: { ...cors, 'access-control-allow-methods': 'PUT', 'access-control-allow-headers': request.headers()['access-control-request-headers'] },
+      });
+      assert.equal(request.method(), 'PUT');
+      assert.equal(url.search === '?' + query, true);
+      assert.equal(upload, undefined, 'Only one upload');
+      upload = { bytes: request.postDataBuffer(), url: url.origin + url.pathname };
+      await blobCreated.promise;
+      return route.fulfill({ status: 201, headers: cors });
+    });
+    await initialize(page, state, 'classic', true, 'dark');
+    const captured = await syntheticPhoto(page, '#915cc2');
+    const replacement = await syntheticPhoto(page, '#d2803e');
+    await stubInventionCamera(page, [captured, replacement]);
+    await inventionChoices(page, { base: 'bar', flavor: 'hcevizi', power: 'flight' }, async root => {
+      await root.locator('[data-invention-choice="cilek"]').click();
+      await root.locator('[data-invention-choice="hcevizi"]').click();
+    });
+    await screen(page, 'video').waitFor();
+    assert.equal(await page.evaluate(() => cameraTest.calls), 1);
+    assert.equal(await screen(page, 'video').evaluate(video => video.srcObject instanceof MediaStream), true);
+    assert.equal(await screen(page).getByRole('button', { name: 'Kamerayı aç' }).count(), 0);
+    assert.equal(await screen(page, '.cam-frame > svg').count(), 0, 'No scene art before capture');
+    assert.equal(await screen(page, 'input[type="file"]').count(), 0);
+    assert.equal(await screen(page).getByRole('button', { name: 'Fotoğraf yükle' }).count(), 0);
+    await screen(page, '[data-act="shoot"]').click();
+    await screen(page, '[data-act="start"]').waitFor();
+    assert.equal(await screen(page, '.cam-shot').getAttribute('src'), captured);
+    assert.equal(state.calls.length + state.photoProbes, 0);
+    await screen(page, '[data-act="retake"]').click();
+    assert.equal(await screen(page, '[data-act="start"]').isVisible(), false);
+    await screen(page, '[data-act="shoot"]').click();
+    await screen(page, '[data-act="start"]').waitFor();
+    assert.equal(await screen(page, '.cam-shot').getAttribute('src'), replacement);
+    const reference = await page.evaluate(async source => (await resizeDataUrl(source, CONFIG.ai.photoSize.w, CONFIG.ai.photoSize.h)).split(',')[1], replacement);
+    const logo = await page.evaluate(async () => [...new Uint8Array(await (await packagingLogoReference()).arrayBuffer())]);
+    assert.equal(state.calls.length + state.photoProbes, 0, 'No probe or POST before approval');
+
+    const release = Promise.withResolvers();
+    await page.emulateMedia({ reducedMotion: 'no-preference' });
+    await page.route(endpoint + '/mai/v1/images/edits', async route => {
+      if (route.request().method() === 'POST') await release.promise;
+      return route.fallback();
+    });
+    try {
+      await screen(page, '[data-act="start"]').click();
+      await screenIs(page, 'invention.gen');
+      const canvas = screen(page, '.gen-portal .gen-canvas');
+      await canvas.waitFor();
+      assert.ok(await canvas.evaluate(node => node.width >= 40 && node.height >= 50));
+      assert.equal(await screen(page, '.invention-machine').count(), 0);
+    } finally { release.resolve(); }
+    await screenIs(page, 'invention.result');
+    await output(page, state, 'classic', true);
+    const result = screen(page);
+    assert.equal(await result.locator('h2').innerText(), 'Kokoro Pervane');
+    assert.match(await result.locator('.res-side .lead').innerText(), /Çikolata Bar · Hindistan Cevizi · Süper güç: Uçma/);
+    assert.equal(await result.locator('video').count(), 0);
+    const [frameEffect, sheenEffect] = await result.locator('.res-frame').evaluate(node => {
+      const frame = getComputedStyle(node), sheen = getComputedStyle(node, '::after');
+      return [[frame.animationName, frame.animationDuration], [sheen.animationName, sheen.animationDuration, sheen.animationDelay]];
+    });
+    assert.deepEqual(frameEffect, ['resIn', '0.45s']);
+    assert.deepEqual(sheenEffect, ['sheen', '0.8s', '0.15s']);
+    assert.equal(state.calls.length, 1);
+    const form = await multipart(state.calls[0]);
+    assert.match(form.get('prompt'), /inventor stands on the right.*FLIES at upper left.*waves.*molded chocolate bar.*shredded coconut.*official Ülker.*front of the chocolate torso/);
+    assert.deepEqual(form.getAll('image').map(file => file.name), ['ref1.jpg', 'ref2.png']);
+    assert.deepEqual(Buffer.from(await form.get('image').arrayBuffer()), Buffer.from(reference, 'base64'));
+    assert.deepEqual(Buffer.from(await form.getAll('image')[1].arrayBuffer()), Buffer.from(logo));
+    const card = result.locator('.qr-card-compact');
+    const trigger = card.locator('[data-share-action]');
+    await card.getByRole('status').filter({ hasText: /Sunucudaki Azure SAS’ın süresi dolmuş/ }).waitFor();
+    assert.equal(await trigger.innerText(), 'Paylaşım ayarlarını aç');
+    assert.equal(await card.locator('.qr-box').isVisible(), false);
+    assert.equal(await result.locator('a[download]').isVisible(), true);
+    const [cardHeight, buttonHeight] = await trigger.evaluate(button => [button.closest('.qr-card').offsetHeight, button.offsetHeight]);
+    assert.ok(cardHeight < 180 && buttonHeight >= 44, 'The unavailable card is compact while the button is touch-friendly');
+    await trigger.click();
+    const settings = page.frameLocator('.shared-settings-host iframe');
+    await unlockSettings(settings);
+    const formSettings = settings.locator('#settingsConnections #photoShareSettings:not([inert])');
+    await formSettings.getByLabel('Azure Blob container SAS URL (optional)').fill(`${container}?${query}`);
+    await formSettings.getByRole('button', { name: 'Paylaşımı kaydet', exact: true }).click();
+    await settings.getByRole('status').filter({ hasText: 'Fotoğraf paylaşım ayarları kaydedildi.' }).waitFor();
+    await settings.locator('[data-action="closeSettings"]').click();
+    await card.getByRole('button', { name: 'Yükle ve QR oluştur' }).waitFor();
+    assert.equal(await trigger.evaluate(button => button === document.activeElement), true);
+    assert.equal(upload, undefined, 'Changing settings does not publish the photo');
+    const pending = page.waitForRequest(req => req.method() === 'PUT' && req.url().startsWith(`${container}/`));
+    try {
+      await trigger.click();
+      await pending;
+      assert.equal(await card.locator('.qr-link').isVisible(), false);
+    } finally { blobCreated.resolve(); }
+    const qr = card.locator('.qr-box svg[aria-label="QR kod"]');
+    await qr.waitFor();
+    const qrWidth = await qr.evaluate(svg => svg.getBoundingClientRect().width);
+    assert.ok(qrWidth >= 128 && qrWidth <= 145, 'The QR retains a readable white square');
+    const openLink = card.getByRole('link', { name: 'Bağlantıyı aç' });
+    const link = await openLink.getAttribute('href');
+    assert.equal(await openLink.isVisible(), true);
+    assert.match(link, /\/inventions\/[a-f0-9-]{36}\.jpg$/);
+    assert.equal(link, upload.url);
+    const jpeg = (await result.locator('.res-img').getAttribute('src')).split(',')[1];
+    assert.deepEqual(upload.bytes, Buffer.from(jpeg, 'base64'));
+    await page.setViewportSize({ width: 390, height: 844 });
+    const portrait = await card.evaluate(node => {
+      const box = node.getBoundingClientRect(), action = node.querySelector('.qr-link').getBoundingClientRect();
+      return { fit: box.left >= 0 && box.right <= innerWidth && action.right <= box.right, height: action.height };
+    });
+    assert.ok(portrait.fit && portrait.height >= 44, 'The QR and open button also fit on a narrow portrait screen');
+  }));
+
+  test('portrait kiosk invention Demo: no camera or remote call and a downloadable result', { timeout: 45000 }, () => withPage(platforms[1], async (page, state) => {
+    await initialize(page, state, 'classic', false);
+    await inventionChoices(page, { base: 'biskuvi', flavor: 'visne', power: 'ice' });
+    assert.equal(await screen(page, 'input[type="file"]').count(), 0);
+    await screen(page, '.invention-demo-guide').getByText('Demo Modu').waitFor();
+    await screen(page, '[data-act="start"]').click();
+    await screenIs(page, 'invention.result');
+    const result = screen(page);
+    assert.equal(await result.locator('h2').innerText(), 'Vişnella Kırağı');
+    await result.getByText('Bisküvi · Vişne · Süper güç: Buz').waitFor();
+    const img = result.locator('.res-img');
+    assert.deepEqual(await img.evaluate(async node => { await node.decode(); return [node.naturalWidth, node.naturalHeight]; }), [1080, 1350]);
+    assert.match(await result.locator('a[download]').getAttribute('href'), /^data:image\/jpeg;base64,/);
+    assert.equal(await result.locator('.qr-card, video').count(), 0);
+    const skies = await page.evaluate(async () => {
+      const colors = [];
+      for (const power of ['flight', 'gravity', 'ice']) {
+        const { image } = await Invention.generate({ base: 'biskuvi', flavor: 'visne', power }, { fast: true });
+        const canvas = makeCanvas(1, 1), g = canvas.getContext('2d');
+        g.drawImage(await loadImage(image), 40, 40, 1, 1, 0, 0, 1, 1);
+        colors.push([...g.getImageData(0, 0, 1, 1).data].join(','));
+      }
+      return colors;
+    });
+    assert.equal(new Set(skies).size, 3, 'All three Demo scenes have different rendered backgrounds');
+    assert.equal(state.calls.length + state.photoProbes + await page.evaluate(() => cameraTest.calls), 0);
+  }));
+
+  for (const ui of ['chat', 'cowork']) {
+    test(`${ui} Live invention: camera only, standard progress and image-only history`, { timeout: 65000 }, () => withPage(platforms[0], async (page, state) => {
+      await initialize(page, state, ui, true);
+      await startAgent(page, 'invention');
+      const messages = page.locator('#messages');
+      const choose = name => messages.getByRole('button', { name, exact: true }).click();
+      await choose('Bisküvi');
+      const options = messages.locator('.invention-copilot-options');
+      await options.getByRole('button', { name: 'Fındık', exact: true }).waitFor();
+      assert.equal(await options.getByRole('button').count(), 12);
+      if (ui === 'chat') {
+        await page.locator('#message').fill('Çilek ve fındık');
+        await page.locator('#send').click();
+        await messages.getByText(/yalnızca birini seç/).waitFor();
+        await page.locator('#message').fill('Tuzlu Karamel');
+        await page.locator('#send').click();
+      } else {
+        await choose('Tuzlu Karamel');
+      }
+      const power = ui === 'chat' ? 'Buz' : 'Yerçekimi kontrolü';
+      await options.getByRole('button', { name: power, exact: true }).waitFor();
+      assert.deepEqual(await options.getByRole('button').allTextContents(), ['Uçma', 'Yerçekimi kontrolü', 'Buz']);
+      await choose(power);
+      await messages.getByText(/kamerayı açıp selfie çek/).waitFor();
+      const photo = await syntheticPhoto(page, '#994084');
+      await stubInventionCamera(page, [photo]);
+      assert.equal(await page.locator('#attachButton').isVisible(), false);
+      assert.equal(await messages.getByRole('button', { name: 'Fotoğraf yükle' }).count(), 0);
+      await page.locator('#photoInput').setInputFiles(photoFile(photo));
+      assert.equal(await page.locator('#attachment .pill').count(), 0);
+      await choose('Kamerayı aç');
+      const dialog = page.locator('#photoDialog');
+      await dialog.locator('#cameraShot').waitFor();
+      assert.equal(await dialog.getByRole('button', { name: 'Choose file' }).isVisible(), false);
+      await dialog.locator('#cameraShot').click();
+      await page.locator('#send').click();
+      const approve = messages.getByRole('button', { name: 'Approve and start' });
+      await approve.waitFor();
+      assert.equal(state.calls.length + state.photoProbes, 0);
+      const release = Promise.withResolvers();
+      await page.route(endpoint + '/mai/v1/images/edits', async route => {
+        if (route.request().method() === 'POST') await release.promise;
+        return route.fallback();
+      });
+      try {
+        await approve.click();
+        const progress = messages.locator('details[data-job]');
+        await progress.locator('.timeline').waitFor();
+        assert.equal(await progress.locator('.invention-machine, .invention-wait, canvas').count(), 0);
+      } finally { release.resolve(); }
+      const result = messages.locator('.artifact');
+      await result.waitFor();
+      const title = `Tuzlu Karamelo ${ui === 'chat' ? 'Kırağı' : 'Yörünge'}`;
+      assert.equal(await result.locator('figcaption strong').innerText(), title);
+      assert.ok((await result.locator('figcaption').innerText()).includes(`Tuzlu Karamel · Süper güç: ${power}`));
+      assert.equal(await result.locator('video').count(), 0);
+      assert.equal(state.calls.length, 1);
+      const form = await multipart(state.calls[0]);
+      assert.match(form.get('prompt'), /round chocolate-coated biscuit sandwich.*salted caramel as the only featured flavor.*sea salt crystals/);
+      assert.match(form.get('prompt'), ui === 'chat' ? /Galata Bridge.*snow covers the street/ : /inventor FLOATING.*small objects float separately.*robot stays ON THE FLOOR/);
+      assert.match(form.get('prompt'), /official Ülker wordmark.*front of the chocolate torso/);
+      const refs = form.getAll('image');
+      assert.deepEqual(refs.map(file => file.name), ['ref1.jpg', 'ref2.png']);
+      const logo = await page.evaluate(async () => [...new Uint8Array(await (await packagingLogoReference()).arrayBuffer())]);
+      assert.deepEqual(Buffer.from(await refs[1].arrayBuffer()), Buffer.from(logo));
+      assert.equal(await result.getByRole('button', { name: 'Configure sharing' }).isVisible(), true);
+      await page.locator('nav [data-action="library"]').click();
+      await page.locator('[data-library-tab="recents"]').click();
+      await page.locator('#libraryGrid [data-sample]').filter({ hasText: title }).click();
+      assert.equal(await page.locator('#sampleBody a[download]').getAttribute('download'), 'output.jpg');
+      assert.equal(await page.locator('#sampleBody [data-agent]').getAttribute('data-agent'), 'invention');
+    }));
+  }
+
+  test('Cowork invention Demo: approved illustrated photo stays local', { timeout: 45000 }, () => withPage(platforms[0], async (page, state) => {
+    await initialize(page, state, 'cowork', false);
+    await startAgent(page, 'invention');
+    const messages = page.locator('#messages');
+    for (const name of ['Kek', 'Vişne', 'Yerçekimi kontrolü', 'Demo icadımı göster', 'Approve and start']) {
+      await messages.getByRole('button', { name, exact: true }).click();
+    }
+    const result = messages.locator('.artifact');
+    await result.getByText('Kek · Vişne · Süper güç: Yerçekimi kontrolü').waitFor();
+    assert.match(await result.locator('a[download]').getAttribute('href'), /^data:image\/jpeg;base64,/);
+    assert.equal(await result.locator('.blob-share, video').count(), 0);
+    assert.equal(state.calls.length + state.photoProbes + await page.evaluate(() => cameraTest.calls), 0);
+  }));
+});
+
+for (const [ui, localOnly] of [['classic', true], ['chat', false]]) {
+  test(`${ui}: ${localOnly ? 'a local-only link has no phone QR' : 'a QR failure retains the link without another upload'}`, { timeout: 60000 }, () => withPage(platforms[0], async (page, state) => {
+    const { uploads, url } = await stubPrivateShare(page, { localOnly });
+    await photoFlow(page, state, ui, true, 2);
+    const root = ui === 'classic' ? screen(page) : page.locator('.artifact');
+    const publish = root.locator(ui === 'classic' ? '[data-act="publish"]' : '[data-action="publish"]');
+    if (!localOnly) await page.evaluate(() => { QR.svg = () => { throw new Error('test QR failure'); }; });
+    await publish.click();
+    const link = root.locator('a[target="_blank"]');
+    await link.waitFor();
+    assert.equal(await link.getAttribute('href'), url);
+    assert.equal(await root.locator('.qr-box svg[aria-label="QR kod"]').count(), 0);
+    if (!localOnly) assert.equal(await root.getByText('QR oluşturulamadı. Doğrudan bağlantıyı aç.').isVisible(), true);
+    assert.equal(await publish.isVisible(), false);
+    assert.equal(uploads.length, 1);
+    const downloading = page.waitForEvent('download');
+    await root.locator('a[download]').click();
+    assert.match((await downloading).suggestedFilename(), /\.jpg$/);
+  }));
+}
+
+test('the Pages /foto/ route opens a single photo in a project subdirectory and keeps old links working', () => withPage(platforms[0], async page => {
+  const site = 'https://kiosk.example.test/mai-kiosk';
+  const origin = 'https://photos.example.test', token = 'a'.repeat(32), expired = 'b'.repeat(32);
+  const html = fs.readFileSync(path.join(__dirname, 'foto', 'index.html'), 'utf8');
+  const requests = [];
+  await page.route(`${site}/share.html`, route => route.fulfill({ path: path.join(__dirname, 'share.html') }));
+  await page.route(url => url.origin + url.pathname === `${site}/share-page.js`, route => route.fulfill({ path: path.join(__dirname, 'share-page.js') }));
+  await page.route(`${site}/foto/`, route => route.fulfill({
+    contentType: 'text/html; charset=utf-8',
+    body: html.replace('name="kiosk-share-backend" content=""', `name="kiosk-share-backend" content="${origin}"`),
+  }));
+  await page.route(`${origin}/s/**`, route => {
+    const request = route.request();
+    requests.push(request);
+    if (request.url() === `${origin}/s/${expired}`) return route.fulfill({ status: 404 });
+    return route.fulfill({ contentType: 'image/png', body: Buffer.from(png, 'base64') });
+  });
+  await page.goto(`${site}/share.html#${token}`);
+  await page.waitForURL(`${site}/foto/#${token}`);
+  await page.locator('#photo img').waitFor();
+  assert.equal(requests[0].url(), `${origin}/s/${token}`);
+  assert.equal(requests[0].method(), 'GET');
+  assert.equal(requests[0].headers().referer, undefined);
+  await page.evaluate(() => { location.hash += '/invalid'; });
+  await page.getByText('Geçerli bir görsel bağlantısı bulunamadı.').waitFor();
+  assert.equal(requests.length, 1, 'Invalid fragments must not make any image request');
+  await page.evaluate(token => { location.hash = token; }, expired);
+  await page.getByText(/Görsel açılamadı/).waitFor();
+  assert.equal(await page.locator('#photo img').count(), 0);
+  assert.equal(requests[1].url(), `${origin}/s/${expired}`);
+  await page.goto(`${site}/foto/`);
+  await page.getByText('Geçerli bir görsel bağlantısı bulunamadı.').waitFor();
+  assert.equal(requests.length, 2, 'The directory itself does not list or load any photos');
+}));
+
 async function labFlow(page, state, ui, live, index) {
   await initialize(page, state, ui, live);
   const rdNote = index % 2 ? 'Fıstık tadı öne çıksın; ambalajda "sade" bir görünüm olsun.' : '';
@@ -1099,27 +2113,29 @@ describe('podcast narrator settings across interfaces', { concurrency: 2 }, () =
     test(`${platform.name}: podcast voice changes persist across classic, Cowork and Chat without replacing the key`, { timeout: 45000 }, () => withPage(platform, async (page, state) => {
       await initialize(page, state, 'classic', true);
       await page.locator('.settings-fab').click();
-      assert.equal(await page.locator('#settings-voice').count(), 0);
-      await page.locator('[data-settings="mode"]').click();
-      await page.waitForFunction(() => !document.getElementById('connection-form').inert);
-      await page.locator('#connection-voice').fill('invalid voice');
-      await page.locator('#connection-form [type="submit"]').click();
+      const settings = page.frameLocator('dialog.shared-settings-host iframe');
+      await unlockSettings(settings);
+      await settings.locator('#voiceTab').click();
+      await settings.locator('#voiceModel').fill('invalid voice');
+      await settings.locator('#voiceSettings [type="submit"]').click();
+      await settings.getByText('Enter a valid Speech voice name.').waitFor();
       assert.equal(await page.evaluate(() => CONFIG.ai.speechVoice), 'en-US-Harper:MAI-Voice-2-Flash');
-      assert.equal(await page.locator('#connection-error').isVisible(), true);
-      await page.locator('#connection-voice').fill('en-US-AvaMultilingualNeural');
-      await page.locator('#connection-form [type="submit"]').click();
+      await settings.locator('#voiceModel').fill('en-US-AvaMultilingualNeural');
+      await settings.locator('#voiceSettings [type="submit"]').click();
+      await settings.getByText('Voice saved.').waitFor();
       await initialize(page, state, 'cowork', true);
       assert.equal(await page.evaluate(() => CONFIG.ai.speechVoice), 'en-US-AvaMultilingualNeural');
-      assert.equal(await page.evaluate(() => JSON.parse(localStorage.getItem('mai-kiosk-foundry')).key), key);
+      assert.equal(await page.evaluate(() => OperatorVault.read().key), key);
       await settingsButton(page);
       await page.locator('#voiceTab').click();
       assert.equal(await page.locator('#voiceModel').inputValue(), 'en-US-AvaMultilingualNeural');
       await page.locator('#voiceModel').fill('en-US-Harper:MAI-Voice-2-Flash');
       await page.locator('#voiceSettings [type="submit"]').click();
+      await page.getByText('Voice saved.').waitFor();
       await page.locator('[data-action="closeSettings"]').click();
       await initialize(page, state, 'chat', true);
       assert.equal(await page.evaluate(() => CONFIG.ai.speechVoice), 'en-US-Harper:MAI-Voice-2-Flash');
-      assert.equal(await page.evaluate(() => JSON.parse(localStorage.getItem('mai-kiosk-foundry')).key), key);
+      assert.equal(await page.evaluate(() => OperatorVault.read().key), key);
     }));
   }
 });
@@ -1283,6 +2299,9 @@ describe('laboratory design revisions', { concurrency: 3 }, () => {
       while (state.calls.length < 4 && Date.now() < deadline) await new Promise(resolve => setTimeout(resolve, 10));
       assert.equal(state.calls.length, 4, 'Revision reaches the image edit before cancellation');
       if (ui === 'classic') {
+        const preview = screen(page, '.gen-preview');
+        assert.equal(await preview.getAttribute('src'), previous);
+        assert.equal(await preview.evaluate(async image => { await image.decode(); return image.naturalWidth; }), 1080);
         await screen(page, '.scr-foot [data-act="cancel-revision"]').click();
         await screenIs(page, 'lab.result');
       } else {
@@ -1402,7 +2421,7 @@ describe('home card layout', { concurrency: 3 }, () => {
         };
       });
       const check = data => {
-        assert.equal(data.cards.length, 3);
+        assert.equal(data.cards.length, 4);
         assert.ok(Math.max(...data.cards.map(card => card.height)) - Math.min(...data.cards.map(card => card.height)) < 1);
         assert.ok(Math.max(...data.cards.map(card => card.artHeight)) - Math.min(...data.cards.map(card => card.artHeight)) < 1);
         assert.ok(Math.max(...data.cards.map(card => card.ctaBottom)) - Math.min(...data.cards.map(card => card.ctaBottom)) < 1);
@@ -1412,7 +2431,7 @@ describe('home card layout', { concurrency: 3 }, () => {
           assert.equal(card.ctaVisible, true);
           assert.equal(card.contentFits, true, 'Card copy must not overlap its action');
         }
-        assert.deepEqual(data.cards.map(card => card.route), ['photo.quiz', 'lab.base', 'podcast.product']);
+        assert.deepEqual(data.cards.map(card => card.route), ['photo.quiz', 'lab.base', 'podcast.product', 'invention.base']);
         assert.ok(data.group.left >= 8.9 * data.vmin);
         assert.ok(data.viewport - data.group.right >= 8.9 * data.vmin);
         assert.ok(data.group.top - data.heroBottom >= 6 * data.vmin);
@@ -1435,7 +2454,7 @@ describe('home card layout', { concurrency: 3 }, () => {
       await screenIs(page, 'photo.quiz');
       for (const ui of ['cowork', 'chat']) {
         await initialize(page, state, ui, false);
-        assert.deepEqual(await page.locator('#cards [data-agent]').evaluateAll(cards => cards.map(card => card.dataset.agent)), ['photo', 'lab', 'podcast']);
+        assert.deepEqual(await page.locator('#cards [data-agent]').evaluateAll(cards => cards.map(card => card.dataset.agent)), ['photo', 'lab', 'podcast', 'invention']);
       }
     }));
   }
@@ -1443,46 +2462,100 @@ describe('home card layout', { concurrency: 3 }, () => {
 
 describe('camera, approval and failure regressions', { concurrency: 3 }, () => {
   for (const platform of platforms.filter(platform => platform.browser === 'chromium')) {
-    for (const ui of ['classic', 'cowork', 'chat']) {
-      test(`${platform.name} / ${ui}: video capture with a synthetic device, retake and stream cleanup`, { timeout: 45000 }, () => withPage(platform, async (page, state) => {
+    test(`${platform.name}: classic pose sends only the approved preview and shows the result without a finish delay`, { timeout: 45000 }, () => withPage(platform, async (page, state) => {
+      await initialize(page, state, 'classic', true);
+      await classicPhotoPose(page, 'snowglobe', false, state.hasTouch);
+      const editUrl = endpoint + '/mai/v1/images/edits';
+      const posted = Promise.withResolvers(), answer = Promise.withResolvers();
+      let posts = 0;
+      await page.route(editUrl, async route => {
+        const request = route.request();
+        if (request.method() !== 'POST') return route.fallback();
+        posts++;
+        posted.resolve(request);
+        await answer.promise;
+        await route.fulfill({ json: { data: [{ b64_json: png }] } });
+      });
+      const shutter = page.getByRole('button', { name: 'Fotoğrafı çek', exact: true });
+      const approve = page.getByRole('button', { name: 'Tasarımı başlat', exact: true });
+      await page.waitForFunction(() => App.cur.el.dataset.state === 'live');
+      await shutter.evaluate(button => { button.click(); button.click(); });
+      assert.equal(posts, 0, 'Nothing is sent before the countdown ends');
+      await approve.waitFor();
+      assert.equal(await page.evaluate(() => App.cur.id), 'photo.camera');
+      assert.equal(await approve.getAttribute('aria-describedby'), 'photo-capture-consent');
+      assert.equal(posts, 0, 'The first capture stays on the device');
+      assert.equal(state.photoProbes, 0, 'No Foundry request during review');
+      await page.getByRole('button', { name: 'Tekrar çek', exact: true }).click();
+      await page.waitForFunction(() => App.cur.el.dataset.state === 'live');
+      assert.equal(await page.evaluate(() => STATE.photo.photo), null);
+      await shutter.click();
+      await approve.waitFor();
+      assert.equal(posts, 0, 'A retake still requires approval');
+      assert.equal(state.photoProbes, 0);
+      const approvedBytes = await page.evaluate(async () => {
+        const preview = App.cur.el.querySelector('.cam-shot').src;
+        const { w, h } = CONFIG.ai.photoSize;
+        return (await resizeDataUrl(preview, w, h)).split(',')[1];
+      });
+      await approve.evaluate(button => { button.click(); button.click(); });
+      await screenIs(page, 'photo.gen');
+      const request = await posted.promise;
+      assert.equal(posts, 1);
+      assert.equal(request.headers()['api-key'], key);
+      const form = await multipart({ bytes: request.postDataBuffer(), contentType: request.headers()['content-type'] });
+      const selfie = form.getAll('image')[0];
+      assert.equal(selfie.name, 'ref1.jpg');
+      assert.deepEqual(Buffer.from(await selfie.arrayBuffer()), Buffer.from(approvedBytes, 'base64'));
+      assert.deepEqual(await page.evaluate(() => ({
+        hasCapturedImage: STATE.photo.photo.startsWith('data:image/jpeg;base64,'),
+        stopped: window.cameraTest.streams.every(stream => stream.getTracks().every(track => track.readyState === 'ended')),
+      })), { hasCapturedImage: true, stopped: true });
+      await page.evaluate(() => {
+        const render = composePhoto;
+        window.photoTimings = {};
+        composePhoto = async raw => {
+          const image = await render(raw);
+          window.photoTimings.ready = performance.now();
+          return image;
+        };
+        const go = App.go;
+        App.go = function (id, params) {
+          if (id === 'photo.result') window.photoTimings.result = performance.now();
+          return go.call(this, id, params);
+        };
+      });
+      answer.resolve();
+      await screenIs(page, 'photo.result');
+      const transitionMs = await page.evaluate(() => window.photoTimings.result - window.photoTimings.ready);
+      assert.ok(Number.isFinite(transitionMs) && transitionMs < 300, `Result was delayed ${transitionMs} ms after the image was ready`);
+      assert.equal(posts, 1, 'The transition does not generate a second photo');
+    }));
+    for (const ui of ['cowork', 'chat']) {
+      test(`${platform.name} / ${ui}: video capture with a synthetic device requires approval and stops the stream`, { timeout: 45000 }, () => withPage(platform, async (page, state) => {
         await initialize(page, state, ui, true);
-        if (ui === 'classic') {
-          await screen(page, '[data-go="photo.quiz"]').click();
-          await screen(page, '[data-pick]').first().click();
-          await screen(page, '[data-go="photo.theme"]').click();
-          await screen(page, '[data-theme="snowglobe"]').click();
-          await screen(page, '[data-act="next"]').click();
-          await page.waitForFunction(() => App.cur.el.dataset.state === 'live');
-          await screen(page, '[data-act="shoot"]').click();
-          await page.waitForFunction(() => App.cur.el.dataset.state === 'review');
-          assert.match(await page.evaluate(() => STATE.photo.photo), /^data:image\/jpeg;base64,/);
-          await screen(page, '[data-act="retake"]').click();
-          await page.waitForFunction(() => App.cur.el.dataset.state === 'live');
-          await page.locator('#topbar [data-act="home"]').click();
-        } else {
-          await startAgent(page, 'photo');
-          await option(page, 0).click();
-          await option(page, 0).click();
-          await option(page, 0).click();
-          await page.locator('#cameraShot').waitFor();
-          await page.evaluate(() => {
-            const preview = document.getElementById('cameraPreview');
-            const nativeReady = Object.getOwnPropertyDescriptor(HTMLMediaElement.prototype, 'readyState').get;
-            let delayed = true;
-            Object.defineProperty(preview, 'readyState', { get: () => delayed ? 1 : nativeReady.call(preview) });
-            window.releaseFrame = () => { delayed = false; };
-          });
-          await page.locator('#cameraShot').click();
-          assert.equal(await page.locator('#cameraShot').isDisabled(), true, 'An early tap must wait for image data');
-          await page.evaluate(() => window.releaseFrame());
-          await page.locator('#photoDialog').waitFor({ state: 'hidden' });
-          assert.equal(await page.locator('#photoDialog').isVisible(), false);
-          assert.match(await page.locator('#attachment').innerText(), /Kamera fotoğrafı/);
-          await page.locator('#send').click();
-          assert.equal(state.calls.length, 0);
-          await page.locator('[data-action="approve"]').click();
-          await output(page, state, ui, true);
-        }
+        await startAgent(page, 'photo');
+        await option(page, 0).click();
+        await option(page, 0).click();
+        await option(page, 0).click();
+        await page.locator('#cameraShot').waitFor();
+        await page.evaluate(() => {
+          const preview = document.getElementById('cameraPreview');
+          const nativeReady = Object.getOwnPropertyDescriptor(HTMLMediaElement.prototype, 'readyState').get;
+          let delayed = true;
+          Object.defineProperty(preview, 'readyState', { get: () => delayed ? 1 : nativeReady.call(preview) });
+          window.releaseFrame = () => { delayed = false; };
+        });
+        await page.locator('#cameraShot').click();
+        assert.equal(await page.locator('#cameraShot').isDisabled(), true, 'An early tap must wait for image data');
+        await page.evaluate(() => window.releaseFrame());
+        await page.locator('#photoDialog').waitFor({ state: 'hidden' });
+        assert.equal(await page.locator('#photoDialog').isVisible(), false);
+        assert.match(await page.locator('#attachment').innerText(), /Kamera fotoğrafı/);
+        await page.locator('#send').click();
+        assert.equal(state.calls.length, 0);
+        await page.locator('[data-action="approve"]').click();
+        await output(page, state, ui, true);
         assert.ok(await page.evaluate(() => window.cameraTest.calls > 0));
         assert.equal(await page.evaluate(() => window.cameraTest.streams.every(stream => stream.getTracks().every(track => track.readyState === 'ended'))), true);
       }));
@@ -1524,23 +2597,21 @@ describe('camera, approval and failure regressions', { concurrency: 3 }, () => {
     }));
   }
   for (const platform of platforms) {
-    test(`${platform.name}: shared key survives kiosk ↔ Cowork navigation and reload`, () => withPage(platform, async (page, state) => {
+    test(`${platform.name}: direct navigation and reload require fresh session credentials`, { timeout: 35000 }, () => withPage(platform, async (page, state) => {
       await initialize(page, state, 'classic', true);
-      await page.goto(`${baseURL}/copilot/`);
-      await settingsButton(page);
-      await page.waitForFunction(() => !document.getElementById('connection').inert);
-      assert.equal(await page.locator('#connection [name="key"]').inputValue(), key);
-      await page.locator('#connectionsDemo').setChecked(false);
-      await page.locator('#connection [name="key"]').fill('second-regression-placeholder');
-      await page.locator('#connection [type="submit"]').click();
+      await page.goto(`${baseURL}/copilot/?ui=cowork`);
+      assert.equal(await page.evaluate(() => OperatorVault.unlocked), false);
+      await page.locator('#settingsLock[open]').waitFor();
+      await submitSettingsPassword(page);
+      const field = page.locator('#connection:not([inert]) [name="key"]');
+      await field.waitFor();
+      assert.equal(await field.inputValue(), '');
+      assert.equal(await page.evaluate(() => API.live), false);
+      await applyTestConnection(page);
+      await page.locator('#settings').waitFor({ state: 'hidden' });
       await page.reload();
-      await settingsButton(page);
-      await page.waitForFunction(() => !document.getElementById('connection').inert);
-      assert.equal(await page.locator('#connection [name="key"]').inputValue(), 'second-regression-placeholder');
-      await page.goto(baseURL);
-      await page.locator('#connection-demo').uncheck();
-      await page.waitForFunction(() => !document.getElementById('connection-form').inert);
-      assert.equal(await page.locator('#connection-form [name="key"]').inputValue(), 'second-regression-placeholder');
+      assert.equal(await page.evaluate(() => OperatorVault.unlocked), false);
+      await resumeSavedMode(page, 'cowork');
       assert.equal(state.calls.length, 0);
     }));
 
@@ -1583,7 +2654,7 @@ describe('camera, approval and failure regressions', { concurrency: 3 }, () => {
       await startAgent(page, 'photo');
       await option(page, 0).click();
       await option(page, 0).click();
-      await page.locator('#photoInput').setInputFiles(path.join(__dirname, 'samples', 'reference.jpg'));
+      await page.locator('#photoInput').setInputFiles(photoFile(await syntheticPhoto(page)));
       await page.locator('#send').click();
       await page.locator('[data-action="cancelPlan"]').click();
       assert.equal(state.calls.length, 0);

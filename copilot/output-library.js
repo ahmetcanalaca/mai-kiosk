@@ -27,7 +27,7 @@ const OutputLibrary = (() => {
   }
 
   async function save({ agentId, agentName, title, description = '', image, video = null, live }) {
-    if (!['photo', 'lab', 'podcast'].includes(agentId) || !(image instanceof Blob) ||
+    if (!['photo', 'lab', 'podcast', 'invention'].includes(agentId) || !(image instanceof Blob) ||
         !image.type.startsWith('image/') || !image.size ||
         (video !== null && (!(video instanceof Blob) || !video.type.startsWith('video/') || !video.size))) {
       throw new Error('The generated output cannot be saved to browser history.');

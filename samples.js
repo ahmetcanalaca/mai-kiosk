@@ -1,4 +1,4 @@
-const SAMPLE_PHOTO_SOURCE = 'samples/reference.jpg';
+const SAMPLE_PHOTO_SOURCE = 'samples/reference.jpeg';
 const PHOTO_SAMPLE_CASES = [
   { id: 'photo-snowglobe', title: 'Yılbaşı Kar Küresi', product: 'Cocostar', productId: 'cocostar' },
   { id: 'photo-adface', title: 'Reklam Yüzü', product: 'Çikolatalı Gofret', productId: 'gofret' },
