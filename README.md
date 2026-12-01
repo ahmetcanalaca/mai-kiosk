@@ -4,7 +4,7 @@ A browser-based event kiosk with four experiences: themed portraits, snack
 packaging design, Time Travel radio-story videos, and Lezzet 2.0 portraits with
 a chocolate robot. Choose Dark Kiosk, Copilot Chat.
 **Demo Mode** uses saved examples without credentials, camera access, or model
-calls. **Live mode** uses your own services.
+calls. In **Live mode** user photos are processed by Microsoft MAI models.
 
 ## Run
 
@@ -14,8 +14,8 @@ Start the local server with Python 3.10+:
 python local_server.py --port 8000
 ```
 
-- [Classic kiosk](http://localhost:8000/)
-- [Copilot Chat](http://localhost:8000/copilot/?ui=chat)
+- [Classic kiosk](https://mustafaasiroglu.github.io/mai-kiosk/)
+- [Copilot Chat](https://mustafaasiroglu.github.io/mai-kiosk/copilot/?ui=chat)
 
 For GitHub Pages, publish the branch and repository root that contain
 `index.html`. Use HTTPS or localhost for Live mode and camera access.
@@ -28,7 +28,7 @@ For GitHub Pages, publish the branch and repository root that contain
    or reuse one. Choose a subscription, resource group, and region that supports
    the models you need. Open a Foundry project on that resource.
 2. In [Microsoft Foundry](https://ai.azure.com/), go to **Build → Catalog → Model Catalog**.
-   Select each model, choose **Deploy**, and copy its deployment name from **Build → Models**.
+   Select each model, choose **Deploy**, and copy its deployment name from **Build → Models → MAI-Image-2.7**.
 
    | Connections field | What to deploy on the same resource |
    |---|---|
@@ -44,7 +44,7 @@ For GitHub Pages, publish the branch and repository root that contain
 ### 2. Microsoft Web IQ (Time Travel only)
 
 In Azure Portal, [create a **Microsoft Web IQ** resource](https://learn.microsoft.com/en-us/web-iq/get-started/deploy-azure-portal)
-in a paid subscription. Open the [Web IQ Developer Portal](https://webiq.microsoft.ai/),
+in a subscription. Open the [Web IQ Developer Portal](https://webiq.microsoft.ai/),
 select **Get Started**, and link the same subscription and resource.
 In [Profile Management](https://webiq.microsoft.ai/profiles), select that app
 profile and create an API key. Paste the key, not the AppID or Foundry key, in
@@ -93,7 +93,7 @@ Leave the SAS blank to run without direct Blob QR sharing.
 
 **Settings → General → Preferred Interface** switches interfaces without
 losing the in-tab connection. Keys and SAS stay in that tab and are cleared
-on reload. The PIN is not authentication. Never commit keys, SAS URLs, or `.env`.
+on reload. The PIN is not authentication. 
 
 ## Demo assets
 
