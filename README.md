@@ -97,13 +97,6 @@ on reload. The PIN is not authentication. Never commit keys, SAS URLs, or `.env`
 
 ## Demo assets
 
-| What to customize | File |
-|---|---|
-| Default portrait preview and animation (`SAMPLE_PHOTO_SOURCE` in `samples.js`) | `samples\reference.png` |
-| Step 3 preview for Coco Star with Snow Globe or Minecraft only | `samples\reference-cocostar.jpg` |
-| Finished Coco Star Snow Globe and Minecraft results | `samples\photo-cocostar-snowglobe.jpg` and `samples\photo-cocostar-blocky.jpg` |
-| Finished Lezzet 2.0 result and Samples entry | `samples\invention-demo.jpg` |
-
 The reference photo does not alter saved results. If an optional file is
 missing, the kiosk uses its built-in demo. Only publish images you intend to
 make available on the site.
