@@ -2,7 +2,7 @@
 
 A browser-based event kiosk with four experiences: themed portraits, snack
 packaging design, Time Travel radio-story videos, and Lezzet 2.0 portraits with
-a chocolate robot. Choose Dark Kiosk, Copilot Chat, or Copilot Cowork.
+a chocolate robot. Choose Dark Kiosk, Copilot Chat.
 **Demo Mode** uses saved examples without credentials, camera access, or model
 calls. **Live mode** uses your own services.
 
