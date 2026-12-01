@@ -69,6 +69,7 @@ web_modules/
 .env
 .env.*
 !.env.example
+local.settings.json
 
 # Local Python server
 __pycache__/

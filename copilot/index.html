@@ -3,21 +3,28 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <title>Copilot · Yıldız Holding × Microsoft</title>
+  <title>Copilot · Yıldız Holding ve Microsoft</title>
   <script>
     (() => {
-      const param = new URLSearchParams(window.location.search).get("scoutTheme");
-      const theme =
-        param || (window.matchMedia("(prefers-color-scheme: dark)").matches ? "dark" : "light");
+      const param = new URLSearchParams(location.search).get("scoutTheme");
+      let themeWindow = window;
+      try {
+        if (window.top.location.origin === location.origin) themeWindow = window.top;
+      } catch (error) {
+        if (error.name !== "SecurityError") throw error;
+      }
+      const theme = param === "light" || param === "dark"
+        ? param : themeWindow.matchMedia("(prefers-color-scheme: dark)").matches ? "dark" : "light";
       document.documentElement.setAttribute("data-theme", theme);
     })();
   </script>
   <base href="../">
-  <link rel="stylesheet" href="copilot/style.css?v=20261123-17">
+  <link rel="stylesheet" href="copilot/style.css?v=20261201-2">
   <link rel="stylesheet" href="podcast.css?v=20261123-1">
+  <link rel="stylesheet" href="invention.css?v=6">
 </head>
 <body>
-  <div class="shell">
+  <div id="shell" class="shell">
     <aside id="sidebar" class="sidebar" aria-label="Navigation">
       <header><b class="wordmark">Copilot</b><div class="sidebar-tools"><button type="button" class="icon-btn" data-action="kiosk" aria-label="Open Kiosk UI" title="Open Kiosk UI" data-icon="grid"></button><button type="button" class="icon-btn" data-action="new" aria-label="New chat" data-icon="edit" disabled title="New chats are not available from this control yet"></button><button type="button" class="icon-btn" data-action="sidebar" aria-label="Close navigation" data-icon="layout"></button></div></header>
       <div class="switch" aria-label="Copilot workspace">
@@ -101,8 +108,18 @@
       <div id="workspaceBody"></div>
     </aside>
   </div>
+  <dialog id="settingsLock" aria-labelledby="settingsLockTitle">
+    <header><h2 id="settingsLockTitle">Launch PIN</h2><button type="button" class="icon-btn" data-action="closeSettingsLock" data-icon="close" aria-label="Cancel PIN entry"></button></header>
+    <p id="settingsLockHelp" class="muted"></p>
+    <form id="settingsPinForm" method="dialog" autocomplete="off">
+      <label for="settingsPin">4-digit PIN</label>
+      <input id="settingsPin" name="pin" type="password" inputmode="numeric" pattern="[0-9]{4}" maxlength="4" autocomplete="off" required autofocus>
+      <p id="settingsLockStatus" role="status" aria-live="polite"></p>
+      <button type="submit" id="settingsPinSubmit" class="settings-save">Apply &amp; Launch</button>
+    </form>
+  </dialog>
   <dialog id="settings" class="settings-dialog" aria-labelledby="settingsTitle">
-    <header><h2 id="settingsTitle">Settings</h2><button type="button" class="icon-btn" data-action="closeSettings" data-icon="close" aria-label="Close settings"></button></header>
+    <header><h2 id="settingsTitle">Settings</h2><button type="button" class="icon-btn" data-action="closeSettings" data-icon="close" aria-label="Close settings" autofocus></button></header>
     <div class="settings-layout">
       <nav class="settings-nav" role="tablist" aria-label="Settings sections" aria-orientation="vertical">
         <button type="button" id="generalTab" role="tab" data-settings-tab="general" aria-selected="true" aria-controls="settingsGeneral">General</button>
@@ -120,29 +137,29 @@
         <section id="settingsConnections" role="tabpanel" aria-labelledby="connectionsTab" hidden>
           <div class="connection-scroll">
           <h3>Connections</h3>
-          <p class="settings-help muted">Apply your connection to launch live mode, or explore saved outputs in Demo Mode.</p>
-          <form id="connection">
+          
+          <form id="connection" method="dialog">
             <fieldset id="connectionFields">
               <label>Foundry endpoint<input name="endpoint" required placeholder="https://resource.services.ai.azure.com"></label>
-              <label>API key<input name="key" type="password" autocomplete="off" required></label>
-              <label>WebIQ API key (required for live Time Travel)<input name="webIQKey" type="password" autocomplete="off" spellcheck="false"></label>
-              <p class="settings-help muted">WebIQ uses api.microsoft.ai and a separate API key.</p>
-              <label>Azure Blob container SAS URL (optional)<input name="blobSas" type="password" autocomplete="off" spellcheck="false" placeholder="https://account.blob.core.windows.net/container?…"></label>
-              <label>Image model deployment<input name="imageModel" value="MAI-Image-2.7" required></label>
+              <label>Foundry API key<input name="key" type="password" autocomplete="new-password" required></label>
+              <label>WebIQ API key (required for live Time Travel)<input name="webIQKey" type="password" autocomplete="new-password" spellcheck="false"></label>
+              <p class="settings-help muted"></p>
+              <label>Image model deployment<input name="imageModel" aria-describedby="imageDeploymentHelp" required spellcheck="false"></label>
+              <p id="imageDeploymentHelp" class="settings-help muted"></p>
               <label>Text model deployment<input name="labModel" value="gpt-5.4-mini"></label>
               <input name="voice" type="hidden" value="en-US-Harper:MAI-Voice-2-Flash">
-              <p class="settings-help muted">Saved in this browser and shared with Kiosk, Chat and Cowork. Use a trusted device.</p>
+              <label>Azure Blob container SAS URL (optional, for QR generation)<input name="blobSas" type="password" maxlength="4096" spellcheck="false" autocomplete="new-password"></label>
             </fieldset>
           </form>
           </div>
           <div class="connection-actions">
-            <button type="submit" form="connection" id="applyLaunch" class="settings-save">Apply &amp; Launch</button>
+            <button type="button" id="applyLaunch" class="settings-save" disabled>Apply &amp; Launch</button>
             <button type="button" id="launchDemo" class="settings-secondary">Demo Mode</button>
           </div>
         </section>
         <section id="settingsVoice" role="tabpanel" aria-labelledby="voiceTab" hidden>
           <h3>Voice</h3>
-          <form id="voiceSettings">
+          <form id="voiceSettings" method="dialog">
             <label for="voiceModel">Voice model</label>
             <input id="voiceModel" name="voiceModel" list="voiceModels" value="en-US-Harper:MAI-Voice-2-Flash" autocomplete="off" spellcheck="false" required>
             <datalist id="voiceModels"><option value="en-US-Harper:MAI-Voice-2-Flash">MAI-Voice-2-Flash · Harper</option><option value="en-US-AvaMultilingualNeural">Azure Speech · Ava Multilingual</option></datalist>
@@ -176,12 +193,15 @@
   </dialog>
   <input id="photoInput" type="file" accept="image/jpeg,image/png,image/webp" hidden>
   <div id="notice" role="status" class="notice" hidden></div>
-  <script src="samples.js?v=20261123-2"></script>
-  <script src="kiosk-engine.js?v=20261123-12"></script>
+  <script src="samples.js?v=20261201-2"></script>
+  <script src="operator-vault.js?v=9"></script>
+  <script src="kiosk-session.js?v=5"></script>
+  <script src="kiosk-engine.js?v=20261201-15"></script>
+  <script src="invention.js?v=6"></script>
   <script src="podcast-music.js?v=20261122-2"></script>
-  <script src="podcast-video.js?v=20261122-6"></script>
-  <script src="podcast.js?v=20261123-11"></script>
-  <script src="copilot/output-library.js?v=20261123-1"></script>
-  <script src="copilot/app.js?v=20261123-28"></script>
+  <script src="podcast-video.js?v=20261201-1"></script>
+  <script src="podcast.js?v=20261201-2"></script>
+  <script src="copilot/output-library.js?v=20261130-3"></script>
+  <script src="copilot/app.js?v=20261201-14"></script>
 </body>
 </html>

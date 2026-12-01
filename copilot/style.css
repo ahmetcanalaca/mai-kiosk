@@ -374,7 +374,9 @@ dialog input { display: block; width: 100%; padding: 8px 10px; border: 1px solid
   .sample-heading strong { font-size: 16px; }
   .list-view .sample-thumbnail { width: 100px; }
 }
-@media (max-width: 480px) { .library-grid { grid-template-columns: 1fr; } }
+@media (max-width: 480px) {
+  .library-grid { grid-template-columns: 1fr; }
+}
 @media (max-height: 600px) {
   .is-welcome { display: flex; overflow-y: auto; }
   .is-welcome .transcript { flex: none; height: auto; overflow: visible; }
