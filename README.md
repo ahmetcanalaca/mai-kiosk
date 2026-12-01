@@ -62,7 +62,7 @@ and save this rule:
 
 | Setting | Value |
 |---|---|
-| Allowed origins | `https://mustafaasiroglu.github.io` |
+| Allowed origins | `https://<YOURWEBSITE>` |
 | Allowed methods | `PUT` |
 | Allowed headers | `content-type,if-none-match,x-ms-blob-type,x-ms-blob-cache-control,x-ms-version` |
 | Exposed headers | `x-ms-error-code` |
