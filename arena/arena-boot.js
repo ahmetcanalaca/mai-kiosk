@@ -287,9 +287,9 @@
     panel.setAttribute('role', 'tabpanel');
     panel.setAttribute('aria-labelledby', 'arenaTab');
     panel.innerHTML = `<h3>Yıldız Arena</h3>
-      <p class="settings-help muted">Oyunları aç / kapat, liderlik tablolarını sıfırla, kayıt gizle, CSV al ve isim moderasyonunu dene. Yönetici PIN'i gerekir.</p>
-      <p class="settings-help muted">Durum: ${state.enabled ? 'açık' : 'kapalı'} · ${state.server ? 'sunucu modu' : 'yerel mod (backend yok)'}</p>
-      <button type="button" class="settings-save" id="arenaAdminOpen">Yönetim panelini aç</button>`;
+      <p class="settings-help muted">Manage and control the overall gaming experience.</p>
+      <p class="settings-help muted"> ${state.enabled ? '' : ''}  ${state.server ? '' : ''}</p>
+      <button type="button" class="settings-save" id="arenaAdminOpen">Admin Panel</button>`;
     content.insertBefore(panel, doc.getElementById('settingsStatus'));
     panel.querySelector('#arenaAdminOpen').addEventListener('click', () => {
       Settings.closeShared();
