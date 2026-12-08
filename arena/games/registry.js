@@ -3,13 +3,11 @@
  * Lobi sırası `arena.config.json → gameOrder`; `_test` yalnız `?arena-dev=1` oturumunda listelenir.
  */
 import { defineGame } from './contract.js';
-import testGame from './_test/index.js';
 import lezzetKesici from './lezzet-kesici/index.js';
 import gofretKulesi from './gofret-kulesi/index.js';
 import yildizKosusu from './yildiz-kosusu/index.js';
 
 const DEFINITIONS = [
-  testGame,
   lezzetKesici,
   gofretKulesi,
   yildizKosusu,
