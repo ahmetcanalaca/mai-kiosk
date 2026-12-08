@@ -115,11 +115,6 @@ The reference photo does not alter saved results. If an optional file is
 missing, the kiosk uses its built-in demo. Only publish images you intend to
 make available on the site.
 
-## Checks
-
-Run `npm test` with Node.js 22+ for the local unit checks. No Foundry or Azure
-credentials are needed.
-
 ## Yıldız Arena
 
 Three competitive mini games with a leaderboard per game, mascot and name entry,
@@ -129,49 +124,8 @@ and three-layer name moderation. Specs and progress notes are in `docs/arena/`
 - Games: **Lezzet Kesici** (60 s slicing, Canvas 2D), **Gofret Kulesi** (stacking until a miss,
   Three.js) and **Yıldız Koşusu** (3-lane runner, Three.js). Each game lives in `arena/games/<id>/`
   with its own unit tests and browser test; the lobby shows a live, silent preview of each game.
-- Open the **Yıldız Arena** card on the home screen, or `http://localhost:8000/#/arena`.
-  TV leaderboard for a second window or monitor: `http://localhost:8000/#/arena/tv`.
-- Developer test game: add `?arena-dev=1` to the URL (kept for the tab session).
-- Arena works with touch and the device keyboard at `/#/arena` on GitHub Pages
-  and localhost. On a static-only host, the leaderboard stays on the device.
-- `python local_server.py --port 8000` needs no `.env` or Azure account. It writes
-  scores for all three games to `.arena-data/runs-<eventId>.json`.
-- Local admin: **Settings → Yıldız Arena → Yönetim panelini aç**, PIN **2760**
-  in both browser-only and localhost modes. The PIN does not use `.env`.
-  This is a kiosk control, not authentication for a public service.
-- On the kiosk, start Chrome in kiosk mode without browser zoom gestures, for example
-  `chrome --kiosk --disable-pinch --overscroll-history-navigation=0 http://localhost:8000/`
-  (the game areas also block pinch, double-tap zoom, text selection and the long-press menu).
-- Checks: `npm run arena:check` and `npm run test:arena`; the optional browser tests
-  `npm run test:arena:e2e` (or one suite, e.g. `npm run test:arena:e2e -- gofret-kulesi`) need
-  Playwright installed separately. Acceptance results: `docs/arena/progress/KABUL_SONUCLARI.md`. Run `npm install`
-  once to record `three` in `package-lock.json`; the runtime copy is in
-  `arena/vendor/three/`.
 
-### One shared leaderboard on GitHub Pages
+## Checks
 
-Pages serves static files and cannot update the JSON file. Run the player API
-on a server with a persistent disk. Start one process:
-
-```powershell
-python local_server.py --arena-pages-origin https://your-account.github.io
-```
-
-Publish **only** `127.0.0.1:8002` behind an HTTPS reverse proxy. Set
-`arena.apiOrigin` in `arena/arena.config.json` to the public API origin (for
-example `https://arena-api.example.com`, without a path or credentials). Use
-the Pages site's exact origin, not its repository URL. The local kiosk on port
-8000 keeps the admin panel; the public player API never exposes it. Configure
-request rate limits at the proxy; CORS is not authentication.
-
-For one process, keep `ARENA_DATA_DIR` on a persistent volume and back up the
-score file there. No SAS is required. A Blob SAS for QR uploads is separate;
-do not put a score-write SAS in the public site. Multiple API processes need
-a shared store such as the existing Azure Table mode.
-
-Optional Arena name checks use the host's secret settings (no `.env` file):
-`CONTENT_SAFETY_ENDPOINT` and `CONTENT_SAFETY_KEY` for Azure AI Content Safety;
-`FOUNDRY_ENDPOINT`, `FOUNDRY_API_KEY` and `ARENA_MODERATION_DEPLOYMENT` for a
-Foundry chat model. The model endpoint/key does not by itself set up Content
-Safety. Arena credentials stay on the server. Live kiosk connections entered
-under **Settings → Connections** remain in that operator's browser tab.
+Run `npm test` with Node.js 22+ for the local unit checks. No Foundry or Azure
+credentials are needed.
