@@ -5,8 +5,8 @@
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <meta name="color-scheme" content="dark">
 <meta name="theme-color" content="#05050d">
-<meta name="description" content="Yıldız Holding × Microsoft · Yapay Zekâ Deneyim Alanı — dokunmatik kiosk uygulaması">
-<title>Yıldız Holding × Microsoft · Yapay Zekâ Deneyim Alanı</title>
+<meta name="description" content="Yıldız Holding ve Microsoft · Yapay Zekâ Deneyim Alanı — dokunmatik kiosk uygulaması">
+<title>Yıldız Holding ve Microsoft · Yapay Zekâ Deneyim Alanı</title>
 <script>
   (() => {
     const param = new URLSearchParams(window.location.search).get("scoutTheme");
@@ -160,20 +160,20 @@ img { -webkit-user-drag: none; }
 .step.is-done i { background: rgba(255, 255, 255, .14); border-color: transparent; color: #fff; }
 .step.is-active { color: #fff; }
 .step.is-active i { background: var(--acc); border-color: transparent; color: #fff; box-shadow: 0 0 2.6vmin var(--acc-soft); }
-.tb-right { justify-self: end; display: flex; align-items: center; gap: 12px; }
+.tb-right { justify-self: end; display: flex; align-items: center; gap: 12px; min-width: 0; }
 .tb-mode { font-size: var(--fs-xs); color: var(--cp-text-soft); background: none; border: 0; cursor: pointer; }
 
 /* Marka kilidi */
-.brand { display: flex; align-items: center; gap: 1.4vmin; white-space: nowrap; }
+.brand { display: flex; align-items: center; gap: 1.4vmin; white-space: nowrap; min-width: 0; }
 .ms-logo { display: inline-grid; grid-template-columns: 1fr 1fr; gap: .24vmin; width: 3vmin; height: 3vmin; flex: none; }
 .ms-logo i:nth-child(1) { background: #f25022; } .ms-logo i:nth-child(2) { background: #7fba00; }
 .ms-logo i:nth-child(3) { background: #00a4ef; } .ms-logo i:nth-child(4) { background: #ffb900; }
 .ms-word { font: 600 var(--fs-md) var(--font-display); letter-spacing: -.01em; }
-.brand-x { color: var(--ink4); font-weight: 300; font-size: var(--fs-lg); }
 .partner-word { font: 700 var(--fs-md) var(--font-display); letter-spacing: .01em; }
-.partner-logo { height: 3.6vmin; width: auto; display: block; }
+.partner-logo { display: block; width: min(17vmin, 205px); min-width: 0; height: auto; }
 .brand.lg .ms-logo { width: 3.8vmin; height: 3.8vmin; }
 .brand.lg .ms-word, .brand.lg .partner-word { font-size: var(--fs-lg); }
+.brand.lg .partner-logo { width: clamp(104px, 23vmin, 260px); }
 
 /* ---------- Tipografi ---------- */
 h1, h2, h3, h4 { margin: 0; font-family: var(--font-display); letter-spacing: -.022em; text-wrap: balance; }
@@ -327,6 +327,7 @@ h1, h2, h3, h4 { margin: 0; font-family: var(--font-display); letter-spacing: -.
 @keyframes twinkle { 0%, 100% { opacity: 0; transform: scale(.4) rotate(0); } 50% { opacity: 1; transform: scale(1) rotate(45deg); } }
 
 /* Tema ve stil kartları */
+.theme-grid { grid-auto-rows: minmax(0, 1fr); }
 .theme-card { padding: 0; justify-content: flex-end; }
 .theme-art { position: absolute; inset: 0; transition: transform .8s var(--ease); }
 .theme-art svg { width: 100%; height: 100%; display: block; }
@@ -428,7 +429,8 @@ h1, h2, h3, h4 { margin: 0; font-family: var(--font-display); letter-spacing: -.
 .portal-ring { position: absolute; inset: -.6vmin; border-radius: calc(var(--r-xl) + .6vmin); overflow: hidden; }
 .portal-ring::before { content: ""; position: absolute; left: 50%; top: 50%; width: 180%; aspect-ratio: 1; background: conic-gradient(#4f8cff, #8b5cf6, #ec4899, #ff9a3c, #4f8cff); transform: translate(-50%, -50%); animation: ringSpin 3.6s linear infinite; }
 @keyframes ringSpin { to { transform: translate(-50%, -50%) rotate(360deg); } }
-.gen-canvas { position: absolute; inset: 0; width: 100%; height: 100%; border-radius: var(--r-xl); background: #06060e; display: block; }
+.gen-canvas, .gen-preview { position: absolute; inset: 0; width: 100%; height: 100%; border-radius: var(--r-xl); background: #06060e; display: block; }
+.gen-preview { object-fit: contain; }
 .portal-sticker { position: absolute; right: -6vmin; bottom: 4vmin; width: 20vmin; transform: rotate(-10deg); filter: drop-shadow(0 1.6vmin 2.4vmin rgba(0, 0, 0, .55)); animation: floaty2 5s ease-in-out infinite; z-index: 2; }
 .portal-sticker svg { width: 100%; height: auto; display: block; }
 @keyframes floaty2 { 0%, 100% { transform: rotate(-10deg) translateY(0); } 50% { transform: rotate(-6deg) translateY(-1.4vmin); } }
@@ -474,20 +476,44 @@ h1, h2, h3, h4 { margin: 0; font-family: var(--font-display); letter-spacing: -.
 .res-img { width: 100%; height: 100%; object-fit: cover; display: block; }
 .res-frame::after { content: ""; position: absolute; inset: 0; pointer-events: none; background: linear-gradient(120deg, transparent 30%, rgba(255, 255, 255, .45) 50%, transparent 70%); transform: translateX(-120%); animation: sheen 1.6s .6s var(--ease) forwards; }
 @keyframes sheen { to { transform: translateX(120%); } }
+.screen:is([data-screen="photo.gen"], [data-screen="photo.result"], [data-screen="invention.gen"], [data-screen="invention.result"]) { transition-duration: .28s; }
+.screen:is([data-screen="photo.gen"], [data-screen="photo.result"], [data-screen="invention.gen"], [data-screen="invention.result"]) .rise { animation-duration: .38s; animation-delay: calc(var(--i, 0) * 32ms + 24ms); }
+.screen[data-screen="photo.camera"] .cam-flash.go { animation-duration: .28s; }
+.screen:is([data-screen="photo.result"], [data-screen="invention.result"]) .res-frame { animation-duration: .45s; }
+.screen:is([data-screen="photo.result"], [data-screen="invention.result"]) .res-frame::after { animation-duration: .8s; animation-delay: .15s; }
 .ai-badge { position: absolute; left: 2vmin; top: 2vmin; z-index: 2; padding: .9vmin 1.7vmin; border-radius: 999px; background: rgba(0, 0, 0, .5); backdrop-filter: blur(8px); -webkit-backdrop-filter: blur(8px); font-size: var(--fs-xs); font-weight: 600; display: inline-flex; gap: .8vmin; align-items: center; }
 .ai-badge .ic { color: #c4b5fd; }
 .res-side { flex: 0 1 84vmin; min-width: 0; display: flex; flex-direction: column; gap: 2.3vmin; }
 .res-side h2 { font-size: var(--fs-h1); font-weight: 800; line-height: 1.02; }
-.qr-card { display: flex; align-items: center; gap: 2.8vmin; padding: 2.2vmin 3vmin 2.2vmin 2.2vmin; border-radius: var(--r-xl); background: #fff; color: #14142a; box-shadow: 0 3vmin 8vmin -3vmin rgba(0, 0, 0, .75), 0 0 0 .6vmin rgba(255, 255, 255, .12); }
-.qr-box { width: 23vmin; height: 23vmin; flex: none; display: grid; place-items: center; border-radius: 1.6vmin; overflow: hidden; }
+.qr-card {
+  display: flex; align-items: center; width: min(100%, 560px);
+  gap: clamp(10px, 1.5vmin, 16px); padding: clamp(12px, 1.7vmin, 18px);
+  border: 1px solid color-mix(in srgb, var(--acc1) 30%, var(--line)); border-radius: 18px;
+  background: linear-gradient(135deg, color-mix(in srgb, var(--acc1) 10%, #181627), #151425); color: var(--ink);
+}
+.qr-box { width: clamp(128px, 15vmin, 144px); aspect-ratio: 1; flex: none; display: grid; place-items: center; border-radius: 9px; overflow: hidden; }
 .qr-box svg { width: 100%; height: 100%; display: block; }
-.qr-box .spinner { border-color: rgba(0, 0, 0, .1); border-top-color: var(--acc1); border-right-color: var(--acc2); }
-.qr-copy { min-width: 0; }
-.qr-copy b { display: flex; align-items: center; gap: 1vmin; font: 750 var(--fs-lg) var(--font-display); }
-.qr-copy b .ic { color: var(--acc1); font-size: 3vmin; }
-.qr-copy span { display: block; margin-top: 1vmin; font-size: var(--fs-sm); color: #4a4a5e; line-height: 1.42; }
-.qr-url { display: block; margin-top: 1.2vmin; font-size: var(--fs-xs); color: #8a8a9a; word-break: break-all; font-family: ui-monospace, "Cascadia Code", Consolas, monospace; }
-.qr-ok { display: inline-flex; align-items: center; gap: .8vmin; margin-top: 1vmin; font-size: var(--fs-xs); color: #128a5a; font-weight: 700; }
+.qr-copy { min-width: 0; display: grid; justify-items: start; gap: 5px; }
+.qr-card [hidden] { display: none; }
+.qr-copy b { display: flex; align-items: center; gap: 1vmin; font: 750 clamp(16px, 2vmin, 20px) var(--font-display); }
+.qr-copy b .ic { color: var(--acc1); font-size: 19px; }
+.qr-copy > span, .qr-url {
+  margin: 0; color: var(--ink2); font: 400 clamp(12px, 1.55vmin, 15px)/1.4 var(--font-text); overflow-wrap: anywhere;
+}
+.qr-url { color: #dec8ee; }
+.qr-card .btn {
+  height: auto; min-height: 44px; margin: 3px 0 0; padding: 8px 14px;
+  border-color: #b393d3; background: #e5cfff; color: #211533;
+  font-size: clamp(13px, 1.65vmin, 16px); line-height: 1.25; text-decoration: none; white-space: normal;
+}
+.qr-card .btn:hover { background-color: #f3e7ff; }
+.qr-card .qr-link:not([hidden]) {
+  display: inline-flex; margin-top: 0; padding: 0 10px;
+  /* Keep the 44px touch target without painting the whole area. */
+  border-block: 6px solid transparent; border-inline: 0; background-clip: padding-box;
+  backdrop-filter: none; -webkit-backdrop-filter: none; font-size: clamp(12px, 1.4vmin, 14px); text-align: center;
+}
+.qr-error { font-size: clamp(12px, 1.55vmin, 15px); text-align: center; padding: 8px; }
 
 /* ---------- Ekran klavyesi ---------- */
 .name-field { display: flex; flex-direction: column; align-items: center; gap: 1.8vmin; margin-bottom: 2.4vmin; flex: none; }
@@ -631,7 +657,7 @@ h1, h2, h3, h4 { margin: 0; font-family: var(--font-display); letter-spacing: -.
 .eyebrow-chip .ic { color: #c4b5fd; font-size: 2.4vmin; }
 .hero-title { font-size: var(--fs-hero); font-weight: 800; line-height: 1; letter-spacing: -.04em; }
 .hero-lead { margin: 0; font-size: var(--fs-lg); color: var(--ink2); max-width: 124vmin; line-height: 1.4; text-wrap: balance; }
-.exp-cards { flex: 0 1 50vmin; width: min(calc(100% - 8vmin), 146vmin); margin: 2vmin auto 0; min-height: 0; display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 4vmin; }
+.exp-cards { flex: 0 1 50vmin; width: min(calc(100% - 8vmin), 152vmin); margin: 2vmin auto 0; min-height: 0; display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 2.8vmin; }
 .exp-card {
   position: relative; display: grid; grid-template-rows: minmax(0, 2fr) minmax(0, 3fr); text-align: left; min-height: 0; overflow: hidden; cursor: pointer; color: #fff; padding: 0;
   border-radius: var(--r-xl); border: 1px solid var(--line); background: linear-gradient(180deg, rgba(255, 255, 255, .085), rgba(255, 255, 255, .025));
@@ -643,11 +669,13 @@ h1, h2, h3, h4 { margin: 0; font-family: var(--font-display); letter-spacing: -.
   background: radial-gradient(120% 100% at 50% 0%, color-mix(in srgb, var(--c1) 50%, transparent), transparent 70%), linear-gradient(160deg, color-mix(in srgb, var(--c1) 34%, #0b0b1e), color-mix(in srgb, var(--c2) 26%, #0b0b1e));
 }
 .exp-art > svg { position: absolute; inset: 0; width: 100%; height: 100%; display: block; }
-.exp-body { padding: 2.4vmin 2.8vmin 2.6vmin; display: flex; flex-direction: column; gap: 1.1vmin; min-width: 0; min-height: 0; }
-.exp-tags { display: flex; gap: 1vmin; flex-wrap: wrap; }
+.exp-body { padding: 2.1vmin 2.1vmin 2.4vmin; display: flex; flex-direction: column; gap: 1vmin; min-width: 0; min-height: 0; }
+.exp-tags { display: flex; gap: .75vmin; flex-wrap: wrap; }
 .tag { padding: .7vmin 1.4vmin; border-radius: 999px; font-size: var(--fs-xs); font-weight: 800; letter-spacing: .12em; text-transform: uppercase; color: #fff; background: linear-gradient(120deg, var(--c1), var(--c2)); }
 .tag.soft { background: rgba(255, 255, 255, .1); letter-spacing: .02em; text-transform: none; font-weight: 600; display: inline-flex; gap: .7vmin; align-items: center; color: var(--ink2); }
-.exp-card h3 { font-size: var(--fs-h3); font-weight: 750; }
+.exp-tags .tag { padding-inline: 1.05vmin; white-space: nowrap; }
+.exp-tags .tag:not(.soft) { letter-spacing: .075em; }
+.exp-card h3 { font-size: var(--fs-h3); font-weight: 750; line-height: 1.16; }
 .exp-card p { margin: 0; font-size: var(--fs-sm); color: var(--ink2); line-height: 1.4; }
 .exp-cta { margin-top: auto; display: flex; align-items: center; justify-content: space-between; font: 700 var(--fs-md) var(--font-display); }
 .exp-cta i { width: 6.6vmin; height: 6.6vmin; border-radius: 50%; display: grid; place-items: center; background: linear-gradient(120deg, var(--c1), var(--c2)); box-shadow: 0 1.4vmin 3vmin -1vmin var(--c1); transition: transform .4s var(--spring); }
@@ -791,6 +819,8 @@ h1, h2, h3, h4 { margin: 0; font-family: var(--font-display); letter-spacing: -.
 .shared-settings-host { position: fixed; inset: 0; width: 100%; height: 100dvh; max-width: none; max-height: none; padding: 0; margin: 0; border: 0; background: transparent; }
 .shared-settings-host::backdrop { background: var(--cp-overlay); }
 .shared-settings-host iframe { display: block; width: 100%; height: 100%; border: 0; }
+.shared-settings-host iframe[hidden] { display: none; }
+.settings-frame-loading { position: absolute; inset: 0; margin: 0; display: grid; place-items: center; color: var(--ink); }
 .samples-tab { position: fixed; right: 0; top: 50%; transform: translateY(-50%); z-index: 20; display: flex; align-items: center; gap: 12px; padding: 16px 10px; border: 1px solid var(--cp-border); border-right: 0; border-radius: 10px 0 0 10px; background: var(--cp-surface); color: var(--cp-text); font: 600 14px/1 var(--font-text); writing-mode: vertical-rl; cursor: pointer; }
 .samples-tab:hover { background: var(--cp-surface-soft); }
 .samples-tab:focus-visible { outline: 2px solid var(--cp-accent); outline-offset: 2px; }
@@ -833,8 +863,7 @@ body.is-mobile #mobile-root { display: block; }
 .m-page .brand { gap: 8px; }
 .m-page .brand .ms-logo { width: 18px; height: 18px; gap: 2px; }
 .m-page .brand .ms-word, .m-page .brand .partner-word { font-size: 15px; }
-.m-page .brand .brand-x { font-size: 15px; }
-.m-page .brand .partner-logo { height: 20px; }
+.m-page .brand .partner-logo { width: min(155px, 48%); }
 .m-hero { display: flex; flex-direction: column; gap: 8px; }
 .m-hero .eyebrow { font-size: 11px; gap: 6px; }
 .m-hero h1 { font-size: 30px; line-height: 1.08; font-weight: 800; letter-spacing: -.03em; }
@@ -872,9 +901,14 @@ body.is-mobile #mobile-root { display: block; }
   .step span { display: none; }
   .step + .step::before { width: 2.4vmin; }
   .brand .ms-word, .brand .partner-word { font-size: var(--fs-sm); }
-  .home-hero { margin: 5vmin auto 5vmin; }
-  .exp-cards { flex-basis: 126vmin; grid-template-columns: 1fr; grid-auto-rows: minmax(0, 1fr); gap: 2.6vmin; }
-  .exp-card { grid-template-columns: minmax(0, 2fr) minmax(0, 3fr); grid-template-rows: minmax(0, 1fr); }
+  .home-hero { margin: 4vmin auto 4.2vmin; }
+  .exp-cards { flex-basis: 126vmin; grid-template-columns: 1fr; grid-auto-rows: minmax(0, 1fr); gap: 2vmin; }
+  .exp-card { grid-template-columns: minmax(0, 1fr) minmax(0, 2fr); grid-template-rows: minmax(0, 1fr); }
+  .exp-body { padding: 1.2vmin 2vmin; gap: .55vmin; }
+  .exp-card h3 { font-size: clamp(13px, 3.8vmin, 26px); }
+  .exp-card p { font-size: clamp(10px, 2.4vmin, 17px); line-height: 1.2; }
+  .exp-cta { font-size: clamp(11px, 2.9vmin, 20px); }
+  .exp-cta i { width: 5vmin; height: 5vmin; }
   .home-foot { flex-direction: column; align-items: center; text-align: center; gap: 1.6vmin; }
   .grid-4 { grid-template-columns: repeat(2, minmax(0, 1fr)); }
   .grid-3 { grid-template-columns: repeat(2, minmax(0, 1fr)); }
@@ -899,6 +933,20 @@ body.is-mobile #mobile-root { display: block; }
   .portal-sticker { right: -3vmin; width: 16vmin; }
 }
 
+@media (orientation: landscape) and (max-height: 500px) {
+  .exp-cards { width: calc(100% - 8vmin); }
+  .exp-card { grid-template-rows: minmax(0, 1fr) minmax(0, 2fr); }
+  .exp-body { padding: 1.7vmin; gap: .65vmin; }
+  .exp-card h3 { font-size: max(12px, var(--fs-h3)); }
+  .exp-card p { font-size: max(9px, var(--fs-sm)); line-height: 1.22; }
+  .exp-cta { font-size: max(11px, var(--fs-md)); }
+}
+@media (orientation: portrait) and (max-height: 620px) {
+  .screen[data-screen="home"] { overflow-y: auto; }
+  .home { height: auto; min-height: 100%; }
+  .exp-cards { flex: 0 0 auto; grid-auto-rows: minmax(101px, auto); }
+}
+
 /* Hafif hareket modu (zayıf donanım ya da CONFIG.ambientMotion = false) */
 body.lite .bg .aurora, body.lite .bg .accent, body.lite .portal-glow, body.lite .persona-orb, body.lite .pack-float,
 body.lite .portal-sticker, body.lite .art-photo .polaroid, body.lite .art-photo .ap-iris, body.lite .exp-art .ap-badge, body.lite .art-photo .pic::before, body.lite .art-lab .ls-orb, body.lite .art-lab .ls-pack, body.lite .art-lab .ls-bub, body.lite .art-lab .lw, body.lite .art-lab .lb, body.lite .reveal-art .rays, body.lite .portal-ring::before,
@@ -908,11 +956,18 @@ body.lite * { backdrop-filter: none !important; -webkit-backdrop-filter: none !i
 body.lite .pack-float { transform: rotate(-7deg); }
 
 @media (prefers-reduced-motion: reduce) {
+  .screen:is([data-screen="photo.gen"], [data-screen="photo.result"], [data-screen="invention.gen"], [data-screen="invention.result"]) { transition: none; }
+  .screen:is([data-screen="photo.gen"], [data-screen="photo.result"], [data-screen="invention.gen"], [data-screen="invention.result"]) .rise,
+  .screen[data-screen="photo.camera"] .cam-flash.go,
+  .screen:is([data-screen="photo.result"], [data-screen="invention.result"]) .res-frame,
+  .screen:is([data-screen="photo.result"], [data-screen="invention.result"]) .res-frame::after { animation: none; }
   .bg .aurora, .bg .accent, .bg .stars, .persona-orb, .pack-float, .portal-sticker, .art-photo .polaroid, .art-photo .ap-iris, .exp-art .ap-badge, .art-photo .pic::before, .art-lab .ls-orb, .art-lab .ls-pack, .art-lab .ls-bub, .art-lab .lw, .art-lab .lb, .cons-line, .wave, .bub { animation: none !important; }
 }
 
 </style>
 <link rel="stylesheet" href="podcast.css?v=20261123-1">
+<link rel="stylesheet" href="invention.css?v=6">
+<link rel="stylesheet" href="arena/arena-hub.css?v=2">
 </head>
 <body data-exp="home">
 <div id="app">
@@ -948,15 +1003,13 @@ body.lite .pack-float { transform: rotate(-7deg); }
     <label>WebIQ API anahtarı (canlı Zaman Yolculuğu için gerekli)
       <input name="webIQKey" type="password" autocomplete="off" spellcheck="false">
     </label>
-    <label>Azure Blob container SAS URL’si (isteğe bağlı)
-      <input name="blobSas" type="password" autocomplete="off" spellcheck="false" placeholder="https://hesap.blob.core.windows.net/container?…">
-    </label>
     <label>Nostalji Podcast anlatıcı sesi
       <input id="connection-voice" name="voice" value="en-US-Harper:MAI-Voice-2-Flash" spellcheck="false" autocomplete="off">
     </label>
     <label>Görsel modeli dağıtım adı
-      <input name="imageModel" required value="MAI-Image-2.7" spellcheck="false">
+      <input name="imageModel" aria-describedby="connection-image-deployment-help" required spellcheck="false">
     </label>
+    <p id="connection-image-deployment-help">Aynı Foundry kaynağındaki Deployments listesinden MAI görsel düzenlemeyi destekleyen dağıtımın adını kopyala.</p>
     <label>Laboratuvar ve Podcast metin modeli
       <input name="labModel" value="gpt-5.4-mini" list="lab-model-options" spellcheck="false">
       <datalist id="lab-model-options">
@@ -965,18 +1018,22 @@ body.lite .pack-float { transform: rotate(-7deg); }
         <option value="MAI-Thinking-1"></option>
       </datalist>
     </label>
-    <p>Foundry ayarları ve anahtarı bu tarayıcıda saklanır. Yalnızca güvendiğin cihazda kullan. Üretimde seçtiğin fotoğraf Foundry’ye gönderilir.</p>
+    <p>Foundry anahtarları yalnızca açık sekmenin oturumunda tutulur. Üretimde onayladığın fotoğraf Foundry’ye gönderilir.</p>
     <div class="btn-row">
       <button type="submit" class="btn btn-ai">İlerle</button>
     </div>
   </form>
 </dialog>
 <noscript><div class="noscript">Bu deneyim için JavaScript gereklidir.</div></noscript>
-<script src="samples.js?v=20261123-2"></script>
-<script src="kiosk-engine.js?v=20261123-12"></script>
+<script src="samples.js?v=20261201-2"></script>
+<script src="operator-vault.js?v=9"></script>
+<script src="kiosk-session.js?v=5"></script>
+<script src="kiosk-engine.js?v=20261201-15"></script>
+<script src="invention.js?v=6"></script>
 <script src="podcast-music.js?v=20261122-2"></script>
-<script src="podcast-video.js?v=20261122-6"></script>
-<script src="podcast.js?v=20261123-11"></script>
+<script src="podcast-video.js?v=20261201-1"></script>
+<script src="podcast.js?v=20261206-1"></script>
+<script src="arena/arena-boot.js?v=5"></script>
 <script>boot();</script>
 </body>
 </html>

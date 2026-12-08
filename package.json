@@ -2,11 +2,13 @@
   "name": "mai-kiosk",
   "private": true,
   "scripts": {
-    "test": "node --test test_kiosk.js test_browser.js",
-    "test:unit": "node --test test_kiosk.js",
-    "test:browser": "node --test test_browser.js"
+    "test": "node --test test_kiosk.js",
+    "test:arena": "node scripts/arena/test.mjs",
+    "test:arena:e2e": "node scripts/arena/e2e.mjs",
+    "arena:check": "node scripts/arena/check.mjs",
+    "arena:vendor": "node scripts/arena/vendor-three.mjs"
   },
-  "devDependencies": {
-    "playwright": "^1.65.1"
+  "dependencies": {
+    "three": "0.186.1"
   }
 }
