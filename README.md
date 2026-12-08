@@ -1,24 +1,19 @@
 # MAI Kiosk
 
-A browser-based event kiosk with four experiences: themed portraits, snack
-packaging design, Time Travel radio-story videos, and Lezzet 2.0 portraits with
-a chocolate robot. Choose Dark Kiosk, Copilot Chat.
+A browser-based event kiosk for themed portraits, snack packaging design,
+Time Travel radio-story videos, Lezzet 2.0 portraits with a chocolate robot,
+and Yıldız Arena mini-games. Choose Dark Kiosk or Copilot Chat.
 **Demo Mode** uses saved examples without credentials, camera access, or model
-calls. In **Live mode** user photos are processed by Microsoft MAI models.
+calls. **Live mode** uses your own services.
 
-## Run
+**Privacy notice:** In Live mode, user photos are processed by Microsoft MAI models.
 
-Start the local server with Python 3.10+:
+## Run on GitHub Pages
 
-```powershell
-python local_server.py --port 8000
-```
-
-- [Classic kiosk](https://mustafaasiroglu.github.io/mai-kiosk/)
-- [Copilot Chat](https://mustafaasiroglu.github.io/mai-kiosk/copilot/?ui=chat)
-
-For GitHub Pages, publish the branch and repository root that contain
-`index.html`. Use HTTPS or localhost for Live mode and camera access.
+In **Settings → Pages**, choose **Deploy from a branch → `kiosk-cleanup` → `/(root)`**.
+Keep `index.html` and `.nojekyll` at the repository root. Open the
+[published kiosk](https://ahmetcanalaca.github.io/mai-kiosk/) or
+[Copilot Chat](https://ahmetcanalaca.github.io/mai-kiosk/copilot/?ui=chat).
 
 ## Live setup
 
@@ -28,7 +23,7 @@ For GitHub Pages, publish the branch and repository root that contain
    or reuse one. Choose a subscription, resource group, and region that supports
    the models you need. Open a Foundry project on that resource.
 2. In [Microsoft Foundry](https://ai.azure.com/), go to **Build → Catalog → Model Catalog**.
-   Select each model, choose **Deploy**, and copy its deployment name from **Build → Models → MAI-Image-2.7**.
+   Select each model, choose **Deploy**, and copy its deployment name from **Build → Models** (for example, **MAI-Image-2.7**).
 
    | Connections field | What to deploy on the same resource |
    |---|---|
@@ -44,11 +39,15 @@ For GitHub Pages, publish the branch and repository root that contain
 ### 2. Microsoft Web IQ (Time Travel only)
 
 In Azure Portal, [create a **Microsoft Web IQ** resource](https://learn.microsoft.com/en-us/web-iq/get-started/deploy-azure-portal)
-in a subscription. Open the [Web IQ Developer Portal](https://webiq.microsoft.ai/),
+in a paid subscription. Open the [Web IQ Developer Portal](https://webiq.microsoft.ai/),
 select **Get Started**, and link the same subscription and resource.
 In [Profile Management](https://webiq.microsoft.ai/profiles), select that app
 profile and create an API key. Paste the key, not the AppID or Foundry key, in
 **WebIQ API key**.
+
+Time Travel selects only nonpolitical period news. If there are no suitable
+headlines, the fictional newspaper shows the snack advertisement without
+inventing replacement news.
 
 ### 3. Azure Blob Storage (optional QR sharing)
 
@@ -62,16 +61,15 @@ and save this rule:
 
 | Setting | Value |
 |---|---|
-| Allowed origins | `https://<YOURWEBSITE>` |
+| Allowed origins | `https://ahmetcanalaca.github.io` for the published kiosk above |
 | Allowed methods | `PUT` |
 | Allowed headers | `content-type,if-none-match,x-ms-blob-type,x-ms-blob-cache-control,x-ms-version` |
 | Exposed headers | `x-ms-error-code` |
 | Max age (seconds) | `300` |
 
 Use your deployment's exact origin without a repository path or trailing
-slash. Add `http://localhost:8000` separately if you upload directly from there.
-If the browser's `OPTIONS` request returns 403, check that the rule is on the
-Storage Account named in the SAS URL.
+slash. If the browser's `OPTIONS` request returns 403, check that the rule
+is on the Storage Account named in the SAS URL.
 
 Open **Data storage → Containers → your container → … → Generate SAS**.
 Under **Permissions**, select **Create only** (no Read, Write, List, or Delete).
@@ -81,8 +79,7 @@ Select **Generate SAS token and URL** and copy the full **Blob SAS URL** into
 Generate it for the container, not a single blob or the whole account.
 
 Photos and videos upload only when the visitor chooses to share. The QR never
-contains the SAS. Use a lifecycle rule to limit retention. The local Python
-`/s/` photo-sharing route is separate and does not run on GitHub Pages.
+contains the SAS. Use a lifecycle rule to limit retention.
 
 ### 4. Launch the kiosk
 
@@ -93,7 +90,7 @@ Leave the SAS blank to run without direct Blob QR sharing.
 
 **Settings → General → Preferred Interface** switches interfaces without
 losing the in-tab connection. Keys and SAS stay in that tab and are cleared
-on reload. The PIN is not authentication. 
+on reload. The PIN is not authentication. Never commit keys, SAS URLs, or `.env`.
 
 ## Demo assets
 
@@ -105,3 +102,17 @@ make available on the site.
 
 Run `npm test` with Node.js 22+ for the local unit checks. No Foundry or Azure
 credentials are needed.
+
+## Yıldız Arena
+
+Open **Yıldız Arena** from the home screen, pick a mascot and a display name,
+then slice snacks in **Lezzet Kesici**, stack wafers in **Gofret Kulesi**, or
+collect stars in **Yıldız Koşusu**. Each game has its own leaderboard. Open
+`#/arena/tv` to display today's leaders.
+
+On GitHub Pages, scores stay in the current browser and are not shared across
+devices.
+
+To hide an inappropriate entry or export scores, open
+**Settings → Yıldız Arena → Yönetim panelini aç** and enter **2760**. This
+PIN is for local kiosk controls only and does not require a `.env` file.
