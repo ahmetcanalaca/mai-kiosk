@@ -119,7 +119,7 @@ make available on the site.
 
 Three competitive mini games with a leaderboard per game, mascot and name entry,
 and three-layer name moderation. Specs and progress notes are in `docs/arena/`
-(Turkish); the client/server contract is `arena/API.md`.
+(Turkish); the client/server contract is `arena/API.md`. This experience does not require any connection to external services.
 
 - Games: **Lezzet Kesici** (60 s slicing), **Gofret Kulesi** (stacking until a miss) and **Yıldız Koşusu** (3-lane runner). Each game lives in `arena/games/<id>/`
   with its own unit tests and browser test; the lobby shows a live, silent preview of each game.
