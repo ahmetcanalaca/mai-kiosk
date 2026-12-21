@@ -1,9 +1,9 @@
 /**
- * TV modu (#/arena/tv, spec 01 §10): header yok; "YILDIZ ARENA · BUGÜNÜN ŞAMPİYONLARI"; oyunların ilk 10'u arasında
+ * TV modu (#/arena/tv, spec 01 §10): header yok; oyunların ilk 10'u arasında
  * 12 sn'de bir geçiş; 10 sn'de bir veri; yeni lider gelince 5 sn tam ekran kutlama; altta "Biliyor muydun?".
  */
-import { T } from '../core/text.js';
-import { gameInfo, esc, formatNumber, miniOrb, mascotOrb, tipsBand, sfx } from './common.js';
+import { T } from '../core/text.js?v=7';
+import { gameInfo, esc, formatNumber, miniOrb, mascotOrb, tipsBand, sfx } from './common.js?v=7';
 
 export function mount(el, ctx, params, app) {
   const infos = app.lobbyGames().map((id) => gameInfo(app, id)).filter((i) => i.def && i.available);

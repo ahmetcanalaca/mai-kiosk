@@ -1,0 +1,49 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="576" height="896" viewBox="0 0 360 560">
+  <title>Empty clear PET bottle with a turquoise screw cap</title>
+  <defs>
+    <linearGradient id="pet" x1="0" x2="1" y2="0">
+      <stop stop-color="#629bb0" stop-opacity=".72"/>
+      <stop offset=".13" stop-color="#e4f6fc" stop-opacity=".7"/>
+      <stop offset=".27" stop-color="#acd6e4" stop-opacity=".34"/>
+      <stop offset=".48" stop-color="#f4fbfe" stop-opacity=".25"/>
+      <stop offset=".73" stop-color="#d1eaf3" stop-opacity=".42"/>
+      <stop offset=".91" stop-color="#fff" stop-opacity=".84"/>
+      <stop offset="1" stop-color="#6597ac" stop-opacity=".76"/>
+    </linearGradient>
+    <linearGradient id="cap" x1="0" x2="1" y2="0">
+      <stop stop-color="#07687f"/>
+      <stop offset=".24" stop-color="#20adc0"/>
+      <stop offset=".54" stop-color="#54d9dc"/>
+      <stop offset="1" stop-color="#088096"/>
+    </linearGradient>
+    <linearGradient id="rim" x1="0" y1="0" x2="1" y2="0">
+      <stop stop-color="#598ba2"/>
+      <stop offset=".21" stop-color="#adcfdd"/>
+      <stop offset=".56" stop-color="#d0e8f1"/>
+      <stop offset="1" stop-color="#568aa2"/>
+    </linearGradient>
+    <path id="shape" d="M150 83h60v34c0 18 8 28 21 39l29 24c14 12 22 28 22 49v54c0 28-12 48-12 76 0 23 12 41 12 66v54c0 23-10 38-29 44-17 5-39 6-51 1-14-6-30-6-44 0-12 5-34 4-51-1-19-6-29-21-29-44v-54c0-25 12-43 12-66 0-28-12-48-12-76v-54c0-21 8-37 22-49l29-24c13-11 21-21 21-39Z"/>
+    <clipPath id="inside"><use href="#shape"/></clipPath>
+    <path id="rib" d="M82 0q98 26 196 0"/>
+  </defs>
+  <use href="#shape" fill="url(#pet)" stroke="#5c92ab" stroke-width="3"/>
+  <g clip-path="url(#inside)" fill="none">
+    <path d="M143 130c-5 36-47 49-49 101v51c0 28 12 49 12 77 0 24-12 45-12 68v52q0 21 17 31M216 133c3 34 47 49 50 99v50c0 28-12 49-12 77 0 24 12 45 12 68v51q0 19-15 29" stroke="#f6fdff" stroke-opacity=".9" stroke-width="6" stroke-linecap="round"/>
+    <path d="M149 108q31 10 62 0m-63 18q32 10 64 0M104 191q76 21 152 0M84 220q96 24 192 0" stroke="url(#rim)" stroke-width="4" stroke-linecap="round"/>
+    <g stroke="url(#rim)" stroke-width="4">
+      <use href="#rib" y="283"/>
+      <use href="#rib" y="301"/>
+      <use href="#rib" y="319"/>
+      <use href="#rib" y="337"/>
+      <use href="#rib" y="355"/>
+      <use href="#rib" y="373"/>
+      <use href="#rib" y="391"/>
+    </g>
+    <path d="M88 469q92 32 184 0M91 499q89 25 178 0m-139-4q-3 18 9 28m41-18v17m50-27q3 18-9 28" stroke="url(#rim)" stroke-width="4" stroke-linecap="round"/>
+    <path d="M116 231v37m126-22v28m1 151v35" stroke="#fff" stroke-opacity=".88" stroke-width="9" stroke-linecap="round"/>
+  </g>
+  <rect x="142" y="44" width="76" height="49" rx="9" fill="url(#cap)" stroke="#096d85" stroke-width="2"/>
+  <path d="M151 54v28m8-29v30m8-30v30m8-30v30m8-30v30m8-30v30m8-30v30m8-29v28" fill="none" stroke="#056d82" stroke-opacity=".65" stroke-width="2.4" stroke-linecap="round"/>
+  <path d="M151 45h58" stroke="#8df4eb" stroke-width="2.6" stroke-linecap="round"/>
+  <rect x="144" y="91" width="72" height="8" rx="3" fill="url(#cap)" stroke="#096d85" stroke-width="1.5"/>
+</svg>

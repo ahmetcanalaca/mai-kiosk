@@ -24,19 +24,19 @@ body[data-exp="arena"] .step.is-done { color: var(--ink2); }
 /* 16:9 ve daha geniş: tek sıra 5 kart (mevcut kart bileşeni ve kioskun kart yüksekliği 50vmin korunur → alt satır
    "Başlamak için bir deneyime dokun" yerinden oynamaz, QA B-6; görsel alanı biraz kısalır, metin taşmaz). */
 @media (orientation: landscape) and (min-aspect-ratio: 16 / 9) {
-  .exp-cards:has(> .exp-card[data-go="arena.lobby"]) {
+  .exp-cards:has(> .exp-card[data-go="arena.lobby"]:nth-child(5)) {
     width: 100%;
     grid-template-columns: repeat(5, minmax(0, 1fr));
     gap: 2.4vmin;
   }
-  .exp-cards:has(> .exp-card[data-go="arena.lobby"]) > .exp-card { grid-template-rows: minmax(0, 1.4fr) minmax(0, 3fr); }
+  .exp-cards:has(> .exp-card[data-go="arena.lobby"]:nth-child(5)) > .exp-card { grid-template-rows: minmax(0, 1.4fr) minmax(0, 3fr); }
 }
 /* Daha dar yatay ekran (16:10, 4:3): yine tek sıra; görsel alanı daha da kısalır. */
 @media (orientation: landscape) and (max-aspect-ratio: 1777 / 1000) {
-  .exp-cards:has(> .exp-card[data-go="arena.lobby"]) {
+  .exp-cards:has(> .exp-card[data-go="arena.lobby"]:nth-child(5)) {
     width: 100%;
     grid-template-columns: repeat(5, minmax(0, 1fr));
     gap: 2vmin;
   }
-  .exp-cards:has(> .exp-card[data-go="arena.lobby"]) > .exp-card { grid-template-rows: minmax(0, 1fr) minmax(0, 3.2fr); }
+  .exp-cards:has(> .exp-card[data-go="arena.lobby"]:nth-child(5)) > .exp-card { grid-template-rows: minmax(0, 1fr) minmax(0, 3.2fr); }
 }

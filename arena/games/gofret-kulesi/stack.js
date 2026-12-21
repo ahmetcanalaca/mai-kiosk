@@ -49,10 +49,7 @@ export function timeForOffset(offset, speed, side, range, pass = 0) {
   return ph / speed;
 }
 
-/** Katman türü (görsel): her 10. kat Yıldız Katı (altın), diğerleri gofret / krema / çikolata dönüşümlü. */
-export const TYPE_WAFER = 0;
-export const TYPE_CREAM = 1;
-export const TYPE_CHOCOLATE = 2;
+/** Katman türü (görsel): her 10. kat Yıldız Katı, diğerleri üç panel rengi arasında döner. */
 export const TYPE_GOLD = 3;
 export function layerType(index, cfg = DEFAULTS) {
   if (index > 0 && index % cfg.milestoneEvery === 0) return TYPE_GOLD;

@@ -1,5 +1,5 @@
 /**
- * Gofret Kulesi — lobi önizlemesi (attract, spec 04 §6; sözleşme K-52). Gerçek kule çekirdeği ve sahnesi; bot dizer
+ * Modül Kulesi — lobi önizlemesi (attract, spec 04 §6; sözleşme K-52). Gerçek kule çekirdeği ve sahnesi; bot dizer
  * (%70 mükemmel, %30 küçük hata), 25–35 kat sonra bilerek ıskalar, kısa oyun sonu anından sonra kuleyi sıfırlayıp yeniden
  * başlar. Sessiz, en fazla 30 FPS, düşük DPR (1), HUD ve ağ isteği yok. `destroy()` WebGL bağlamını tamamen bırakır
  * (lobide iki WebGL önizlemesi olabilir). Bağlam kaybolursa önizleme kendini sessizce kapatır; statik görsel kalır (K-58).
@@ -10,8 +10,8 @@ import { createRng } from '../../engine/rng.js';
 import { DEFAULTS } from './defaults.js';
 import { createStack } from './stack.js';
 import { createKuleBot } from './bot.js';
-import { createTowerScene } from './scene.js';
-import { derivePalette, readTokens } from './palette.js';
+import { createTowerScene } from './scene.js?v=8';
+import { panelPalette, readTokens } from './palette.js?v=8';
 
 /** Önizleme oyun sonu: düşüş + kısa uzaklaşma (1,6 sn) + bekleme, sonra yeni kule. */
 const RESTART_AFTER_SEC = 2.8;
@@ -32,7 +32,7 @@ export function createAttract(container, props, deps = {}) {
   const ch = container.clientHeight || 200;
   const aspect = Math.min(4, Math.max(1, cw / Math.max(1, ch)));
   const tokens = readTokens(container);
-  const palette = derivePalette(props.products, tokens);
+  const palette = panelPalette(tokens);
   const root = createRng(props.seed >>> 0);
   let destroyed = false;
   let started = false;

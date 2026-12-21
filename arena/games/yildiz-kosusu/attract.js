@@ -11,7 +11,7 @@ import { createRng } from '../../engine/rng.js';
 import { DEFAULTS } from './defaults.js';
 import { createSim, RUNNING, CRASHED } from './sim.js';
 import { createBot } from './bot.js';
-import { createRunScene } from './scene.js';
+import { createRunScene } from './scene.js?v=8';
 import { readTokens } from './palette.js';
 
 /** Çarpışma / tamamlanma sonrası yeni koşuya geçiş (sn, oyun saati). */
@@ -122,15 +122,6 @@ export function createAttract(container, props, deps = {}) {
     scene.resize(st.height);
     scene.setGlow(false);
     scene.render(1, sim, 0);
-    const mascot = props.mascot;
-    if (mascot && typeof props.loadMascotImage === 'function') {
-      Promise.resolve()
-        .then(() => props.loadMascotImage(mascot, { size: 128, orb: false }))
-        .then((img) => {
-          if (!destroyed && scene) scene.setMascotImage(img);
-        })
-        .catch(() => { /* maskot isteğe bağlı */ });
-    }
     if (typeof props.loadProductImage === 'function' && Array.isArray(props.products)) {
       Promise.all(props.products.slice(0, 4).map((p) => Promise.resolve().then(() => props.loadProductImage(p)).catch(() => null)))
         .then((imgs) => {

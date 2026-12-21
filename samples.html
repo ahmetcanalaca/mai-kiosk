@@ -63,7 +63,7 @@
   <p class="intro">Microsoft Foundry <strong>MAI-Image-2.7-Flash</strong> ile üretilen gerçek test çıktıları.
     Güncel fotoğraflarda aynı kamera referansı, tek elde ürün ve diğer elle gösterme pozu kullanılır.
     Minecraft ambalajı da pixel-art olarak hazırlanır. Laboratuvar metinlerini görselden önce <strong>gpt-5.4-mini</strong> üretir.</p>
-  <p class="intro">Altı tema için kayıtlı portreler ve Lezzet 2.0 demo çıktısı gösterilir. Demo kamera ekranındaki girdi <a id="demoReference">ayrı bir örnek fotoğraftır</a>.
+  <p class="intro">Galeride önceki etkinliklerden örnekler de bulunur. Eski portre örneklerinin girdisi <a id="demoReference">ayrı bir örnek fotoğraftır</a>.
     Laboratuvar ambalajları ve kaynaklı nostaljik Podcast örneği kişi fotoğrafı kullanmaz.
     Her örnek kimliğinin en güncel çıktısı gösterilir; Laboratuvarda dört farklı lezzet vardır.
     Her kartta kiosk çıktısı, modelin ham PNG dosyası ve varsa prompt kaydı ayrı açılabilir.</p>
@@ -73,12 +73,12 @@
       <select id="kind">
         <option value="all">Tüm deneyimler</option>
         <option value="photo">Fotoğraf</option>
-        <option value="pack">Ambalaj</option>
-        <option value="podcast">Nostalji Podcast</option>
+        <option value="pack">Malzeme Konsepti</option>
+        <option value="podcast">Zaman Yolculuğu</option>
       </select>
     </label>
     <label>Tema veya ürün ara
-      <input id="search" type="search" placeholder="Örn. Kar Küresi veya Cocostar">
+      <input id="search" type="search" placeholder="Örn. SOCAR Türkiye veya Blok Dünyası">
     </label>
   </div>
   <p id="count" role="status" aria-live="polite"></p>
@@ -86,7 +86,8 @@
   <p id="empty" hidden>Bu filtrelere uygun örnek bulunamadı.</p>
   <noscript><p>Galeriyi görmek için JavaScript'i etkinleştirin.</p></noscript>
 </main>
-<script src="samples.js?v=20261201-2"></script>
+<script src="samples.js?v=20261220-5"></script>
+<script src="experience-visibility.js?v=1"></script>
 <script>
   document.querySelector('#demoReference').href = SAMPLE_PHOTO_SOURCE;
   const kind = document.querySelector('#kind');
@@ -100,7 +101,7 @@
   };
   function render() {
     const query = search.value.trim().toLocaleLowerCase('tr-TR');
-    const samples = latestSamples();
+    const samples = latestSamples().filter(sample => ExperienceVisibility.isVisible(sampleExperienceId(sample)));
     const visible = samples.filter(sample =>
       (kind.value === 'all' || sample.kind === kind.value) &&
       `${sample.title} ${sample.product}`.toLocaleLowerCase('tr-TR').includes(query)
@@ -131,13 +132,13 @@
       const output = text('a', 'Kiosk çıktısı');
       output.href = sample.video || imageLink.href;
       links.append(output);
-      if (sample.raw || sample.kind === 'pack') {
+      if (sample.raw) {
         const raw = text('a', 'Ham PNG');
-        raw.href = sample.raw || `${base}-raw.png`;
+        raw.href = sample.raw;
         links.append(raw);
       }
       if (sample.prompt) {
-        const prompt = text('a', 'Prompt');
+        const prompt = text('a', 'Örnek kaydı');
         prompt.href = sample.prompt;
         links.append(prompt);
       }
@@ -165,6 +166,7 @@
   }
   kind.addEventListener('change', render);
   search.addEventListener('input', render);
+  ExperienceVisibility.subscribe(render);
   render();
 </script>
 </body>

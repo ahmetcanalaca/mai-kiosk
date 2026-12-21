@@ -2,8 +2,8 @@
  * Liderlik tablosu bileşeni (spec 01 §5.1, §5.5): Bugün / Tüm etkinlik sekmeleri, ilk 10, ilk 3 madalya glow'u,
  * oyuncunun satırı vurgulu, ilk 10 dışındaysa ayırıcı + kendi satırı, FLIP animasyonu, count-up.
  */
-import { T } from '../core/text.js';
-import { esc, formatNumber, miniOrb, sfx } from './common.js';
+import { T } from '../core/text.js?v=7';
+import { esc, formatNumber, miniOrb, sfx } from './common.js?v=7';
 
 export function boardHTML({ scope = 'today', tabs = true, title = '', cls = '' } = {}) {
   return `<section class="arena-board ${cls}" data-scope="${scope}">

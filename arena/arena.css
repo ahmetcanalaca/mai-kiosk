@@ -36,6 +36,8 @@ body[data-exp="arena"] .samples-tab { display: none; }
 .arena-game-card[data-state="soon"], .arena-game-card[data-state="off"] { opacity: .55; filter: saturate(.6); }
 .arena-game-art { position: relative; flex: none; height: 32%; min-height: 12vmin; overflow: hidden; background: radial-gradient(120% 100% at 50% 0%, color-mix(in srgb, var(--acc1) 40%, transparent), transparent 70%), linear-gradient(160deg, color-mix(in srgb, var(--acc1) 30%, #0b0b1e), color-mix(in srgb, var(--acc2) 26%, #0b0b1e)); }
 .arena-game-art > svg { position: absolute; inset: 0; width: 100%; height: 100%; }
+.arena-game-preview { position: absolute; inset: 0; display: block; width: 100%; height: 100%; object-fit: cover; pointer-events: none; opacity: 0; }
+.arena-game-preview.is-on { opacity: 1; }
 .arena-attract { position: absolute; inset: 0; opacity: 0; transition: opacity .6s ease; pointer-events: none; }
 .arena-attract.is-on { opacity: 1; }
 .arena-attract canvas { display: block; width: 100%; height: 100%; }
@@ -169,7 +171,7 @@ body[data-exp="arena"] .samples-tab { display: none; }
 .arena-exit { height: 7vmin; min-height: 64px; padding: 0 2.6vmin; }
 .arena-player-chip { gap: 1.2vmin; padding: .6vmin 1.8vmin .6vmin .6vmin; }
 .arena-player-chip b { color: #fff; letter-spacing: .04em; }
-/* Oyun sahnesi açık olabilir (ör. Gofret Kulesi'nin gündüz göğü): "Çık" ve oyuncu chip'i HUD skor kutusunun koyu camını
+/* Oyun sahnesi açık olabilir (ör. Modül Kulesi'nin gündüz göğü): "Çık" ve oyuncu chip'i HUD skor kutusunun koyu camını
    kullanır, beyaz metin her sahnede ≥ 4,5:1 (06 §H4; QA Faz 3). */
 .arena-play-top .btn-glass, .arena-play-top .chip { background: rgba(10, 12, 30, .55); border-color: var(--line2); }
 .arena-count { position: absolute; inset: 0; z-index: 4; pointer-events: none; }

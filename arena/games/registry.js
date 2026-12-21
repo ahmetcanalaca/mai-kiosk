@@ -4,9 +4,9 @@
  */
 import { defineGame } from './contract.js';
 import testGame from './_test/index.js';
-import lezzetKesici from './lezzet-kesici/index.js';
-import gofretKulesi from './gofret-kulesi/index.js';
-import yildizKosusu from './yildiz-kosusu/index.js';
+import lezzetKesici from './lezzet-kesici/index.js?v=8';
+import gofretKulesi from './gofret-kulesi/index.js?v=11';
+import yildizKosusu from './yildiz-kosusu/index.js?v=8';
 
 const DEFINITIONS = [
   testGame,

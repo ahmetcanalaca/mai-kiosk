@@ -1,9 +1,9 @@
 /** Tüm liderlik tabloları (#/arena/liderler): oyun başına sekmeli tablo, 10 sn'de bir yenilenir. 45 sn → lobi. */
-import { T } from '../core/text.js';
+import { T } from '../core/text.js?v=7';
 import { watchIdle } from '../core/idle.js';
 import { clearPlayer, getPlayer } from '../core/player.js';
-import { scrHead, gameInfo, go, sfx, setHeaderTitle, copilotChip } from './common.js?v=5';
-import { boardHTML, mountBoard } from './leaderboard.js';
+import { scrHead, gameInfo, go, sfx, setHeaderTitle, copilotChip } from './common.js?v=7';
+import { boardHTML, mountBoard } from './leaderboard.js?v=7';
 
 export function mount(el, ctx, params, app) {
   setHeaderTitle(`${T.expName} · Liderlik`);

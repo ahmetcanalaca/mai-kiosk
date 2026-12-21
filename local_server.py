@@ -135,6 +135,7 @@ class PublicShareHandler(ShareDownloads, BaseHTTPRequestHandler):
 
 
 class LocalHandler(ShareDownloads, SimpleHTTPRequestHandler):
+    extensions_map = {**SimpleHTTPRequestHandler.extensions_map, ".webp": "image/webp"}
     fresh_asset = False
 
     def do_GET(self):

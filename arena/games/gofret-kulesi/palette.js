@@ -1,7 +1,6 @@
 /**
- * Gofret Kulesi — renkler (DOM'suz yardımcılar + token okuma). Yeni renk uydurulmaz (spec 00 §1):
- * - Katman renkleri config'teki ürün paletinden türetilir (spec 04 §3, K-72): en koyu ürün → çikolata, en açık → krema
- *   (beyaza doğru açılır), "gofret" ürünü (yoksa ortanca parlaklık) → gofret. Yıldız Katı → `--arena-gold`.
+ * Modül Kulesi — panel ve gökyüzü renkleri (DOM'suz yardımcılar + token okuma).
+ * - Katman renkleri renkli oluklu levhalardan gelir. Yıldız Katı → `--arena-gold`.
  * - Gökyüzü yolculuğu (spec 04 §3) kioskun mevcut tokenlarından: `--ai` gradyanının durakları (#4f8cff · #8b5cf6 ·
  *   #ec4899 · #ff9a3c), Arena vurgusu (`--acc1`, `--acc2`), `--arena-gold`, Arena oyun ekranı zemini (#0b1230 · #170c2c)
  *   ve kiosk zemini (#05050d). Pastel gün ufku = bu renklerin beyaza karışımı.
@@ -31,12 +30,6 @@ export function mix(a, b, k) {
   return rgbHex([x[0] + (y[0] - x[0]) * k, x[1] + (y[1] - x[1]) * k, x[2] + (y[2] - x[2]) * k]);
 }
 
-/** Algısal parlaklık (0–1, gama uzayında; palet sıralaması için). */
-export function luminance(hex) {
-  const [r, g, b] = hexRgb(hex);
-  return (0.2126 * r + 0.7152 * g + 0.0722 * b) / 255;
-}
-
 /** WCAG bağıl parlaklığı (doğrusallaştırılmış sRGB). */
 export function relativeLuminance(hex) {
   const lin = (c) => {
@@ -63,7 +56,7 @@ export const KIOSK = Object.freeze({
   arenaNight: '#0b1230',
   arenaDusk: '#170c2c',
   ground: '#05050d',
-  porcelain: '#f7f4ef', // kiosk-theme.css --cp-bg (servis tabağı)
+  platform: '#405577',
   white: '#ffffff',
 });
 
@@ -90,27 +83,10 @@ export function readTokens(el) {
   };
 }
 
-/**
- * Katman renkleri ürün paletinden (K-72).
- * @param {{ id?: string, label?: string, color?: string }[]} products
- * @param {{ gold: string }} tokens
- */
-export function derivePalette(products, tokens) {
-  const list = (Array.isArray(products) ? products : []).filter((p) => p && /^#?([0-9a-f]{3}|[0-9a-f]{6})$/i.test(String(p.color || '').trim()));
-  const colors = list.map((p) => rgbHex(hexRgb(p.color)));
-  if (!colors.length) colors.push('#c98a3f', '#5a3221', '#f2d27a');
-  const sorted = colors.slice().sort((a, b) => luminance(a) - luminance(b));
-  const darkest = sorted[0];
-  const lightest = sorted[sorted.length - 1];
-  const named = list.find((p) => /gofret|wafer/.test(`${p.id || ''} ${p.label || ''}`.toLocaleLowerCase('tr-TR')));
-  const wafer = named ? rgbHex(hexRgb(named.color)) : sorted[Math.floor((sorted.length - 1) / 2)];
-  const chocolate = luminance(darkest) < 0.35 ? darkest : mix(darkest, '#2a1408', 0.55);
-  return {
-    wafer,
-    cream: mix(lightest, KIOSK.white, 0.5),
-    chocolate,
-    gold: tokens?.gold || '#FDB022',
-  };
+export const PANEL_COLORS = Object.freeze(['#19AED4', '#58BE74', '#F27465']);
+
+export function panelPalette(tokens) {
+  return { panels: PANEL_COLORS, gold: tokens.gold };
 }
 
 /**

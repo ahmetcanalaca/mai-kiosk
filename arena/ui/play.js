@@ -3,9 +3,9 @@
  * "Başla!" ile oyun başlar ve `runs/start` yanıt beklenmeden çağrılır (K-32). Sol üstte "Çık" + maskot/isim chip'i.
  * Oyun içinde 20 sn hiç giriş yoksa oyun "Hareketsizlik" ile biter (skor kaydedilir).
  */
-import { T } from '../core/text.js';
+import { T } from '../core/text.js?v=7';
 import { getPlayer } from '../core/player.js';
-import { gameInfo, go, sfx, esc, miniOrb, kioskId } from './common.js';
+import { gameInfo, go, sfx, esc, miniOrb, kioskId } from './common.js?v=7';
 import { createHud } from './hud/index.js';
 import { loadProductImage, loadMascotImage, perfModeOn, gameSettings } from './assets.js';
 

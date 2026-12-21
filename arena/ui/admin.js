@@ -1,10 +1,10 @@
 /**
- * Yönetici paneli (spec 01 §9, karar K-16): kioskun ⚙ panelindeki "Yıldız Arena" öğesinden açılır.
+ * Yönetici paneli (spec 01 §9, karar K-16): kioskun ⚙ panelindeki Arena öğesinden açılır.
  * PIN (ekran rakam tuşları) sunucuda doğrulanır; yerel modda config'teki herkese açık kiosk PIN'i (K-35).
  */
-import { T } from '../core/text.js';
+import { T } from '../core/text.js?v=7';
 import { watchIdle } from '../core/idle.js';
-import { scrHead, gameInfo, sfx, setHeaderTitle, esc, formatNumber, kioskId } from './common.js';
+import { scrHead, gameInfo, sfx, setHeaderTitle, esc, formatNumber, kioskId } from './common.js?v=7';
 import { digitPadHTML, keyboardHTML, mountKeyboard, applyKey } from './keyboard.js?v=3';
 
 const PERF = [['auto', 'Otomatik'], ['on', 'Açık'], ['off', 'Kapalı']];
@@ -90,7 +90,7 @@ export function mount(el, ctx, params, app) {
           ${app.api.mode === 'local' ? `<p class="fine">${icon('info')} ${T.admin.localNote}</p>` : ''}
         </section>
         <section class="arena-admin-card rise" style="--i:3"><h3>${icon('grid')} Arena ve oyunlar</h3>
-          <div class="arena-admin-toggles">${toggle(st.enabled, 'Yıldız Arena', 'data-set="enabled"')}
+          <div class="arena-admin-toggles">${toggle(st.enabled, T.expName, 'data-set="enabled"')}
             ${games.map((g) => toggle(st.games[g.id] !== false, g.title, `data-set-game="${g.id}"`)).join('')}</div>
         </section>
         <section class="arena-admin-card rise" style="--i:4"><h3>${icon('settings')} Kiosk</h3>
@@ -201,7 +201,7 @@ export function mount(el, ctx, params, app) {
         const blob = await app.api.admin.exportCsv(verifiedPin);
         const a = document.createElement('a');
         a.href = URL.createObjectURL(blob);
-        a.download = `yildiz-arena-${app.config.eventId}.csv`;
+        a.download = 'oyun-arenasi-skorlar.csv';
         document.body.appendChild(a); a.click(); a.remove();
         setTimeout(() => URL.revokeObjectURL(a.href), 4000);
       } catch (err) { Toast.show(err.message || T.errors.generic); }

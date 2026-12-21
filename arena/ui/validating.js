@@ -1,7 +1,7 @@
 /** VALIDATING (spec 01 §4.3): maskot nabızla, "İsmin kontrol ediliyor…", "Azure AI Content Safety · Microsoft Foundry", mini adım listesi. */
-import { T } from '../core/text.js';
+import { T } from '../core/text.js?v=7';
 import { setPlayer, draft } from '../core/player.js';
-import { gameInfo, go, sfx, setHeaderTitle, esc, mascotOrb } from './common.js';
+import { gameInfo, go, sfx, setHeaderTitle, esc, mascotOrb } from './common.js?v=7';
 
 const MIN_VISIBLE_MS = 1100;
 

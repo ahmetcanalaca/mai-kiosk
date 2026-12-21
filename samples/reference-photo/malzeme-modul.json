@@ -1,0 +1,13 @@
+{
+  "concept": {
+    "name": "Modüla",
+    "slogan": "Düzenini Sen Kur",
+    "story": "Polipropilenden ilham alan bu düzenleyicide farklı boydaki parçalar bir araya gelir. Her bölüm küçük eşyalar için ayrı bir yer açar.",
+    "visualDirection": "Show a matte teal modular desktop organizer with removable trays, warm edge light and a restrained studio backdrop.",
+    "notes": ["Polipropilen (PP)", "Modüler yapı", "Mat yüzey", "Düzenleme"],
+    "materialEn": "polypropylene (PP)",
+    "featureEn": "connectable modules and a smooth matte finish",
+    "useEn": "a small-item organizer",
+    "featureColors": ["#25bca0", "#b2aacc"]
+  }
+}

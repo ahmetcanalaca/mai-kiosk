@@ -1,5 +1,5 @@
 /**
- * Lezzet Kesici — lobi önizlemesi (attract, spec 02 §8; sözleşme K-52). Sessiz, düşük yoğunluk, en fazla 30 FPS; bulut ve
+ * Malzeme Kesici — lobi önizlemesi (attract, spec 02 §8; sözleşme K-52). Sessiz, düşük yoğunluk, en fazla 30 FPS; bulut ve
  * kuyruklu yıldız yok. Gerçek oyunun simülasyonu ve çizicisi kullanılır; hayalet bıçak (bot) ürünlerin gelecekteki
  * konumunu hesaplayıp onları keser. HUD ve ağ isteği yok; `destroy()` tüm kaynakları bırakır.
  */
@@ -7,7 +7,8 @@ import { createLoop, createCanvasStage, createRng } from '../../engine/index.js'
 import { DEFAULTS } from './defaults.js';
 import { createSim } from './sim.js';
 import { createBot } from './bot.js';
-import { createArt, loadProductArt, readTokens } from './art.js';
+import { createArt, loadMaterialArt, readTokens } from './art.js?v=8';
+import { PVC_PIECES } from './materials.js';
 import { createRenderer } from './render.js';
 
 /** Kart görsel alanı için düşük yoğunluk ve daha büyük ürünler (kart küçük). */
@@ -33,7 +34,7 @@ export default {
     const VH = 1080;
     const VW = Math.round(VH * aspect);
     const cfg = { ...DEFAULTS, ...(props.config || {}), ...ATTRACT };
-    const products = Array.isArray(props.products) && props.products.length ? props.products : [{ id: 'urun', color: '#E8B56A', image: '' }];
+    const productColors = PVC_PIECES.map(piece => piece.color);
     const tokens = readTokens(container);
     let destroyed = false;
     let simNowMs = 0;
@@ -49,10 +50,10 @@ export default {
       },
     });
     const root = createRng(props.seed >>> 0);
-    const sim = createSim(cfg, { seed: root.seed, productCount: products.length, W: aspect, endless: true, clouds: false, comets: false });
+    const sim = createSim(cfg, { seed: root.seed, productCount: PVC_PIECES.length, W: aspect, endless: true, clouds: false, comets: false });
     const bot = createBot(sim, { rng: root.fork('bot'), W: aspect, U: VH, gravity: cfg.gravity, trailMs: cfg.trailMs });
     const art = createArt(doc, {
-      productColors: products.map((p) => p.color),
+      productColors,
       tokens,
       productRadius: cfg.productRadius,
       cloudRadius: cfg.cloudRadius,
@@ -61,7 +62,7 @@ export default {
     });
     renderer = createRenderer(stage, {
       art,
-      productColors: products.map((p) => p.color),
+      productColors,
       tokens,
       cfg,
       bladeColor: tokens.acc1,
@@ -96,7 +97,7 @@ export default {
     sim.drainEvents(onEvent);
     renderer.draw(sim, 0, sim.simTime * 1000, bot);
 
-    Promise.all(products.map((p) => loadProductArt(p, props.loadProductImage).catch(() => null))).then((imgs) => {
+    loadMaterialArt().then((imgs) => {
       if (destroyed) return;
       art.setImages(imgs);
       if (!loop.running || loop.paused) renderer.draw(sim, 0, sim.simTime * 1000, bot);

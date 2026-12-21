@@ -1,5 +1,5 @@
 /**
- * Lezzet Kesici — oyun bileşeni (ArenaGameComponent, `arena/games/contract.js`). Tuval sahnesi, dokunma bağdaştırıcısı,
+ * Malzeme Kesici — oyun bileşeni (ArenaGameComponent, `arena/games/contract.js`). Tuval sahnesi, dokunma bağdaştırıcısı,
  * ortak HUD, ses ve çizici burada; oyun kuralları DOM'suz `session.js` + `sim.js`'te.
  *
  * Platform: `mount` → (3-2-1, sahne bulanık) → `start()`; "Çık" diyaloğu → `pause()` / `resume()` / `end('exit')`;
@@ -9,10 +9,10 @@ import { createCanvasStage, createPointerTracker, createAudio, createFpsMonitor,
 import { DEFAULTS } from './defaults.js';
 import { createSession } from './session.js';
 import { INPUT_DOWN, INPUT_MOVE, INPUT_UP, PRODUCT, CLOUD } from './sim.js';
-import { createArt, loadProductArt, readTokens } from './art.js';
+import { createArt, loadMaterialArt, readTokens } from './art.js?v=8';
+import { PVC_PIECES } from './materials.js';
 import { createRenderer } from './render.js';
-
-const HALLEY_NOTE = 'Halley adını 1986’da Dünya’yı ziyaret eden kuyruklu yıldızdan aldı.';
+import { T } from '../../core/text.js?v=7';
 
 export default {
   mount(container, props) {
@@ -20,15 +20,15 @@ export default {
     const doc = container.ownerDocument;
     const win = doc.defaultView || globalThis;
     const tokens = readTokens(container);
-    const products = Array.isArray(props.products) && props.products.length ? props.products : [{ id: 'urun', color: '#E8B56A', image: '' }];
+    const productColors = PVC_PIECES.map(piece => piece.color);
     const hud = props.hud || null;
     let destroyed = false;
     let started = false;
 
-    // Çok soluk büyük "YILDIZ ARENA" yazısı + yumuşak ışıklar (DOM; tuvalin altında, kare başına maliyeti yok)
+    // Oyun adı ve yumuşak ışıklar tuvalin altındaki sabit DOM katmanında.
     const backdrop = doc.createElement('div');
     backdrop.setAttribute('aria-hidden', 'true');
-    backdrop.textContent = 'YILDIZ ARENA';
+    backdrop.textContent = T.expName.toLocaleUpperCase('tr-TR');
     backdrop.style.cssText = [
       'position:absolute', 'inset:0', 'display:grid', 'place-items:center', 'pointer-events:none', 'user-select:none',
       'white-space:nowrap', 'overflow:hidden', `font:800 calc(var(--u, 1vmin) * 15)/1 ${tokens.font}`, 'letter-spacing:.14em',
@@ -59,7 +59,7 @@ export default {
     const cssY = (vy) => fit.top + vy * fit.scale;
 
     const art = createArt(doc, {
-      productColors: products.map((p) => p.color),
+      productColors,
       tokens,
       productRadius: cfg.productRadius,
       cloudRadius: cfg.cloudRadius,
@@ -68,7 +68,7 @@ export default {
     });
     renderer = createRenderer(stage, {
       art,
-      productColors: products.map((p) => p.color),
+      productColors,
       tokens,
       cfg,
       bladeColor: props.player?.mascot?.color || tokens.acc1,
@@ -100,7 +100,7 @@ export default {
     session = createSession({
       config: cfg,
       seed: props.seed,
-      productCount: products.length,
+      productCount: PVC_PIECES.length,
       W,
       onFinish(result) {
         if (destroyed) return;
@@ -180,7 +180,7 @@ export default {
           break;
         case 'rainStart':
           audio.play('buff');
-          banner?.show('YILDIZ YAĞMURU ×2', { note: HALLEY_NOTE });
+          banner?.show('IŞIK YAĞMURU ×2', { note: 'Yağmur boyunca her parça iki kat puan kazandırır.' });
           break;
         case 'rainEnd':
           banner?.hide();
@@ -240,7 +240,7 @@ export default {
       renderer.draw(session ? session.sim : null, 0, win.performance?.now?.() ?? 0, null);
     }
 
-    Promise.all(products.map((p) => loadProductArt(p, props.loadProductImage).catch(() => null))).then((imgs) => {
+    loadMaterialArt().then((imgs) => {
       if (destroyed) return;
       art.setImages(imgs);
       if (!session.running) drawStill();

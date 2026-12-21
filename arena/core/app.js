@@ -1,21 +1,21 @@
 /**
- * Yıldız Arena uygulama girişi (tembel yüklenir; `arena-boot.js` ilk Arena ekranında `import()` eder).
+ * Oyun Arenası uygulama girişi (tembel yüklenir; `arena-boot.js` ilk Arena ekranında `import()` eder).
  * Ekranlar `SCREENS['arena.*']` üzerinden mevcut `App.go` geçişleriyle açılır (K-29).
  */
 import { compileList } from '../moderation/normalize.js';
 import { createApi } from './api.js';
 import { clearPlayer, clearDraft } from './player.js';
-import { registry } from '../games/registry.js';
-import * as lobby from '../ui/lobby.js?v=5';
-import * as intro from '../ui/intro.js?v=5';
-import * as mascot from '../ui/mascot.js';
-import * as name from '../ui/name.js';
-import * as validating from '../ui/validating.js';
-import * as play from '../ui/play.js';
-import * as result from '../ui/result.js?v=5';
-import * as leaders from '../ui/leaders.js?v=5';
-import * as tv from '../ui/tv.js';
-import * as admin from '../ui/admin.js?v=3';
+import { registry } from '../games/registry.js?v=12';
+import * as lobby from '../ui/lobby.js?v=10';
+import * as intro from '../ui/intro.js?v=10';
+import * as mascot from '../ui/mascot.js?v=7';
+import * as name from '../ui/name.js?v=7';
+import * as validating from '../ui/validating.js?v=7';
+import * as play from '../ui/play.js?v=7';
+import * as result from '../ui/result.js?v=7';
+import * as leaders from '../ui/leaders.js?v=7';
+import * as tv from '../ui/tv.js?v=7';
+import * as admin from '../ui/admin.js?v=7';
 
 const VIEWS = { lobby, intro, mascot, name, validating, play, result, leaders, tv, admin };
 

@@ -7,7 +7,7 @@ const PodcastVideo = {
     if (!format) throw new Error('Bu tarayıcı sesli video kaydı için uygun bir kodek sunmuyor.');
     return format;
   },
-  drawFrame(canvas, picture, time, grain, duration = 1, sceneIndex = 0) {
+  drawFrame(canvas, picture, time, grain, duration = 1, sceneIndex = 0, signature) {
     const g = canvas.getContext('2d'), w = canvas.width, h = canvas.height;
     const reduced = window.matchMedia?.('(prefers-reduced-motion: reduce)').matches;
     const progress = Math.max(0, Math.min(1, time / duration)), eased = progress * progress * (3 - 2 * progress);
@@ -32,6 +32,7 @@ const PodcastVideo = {
       g.globalAlpha = .035; g.drawImage(grain, 0, 0, w, h);
     }
     g.restore();
+    if (signature && sceneIndex > 0) g.drawImage(signature, 0, 0);
   },
   timeline(durations) {
     if (!Array.isArray(durations) || durations.length !== 3 || durations.some(value => !Number.isFinite(value) || value <= 0)) throw new Error('Üç sahnenin ses süreleri geçerli olmalı.');
@@ -121,7 +122,7 @@ const PodcastVideo = {
       },
     };
   },
-  async render({ scenes, signal, session, music }) {
+  async render({ scenes, signal, session, music, brand }) {
     signal?.throwIfAborted();
     if (!Array.isArray(scenes) || scenes.length !== 3 || scenes.some((scene, index) => scene.kind !== ['context', 'memory', 'ending'][index] || !scene.audio || !scene.image)) throw new Error('Video üç sıralı sahne, görsel ve ses içermeli.');
     await session.ready;
@@ -144,18 +145,21 @@ const PodcastVideo = {
     if (!Number.isFinite(buffer.duration) || buffer.duration <= 0 || buffer.duration > 180) throw new Error('Video için ses süresi geçersiz veya çok uzun.');
     const canvas = document.createElement('canvas'); canvas.width = 720; canvas.height = 900;
     const grain = document.createElement('canvas'); grain.width = 144; grain.height = 180;
+    const signature = brand ? makeCanvas(canvas.width, canvas.height) : null;
+    if (signature) await drawBrandBand(signature.getContext('2d'), signature.width, signature.height, { brand });
+    signal?.throwIfAborted();
     this.drawFrame(canvas, pictures[0], 0);
     const videoPoster = canvas.toDataURL('image/png');
     // Hidden tabs can stop producing canvas frames. Retry only local recording, using the same decoded scenes and audio.
     const video = await this.inForeground(signal, async attempt => {
       await this.resumeAudio(context, attempt);
-      return this.record({ canvas, grain, pictures, starts, buffer, session, signal: attempt });
+      return this.record({ canvas, grain, pictures, starts, buffer, session, signal: attempt, signature });
     });
     await this.validate(video);
     signal?.throwIfAborted();
     return { video, videoPoster, sceneStartTimes: starts, videoDuration: buffer.duration };
   },
-  async record({ canvas, grain, pictures, starts, buffer, session, signal }) {
+  async record({ canvas, grain, pictures, starts, buffer, session, signal, signature }) {
     signal.throwIfAborted();
     const context = session.context;
     this.drawFrame(canvas, pictures[0], 0);
@@ -191,7 +195,7 @@ const PodcastVideo = {
           const time = Math.max(0, context.currentTime - startAt);
           const index = time >= starts[2] ? 2 : time >= starts[1] ? 1 : 0;
           const duration = (index < 2 ? starts[index + 1] : buffer.duration) - starts[index];
-          this.drawFrame(canvas, pictures[index], time - starts[index], grain, duration, index);
+          this.drawFrame(canvas, pictures[index], time - starts[index], grain, duration, index, signature);
           frame = requestAnimationFrame(draw);
         };
         source.onended = () => { stopTimer = setTimeout(finish, 160); };

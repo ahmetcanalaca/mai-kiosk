@@ -42,7 +42,7 @@ var KioskSession = (() => {
     const previous = activeFrame;
     if (!previous) onLeave?.();
     activeFrame = frame;
-    document.title = kiosk ? 'Yıldız Holding ve Microsoft · Yapay Zekâ Deneyim Alanı' : 'Copilot · Yıldız Holding ve Microsoft';
+    document.title = kiosk ? 'Microsoft · Yapay Zekâ Deneyim Alanı' : 'Copilot · Microsoft AI Kiosk';
     if (previous) previous.replaceWith(frame);
     else {
       document.body.append(frame);

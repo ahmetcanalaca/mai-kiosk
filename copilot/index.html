@@ -3,7 +3,7 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <title>Copilot · Yıldız Holding ve Microsoft</title>
+  <title>Copilot · Microsoft AI Kiosk</title>
   <script>
     (() => {
       const param = new URLSearchParams(location.search).get("scoutTheme");
@@ -19,8 +19,8 @@
     })();
   </script>
   <base href="../">
-  <link rel="stylesheet" href="copilot/style.css?v=20261201-2">
-  <link rel="stylesheet" href="podcast.css?v=20261123-1">
+  <link rel="stylesheet" href="copilot/style.css?v=20261220-6">
+  <link rel="stylesheet" href="podcast.css?v=20261220-2">
   <link rel="stylesheet" href="invention.css?v=6">
 </head>
 <body>
@@ -44,7 +44,11 @@
         <p class="side-label">Recent</p>
         <div id="recent"></div>
       </div>
-      <footer class="identity"><span class="avatar" aria-hidden="true">Y</span><span><b><span class="work-badge">Work</span> Yıldız Holding</b><small>Microsoft AI Kiosk</small></span><button type="button" class="icon-btn" data-action="settings" aria-label="Settings" data-icon="settings"></button></footer>
+      <footer class="identity">
+        <span class="avatar" aria-hidden="true">S</span>
+        <span><b>SOCAR</b><small>AI Kiosk</small></span>
+        <button type="button" class="icon-btn" data-action="settings" aria-label="Settings" data-icon="settings"></button>
+      </footer>
     </aside>
     <main id="main">
       <header class="topbar">
@@ -76,7 +80,7 @@
           </div>
           <div class="library-filters">
             <label id="librarySearchBox" class="library-search" hidden><span data-icon="search"></span><input id="libraryInput" type="search" aria-label="Search library" placeholder="Search library"></label>
-            <label id="libraryFilterBox" hidden>Type <select id="libraryKind" aria-label="Output type"><option value="all">All types</option><option value="photo">Photos</option><option value="pack">Packaging</option><option value="podcast">Videos</option></select></label>
+            <label id="libraryFilterBox" hidden>Type <select id="libraryKind" aria-label="Output type"><option value="all">All types</option><option value="photo">Photos</option><option value="pack">Concepts</option><option value="podcast">Videos</option></select></label>
           </div>
           <p id="libraryCount" class="visually-hidden" role="status"></p>
           <p id="libraryStatus" class="muted" role="status"></p>
@@ -125,6 +129,7 @@
         <button type="button" id="generalTab" role="tab" data-settings-tab="general" aria-selected="true" aria-controls="settingsGeneral">General</button>
         <button type="button" id="connectionsTab" role="tab" data-settings-tab="connections" aria-selected="false" aria-controls="settingsConnections" tabindex="-1">Connections</button>
         <button type="button" id="voiceTab" role="tab" data-settings-tab="voice" aria-selected="false" aria-controls="settingsVoice" tabindex="-1">Voice</button>
+        <button type="button" id="experiencesTab" role="tab" data-settings-tab="experiences" aria-selected="false" aria-controls="settingsExperiences" tabindex="-1">Experiences</button>
       </nav>
       <div class="settings-content">
         <section id="settingsGeneral" role="tabpanel" aria-labelledby="generalTab">
@@ -167,6 +172,11 @@
             <button type="submit" class="settings-save">Save</button>
           </form>
         </section>
+        <section id="settingsExperiences" role="tabpanel" aria-labelledby="experiencesTab" hidden>
+          <h3>Experiences</h3>
+          <p class="settings-help muted">Choose which experiences appear in Dark Kiosk UI and Copilot. Changes apply immediately in this browser.</p>
+          <div id="experienceList"></div>
+        </section>
         <p id="settingsStatus" role="status" aria-live="polite"></p>
       </div>
     </div>
@@ -193,15 +203,16 @@
   </dialog>
   <input id="photoInput" type="file" accept="image/jpeg,image/png,image/webp" hidden>
   <div id="notice" role="status" class="notice" hidden></div>
-  <script src="samples.js?v=20261201-2"></script>
+  <script src="samples.js?v=20261220-5"></script>
+  <script src="experience-visibility.js?v=1"></script>
   <script src="operator-vault.js?v=9"></script>
-  <script src="kiosk-session.js?v=5"></script>
-  <script src="kiosk-engine.js?v=20261201-15"></script>
+  <script src="kiosk-session.js?v=6"></script>
+  <script src="kiosk-engine.js?v=20261220-15"></script>
   <script src="invention.js?v=6"></script>
   <script src="podcast-music.js?v=20261122-2"></script>
-  <script src="podcast-video.js?v=20261201-1"></script>
-  <script src="podcast.js?v=20261206-1"></script>
+  <script src="podcast-video.js?v=20261220-1"></script>
+  <script src="podcast.js?v=20261220-5"></script>
   <script src="copilot/output-library.js?v=20261130-3"></script>
-  <script src="copilot/app.js?v=20261201-14"></script>
+  <script src="copilot/app.js?v=20261220-9"></script>
 </body>
 </html>

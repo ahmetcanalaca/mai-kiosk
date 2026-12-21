@@ -1,11 +1,11 @@
 /**
- * Yıldız Koşusu — oyun bileşeni (ArenaGameComponent, `arena/games/contract.js`). Three sahnesi, girdi bağdaştırıcısı,
+ * Işık Koşusu — oyun bileşeni (ArenaGameComponent, `arena/games/contract.js`). Three sahnesi, girdi bağdaştırıcısı,
  * ortak HUD ve ses burada; kurallar DOM'suz `sim.js` + `session.js`'te.
  *
  * Platform: `mount` → (3-2-1, sahne bulanık) → `start()`; "Çık" diyaloğu → `pause()` / `resume()` / `end('exit')`;
  * 20 sn girişsiz → `end('inactive')`; WebGL bağlamı kaybı → `props.onAbort('webgl')` (K-58); ekrandan çıkınca `destroy()`.
  * HUD (spec 03 §10): sağ üstte skor + "⭐ 37 · 412 m"; üst ortada etkin güç chip'leri (ikon + dairesel kalan süre);
- * ortada güç adı (0,8 sn), "ÇARPTIN!", "YILDIZ YOLU TAMAMLANDI!". Sol üstteki "Çık" + chip platformun.
+ * ortada güç adı (0,8 sn), "ÇARPTIN!", "PARKUR TAMAMLANDI!". Sol üstteki "Çık" + chip platformun.
  */
 import { createThreeStage, loadThree } from '../../engine/three-stage.js';
 import { createAudio } from '../../engine/audio.js';
@@ -14,7 +14,7 @@ import { createRng } from '../../engine/rng.js';
 import { memorySnapshot } from '../../engine/three-kit.js';
 import { DEFAULTS } from './defaults.js';
 import { createSession } from './session.js';
-import { createRunScene } from './scene.js';
+import { createRunScene } from './scene.js?v=8';
 import { createInput } from './input.js';
 import { readTokens, scenePalette } from './palette.js';
 import { MAGNET, SHIELD, TURBO, DOUBLE, POWER_IDS, TYPE_NAMES, OBSTACLE, MOVER, POWER_Y, moverX, levelAt } from './world.js';
@@ -31,7 +31,7 @@ export const TEXT = Object.freeze({
   powers: Object.freeze(['MIKNATIS!', 'KATMAN KALKANI!', 'TURBO!', 'ÇİFT PUAN!']),
   chips: Object.freeze(['Mıknatıs', 'Kalkan', 'Turbo', 'Çift Puan']),
   crash: 'ÇARPTIN!',
-  complete: 'YILDIZ YOLU TAMAMLANDI!',
+  complete: 'PARKUR TAMAMLANDI!',
 });
 /** Güç chip'i ikonları (kioskun `icon()` adları). */
 export const POWER_ICONS = Object.freeze(['sparkle', 'shield', 'arrowRight', 'star']);
@@ -332,18 +332,6 @@ export function createGame(container, props, deps = {}) {
     scene = createRunScene(st.THREE, { renderer: st.renderer, aspect: st.aspect, cfg, tokens, doc, products: props.products, mascotColor: props.player?.mascot?.color, perfMode, rng: rng.fork('efekt'), stage: st });
     scene.resize(st.height);
     if (typeof deps.onScene === 'function') deps.onScene(scene);
-    const mascot = props.player?.mascot;
-    if (mascot && typeof props.loadMascotImage === 'function') {
-      Promise.resolve()
-        .then(() => props.loadMascotImage(mascot, { size: 256, orb: false }))
-        .then((img) => {
-          if (!destroyed && scene) {
-            scene.setMascotImage(img);
-            if (!session.running) drawStill();
-          }
-        })
-        .catch(() => { /* maskot isteğe bağlı */ });
-    }
     if (typeof props.loadProductImage === 'function' && Array.isArray(props.products)) {
       Promise.all(props.products.slice(0, 4).map((p) => Promise.resolve().then(() => props.loadProductImage(p)).catch(() => null)))
         .then((imgs) => {

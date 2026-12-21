@@ -6,7 +6,7 @@
  *   dünya-kilitli karo dikişleri, Arena vurgusunda neon şerit / kenar çizgileri, hız hissi veren akan ışık deseni, mor sis.
  * - Arka plan: nebula gradyanı (`createGradientSky`), yıldız alanı (Points), emissive halkalı 2–3 gezegen, parallax ile
  *   geçen dev, soluk (%15) ürün siluetleri (billboard), bulutsu lekeleri.
- * - Oyuncu: maskot renginde parlayan küre + kameraya bakan maskot sprite'ı, hale, kısa parçacık izi, sahte gölge diski;
+ * - Oyuncu: maskot renginde parlayan küre, hale, kısa parçacık izi ve sahte gölge diski;
  *   şerit değiştirirken yatma, kayarken basılma; kalkan balonu (altıgen katmanlı), mıknatıs halkası, Çift Puan'da altın hale.
  * - Engeller türe göre tek renk + şekil dili (InstancedMesh, paylaşılan geometri); yıldızlar dönen altın yıldızlar
  *   (InstancedMesh); güçler ürün görseli + ürün renginde aura. Parçalanma / kıvılcım / iz havuzlu; kare başına ayırma yok.
@@ -384,12 +384,6 @@ export function createRunScene(THREE, opts) {
   const playerGroup = new THREE.Group();
   const body = new THREE.Mesh(new THREE.SphereGeometry(R, attract ? 24 : 32, attract ? 16 : 24), new THREE.MeshStandardMaterial({ color: pal.mascot, emissive: pal.mascot, emissiveIntensity: 0.55, roughness: 0.28, metalness: 0.15 }));
   playerGroup.add(body);
-  const glyph = new THREE.Sprite(new THREE.SpriteMaterial({ transparent: true, depthWrite: false, toneMapped: false }));
-  glyph.scale.setScalar(R * 1.55);
-  glyph.position.set(0, 0, R * 1.02);
-  glyph.visible = false;
-  glyph.renderOrder = 4;
-  playerGroup.add(glyph);
   const halo = new THREE.Sprite(new THREE.SpriteMaterial({ map: tex.glow, color: pal.mascot, transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, opacity: 0.75 }));
   halo.scale.setScalar(R * 4.4);
   halo.position.z = -0.15;
@@ -855,8 +849,6 @@ export function createRunScene(THREE, opts) {
     playerGroup.position.set(pp.x, pp.y + R * sy, 0);
     body.scale.set(sxz - airK * 0.5, sy + airK, sxz - airK * 0.5);
     playerGroup.rotation.z += (tilt - playerGroup.rotation.z) * Math.min(1, dtR * 18);
-    glyph.position.y = 0;
-    glyph.scale.set(R * 1.55 * sxz, R * 1.55 * sy, 1);
     // Güç görselleri
     const shieldOn = sim.shieldOn;
     shieldBubble.visible = shieldOn && !crashed;
@@ -1061,17 +1053,6 @@ export function createRunScene(THREE, opts) {
         if (!lowFx) for (let k = 0; k < 4; k++) emit(laneX(sim.player.lx) + (next() - 0.5) * 0.6, 0.05, 0.2, (next() - 0.5) * 1.6, 0.4 + next() * 0.6, 0, 0.25, 0.3, pal.acc1, 0.7);
       }
     },
-    /** Maskot glifi (K-70 `loadMascotImage`, `orb: false`): kürenin önünde kameraya bakan sprite. */
-    setMascotImage(img) {
-      if (!img) return;
-      const t = new THREE.Texture(img);
-      t.colorSpace = THREE.SRGBColorSpace;
-      t.needsUpdate = true;
-      if (glyph.material.map) glyph.material.map.dispose();
-      glyph.material.map = t;
-      glyph.material.needsUpdate = true;
-      glyph.visible = true;
-    },
     /** Ürün görselleri (config sırası = güç yuvası): güç öğeleri ve uzak siluetler. */
     setProductImages(images) {
       for (let i = 0; i < 4; i++) {
@@ -1155,7 +1136,6 @@ export function createRunScene(THREE, opts) {
         lowFx,
         crashed,
         celebrate,
-        mascot: glyph.visible,
         productImages: powerImages,
         streaks: streaks.visible,
         shield: shieldBubble.visible,
@@ -1175,7 +1155,6 @@ export function createRunScene(THREE, opts) {
       scene.clear();
       for (const k of Object.keys(tex)) tex[k].dispose();
       for (const m of powerMats) m.map?.dispose();
-      glyph.material.map?.dispose();
       if (lut && lut.isTexture) lut.dispose();
     },
   };

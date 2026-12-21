@@ -3,8 +3,12 @@
  * (radyal gradyan, parıltı yıldızları, `nextUid`, `starPath`, `shade`). Renkler config'teki
  * maskot / ürün / vurgu renklerinden türetilir; yeni renk uydurulmaz.
  */
+import { PVC_PIECES, pvcPieceArt } from '../games/lezzet-kesici/materials.js';
+import { PANEL_COLORS } from '../games/gofret-kulesi/palette.js?v=8';
+
 const ACC1 = '#22D3EE', ACC2 = '#8B5CF6';
-const BISCUIT = '#E8B56A', WAFER = '#C98A3F', CHOC = '#5A3221', STAR = '#FACC15', GOLD = '#FDB022';
+const STAR = '#FACC15', GOLD = '#FDB022';
+const TOWER_PREVIEW = new URL('../../assets/previews/modul-kulesi.mp4', import.meta.url).href;
 
 const spark = (x, y, r, o = 1) => `<path d="${starPath(x, y, r)}" fill="#fff" opacity="${o}"/>`;
 const svg120 = (body) => `<svg viewBox="0 0 120 120" xmlns="http://www.w3.org/2000/svg" aria-hidden="true">${body}</svg>`;
@@ -46,14 +50,8 @@ export function arenaGlyph(name, color) {
 }
 
 /* ---- Oyun vinyetleri (kart ve lobi görselleri için) ---- */
-function biscuitCut(u, x, y, s = 1) {
-  return `<g transform="translate(${x} ${y}) scale(${s})">
-    <path d="M-34 0a34 34 0 0 1 58-24L-6 8Z" fill="url(#${u}bk)" transform="translate(-9 -6) rotate(-8)"/>
-    <path d="M24-24A34 34 0 0 1-10 28L-6 8Z" fill="url(#${u}bk)" transform="translate(9 6) rotate(-8)"/>
-    ${[[-24, -10], [-10, -20], [16, 8], [4, 18], [22, -6]].map(([cx, cy]) => `<circle cx="${cx}" cy="${cy}" r="2.6" fill="${shade(BISCUIT, -0.35)}"/>`).join('')}
-    <path d="M-56 40C-20 8 18-14 58-40" fill="none" stroke="url(#${u}trail)" stroke-width="5" stroke-linecap="round"/>
-    <circle cx="-38" cy="34" r="2" fill="${BISCUIT}"/><circle cx="34" cy="-30" r="2.4" fill="${BISCUIT}"/>
-  </g>`;
+function pipeGraphic(u, piece, x, y, scale) {
+  return `<g transform="translate(${x} ${y}) scale(${scale}) translate(-80 -70)">${pvcPieceArt(piece, u)}</g>`;
 }
 function starRoad(u, x, y, s = 1) {
   return `<g transform="translate(${x} ${y}) scale(${s})">
@@ -63,21 +61,27 @@ function starRoad(u, x, y, s = 1) {
     <circle cx="16" cy="36" r="20" fill="url(#${u}glow)"/>
   </g>`;
 }
-function waferTower(u, x, y, s = 1) {
-  const blocks = [[-30, 38, 60], [-27, 22, 56], [-31, 6, 58], [-26, -10, 54], [-28, -26, 56]];
+function panelTower(x, y, s = 1) {
+  const levels = [[-4, 28], [1, 8], [-2, -12]];
   return `<g transform="translate(${x} ${y}) scale(${s})">
-    ${blocks.map(([bx, by, w]) => `<rect x="${bx}" y="${by}" width="${w}" height="14" rx="3" fill="url(#${u}wf)"/>
-      <path d="M${bx + 4} ${by + 7}h${w - 8}${Array.from({ length: Math.floor(w / 10) }, (_, k) => `M${bx + 8 + k * 10} ${by + 2}v10`).join('')}" stroke="${shade(WAFER, -0.35)}" stroke-opacity=".55" stroke-width="1.4"/>`).join('')}
-    <path d="M0-26v-24" stroke="#fff" stroke-width="2.4" stroke-linecap="round"/><path d="M0-50 20-43 0-36Z" fill="${ACC1}"/>
+    ${levels.map(([dx, dy], i) => {
+      const color = PANEL_COLORS[i];
+      return `<g transform="translate(${dx} ${dy})">
+        <path d="M-35 0 0-19 35 0 0 19Z" fill="${shade(color, .3)}" stroke="${color}" stroke-width="1.5"/>
+        <path d="M-35 0 0 19 35 0v9L0 29l-35-20Z" fill="${shade(color, -.25)}"/>
+        <path d="${Array.from({ length: 9 }, (_, j) => {
+          const ix = -32 + j * 8, z = 19 - Math.abs(ix) * .54;
+          return `M${ix} ${z + 2}v5`;
+        }).join('')}" stroke="${shade(color, .35)}" stroke-width="2"/>
+      </g>`;
+    }).join('')}
   </g>`;
 }
 function defs(u) {
   return `<defs>
-    <linearGradient id="${u}bk" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="${shade(BISCUIT, 0.35)}"/><stop offset="1" stop-color="${shade(BISCUIT, -0.2)}"/></linearGradient>
     <linearGradient id="${u}trail" x1="0" y1="1" x2="1" y2="0"><stop offset="0" stop-color="${ACC1}" stop-opacity="0"/><stop offset=".55" stop-color="${ACC1}"/><stop offset="1" stop-color="#fff"/></linearGradient>
     <linearGradient id="${u}road" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="${ACC2}" stop-opacity=".15"/><stop offset="1" stop-color="${ACC2}" stop-opacity=".75"/></linearGradient>
     <radialGradient id="${u}glow"><stop offset="0" stop-color="${STAR}" stop-opacity=".55"/><stop offset="1" stop-color="${STAR}" stop-opacity="0"/></radialGradient>
-    <linearGradient id="${u}wf" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="${shade(WAFER, 0.4)}"/><stop offset=".6" stop-color="${WAFER}"/><stop offset="1" stop-color="${shade(CHOC, 0.1)}"/></linearGradient>
   </defs>`;
 }
 const sparkles = (pts) => pts.map(([x, y, r, o]) => spark(x, y, r, o)).join('');
@@ -87,7 +91,7 @@ export function arenaCardArt() {
   const u = nextUid('acard');
   return `<svg xmlns="http://www.w3.org/2000/svg" width="480" height="240" viewBox="0 0 480 240" preserveAspectRatio="xMidYMid slice" aria-hidden="true">${defs(u)}
     <g stroke="#fff" stroke-opacity=".06">${Array.from({ length: 9 }, (_, i) => `<path d="M${i * 60} 0v240"/>`).join('')}${Array.from({ length: 5 }, (_, i) => `<path d="M0 ${i * 60}h480"/>`).join('')}</g>
-    ${biscuitCut(u, 92, 122, 1.05)}${starRoad(u, 240, 150, 1)}${waferTower(u, 386, 132, 1.05)}
+    ${pipeGraphic(u, PVC_PIECES[0], 92, 122, 1.05)}${starRoad(u, 240, 150, 1)}${panelTower(386, 132, 1.05)}
     ${sparkles([[150, 40, 7, 1], [318, 58, 5, 0.8], [440, 34, 6, 0.9], [36, 200, 4, 0.7]])}
   </svg>`;
 }
@@ -97,12 +101,52 @@ export function gameArt(gameId) {
   const u = nextUid('agame');
   const open = `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 480 240" preserveAspectRatio="xMidYMid slice" aria-hidden="true">${defs(u)}`;
   const scene = {
-    'lezzet-kesici': biscuitCut(u, 240, 124, 2),
+    'lezzet-kesici': `<path d="M85 178C174 176 273 115 396 61" fill="none" stroke="url(#${u}trail)" stroke-width="6" stroke-linecap="round"/>
+      ${pipeGraphic(`${u}a`, PVC_PIECES[0], 132, 123, 1.13)}
+      ${pipeGraphic(`${u}b`, PVC_PIECES[2], 245, 95, .92)}
+      ${pipeGraphic(`${u}c`, PVC_PIECES[1], 348, 134, 1.03)}`,
     'yildiz-kosusu': starRoad(u, 240, 128, 1.7),
-    'gofret-kulesi': waferTower(u, 240, 128, 1.8),
+    'gofret-kulesi': panelTower(240, 113, 1.8),
     _test: `<circle cx="240" cy="120" r="70" fill="url(#${u}glow)"/><circle cx="240" cy="120" r="40" fill="none" stroke="${ACC1}" stroke-width="5"/><circle cx="240" cy="120" r="16" fill="${ACC2}"/>`,
   }[gameId] || '';
-  return `${open}${scene}${sparkles([[70, 50, 7, 0.9], [410, 64, 6, 0.8], [380, 196, 4, 0.7]])}</svg>`;
+  return `${open}${scene}${sparkles([[70, 50, 7, 0.9], [410, 64, 6, 0.8], [380, 196, 4, 0.7]])}</svg>${gameId === 'gofret-kulesi'
+    ? `<video class="arena-game-preview" data-preview-src="${TOWER_PREVIEW}" muted loop playsinline preload="none" aria-hidden="true"></video>` : ''}`;
+}
+
+export function mountGamePreview(container, ctx) {
+  const video = container?.querySelector('.arena-game-preview');
+  if (!video) return;
+  const doc = video.ownerDocument;
+  const motion = doc.defaultView.matchMedia('(prefers-reduced-motion: reduce)');
+  const show = () => {
+    if (!motion.matches && !doc.hidden) video.classList.add('is-on');
+  };
+  const hide = () => video.classList.remove('is-on');
+  const sync = () => {
+    if (motion.matches || doc.hidden) {
+      video.pause();
+      if (motion.matches) hide();
+      return;
+    }
+    if (!video.hasAttribute('src')) video.src = video.dataset.previewSrc;
+    video.play().catch(error => {
+      if (!ctx.alive || error.name === 'AbortError') return;
+      hide();
+      console.warn('[arena] Oyun videosu oynatılamadı:', error);
+    });
+  };
+  video.addEventListener('playing', show);
+  video.addEventListener('error', hide);
+  motion.addEventListener('change', sync);
+  doc.addEventListener('visibilitychange', sync);
+  ctx.cleanup(() => {
+    video.pause();
+    video.removeEventListener('playing', show);
+    video.removeEventListener('error', hide);
+    motion.removeEventListener('change', sync);
+    doc.removeEventListener('visibilitychange', sync);
+  });
+  sync();
 }
 
 /** Nasıl oynanır kartı ikonları (24×24 çizgi ikon dili). */

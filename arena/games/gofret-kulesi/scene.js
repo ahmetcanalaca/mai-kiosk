@@ -1,10 +1,10 @@
 /**
- * Gofret Kulesi — Three.js sahnesi (oyun ve lobi önizlemesi ortak; spec 04 §3, §8). Kurallar `stack.js`'te; bu modül
+ * Modül Kulesi — Three.js sahnesi (oyun ve lobi önizlemesi ortak; spec 04 §3, §8). Kurallar `stack.js`'te; bu modül
  * yalnız gösterir. three `createThreeStage` ile tembel yüklenir; `THREE` parametre olarak gelir.
  *
  * - Ortografik izometrik kamera; tepe katmanı ekran yüksekliğinin ~%60'ında (alttan) kalacak biçimde yumuşak yükselir,
  *   kule yükseldikçe çok hafif uzaklaşır. Oyun sonunda 2 sn'de tüm kuleyi gösterir.
- * - Katmanlar tek doku atlası + tek MeshLambertMaterial (gofret / krema / çikolata dönüşümlü, her 10. kat Yıldız Katı);
+ * - Katmanlar tek doku atlası + tek MeshLambertMaterial (renkli oluklu panel, her 10. kat Yıldız Katı);
  *   hemisphere + directional ışık, gerçek gölge yok.
  * - 100+ kat (spec 04 §8): görüşün altına inen katmanlar gizlenir; 10 katlık bloklar tamamen gizlenince TEK geometride
  *   birleştirilir (tek draw call) ve ayrık geometriler bırakılır. Kare başına çizilen nesne sayısı kule boyundan bağımsız.
@@ -13,9 +13,9 @@
  */
 import { disposeObject3D } from '../../engine/three-stage.js';
 import { atlasLayout, writeSlab, slabIndices, slabDesc, SLAB_VERTS, FACE_NX, FACE_PX, FACE_NZ, FACE_PZ } from './slab.js';
-import { drawAtlas } from './atlas.js';
+import { drawAtlas } from './atlas.js?v=8';
 import { AXIS_X, layerType } from './stack.js';
-import { skyBands, skyBandFor, mix, KIOSK } from './palette.js';
+import { skyBands, skyBandFor, mix, KIOSK } from './palette.js?v=8';
 import { createCanvasTexture, createGradientSky, createConfetti, projectToCss, memorySnapshot } from '../../engine/three-kit.js';
 
 /** Kamera yönü (+x, +y, −z köşesinden bakar): kayan katmanlar arkadaki iki kenardan (−X ve +Z) girer. */
@@ -40,7 +40,7 @@ const clamp01 = (k) => (k < 0 ? 0 : k > 1 ? 1 : k);
  * @param {any} opts.renderer
  * @param {number} opts.aspect
  * @param {Record<string, number>} opts.cfg
- * @param {{ wafer: string, cream: string, chocolate: string, gold: string }} opts.palette
+ * @param {{ panels: readonly string[], gold: string }} opts.palette
  * @param {{ acc1: string, acc2: string, gold: string }} opts.tokens
  * @param {Document} opts.doc
  * @param {boolean} [opts.perfMode]
@@ -113,8 +113,8 @@ export function createTowerScene(THREE, opts) {
   sun.position.set(2.0, 5.0, -1.2);
   scene.add(hemi, sun);
 
-  // ---------- Servis tabağı (kare) + ayak ----------
-  const plateMat = new THREE.MeshLambertMaterial({ color: KIOSK.porcelain });
+  // ---------- Platform + ayak ----------
+  const plateMat = new THREE.MeshLambertMaterial({ color: KIOSK.platform });
   const plate = new THREE.Mesh(new THREE.BoxGeometry(1.5, 0.07, 1.5), plateMat);
   plate.position.y = -0.035;
   const stem = new THREE.Mesh(new THREE.CylinderGeometry(0.17, 0.42, 5, 28), plateMat);
@@ -389,7 +389,7 @@ export function createTowerScene(THREE, opts) {
   }
 
   // ---------- Konfeti (kilometre taşı) ----------
-  const confettiColors = [tokens.acc1, tokens.acc2, tokens.gold, KIOSK.white, palette.wafer, KIOSK.aiPink];
+  const confettiColors = [tokens.acc1, tokens.acc2, tokens.gold, KIOSK.white, ...palette.panels];
   const confetti = createConfetti(THREE, { count: cfg.confettiCount, colors: confettiColors, next });
   if (lowFx) confetti.setBudget(cfg.confettiCount / 2);
   scene.add(confetti.mesh);

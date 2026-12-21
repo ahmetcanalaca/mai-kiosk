@@ -1,14 +1,15 @@
 /*
- * Yıldız Arena — önyükleyici (klasik betik; kiosk-engine.js ve deneyim betiklerinden sonra, boot()'tan önce yüklenir).
+ * Oyun Arenası — önyükleyici (klasik betik; kiosk-engine.js ve deneyim betiklerinden sonra, boot()'tan önce yüklenir).
  * kiosk-engine.js'e dokunmadan (karar K-04): EXPS / EXP_ORDER / SCREENS kaydı; expArt, boot ve App.go sarmalama;
- * #/arena… rotaları (K-03); ⚙ paneline "Yıldız Arena" öğesi (K-16); özellik bayrağı (K-06). Ekranların kodu ve
+ * #/arena… rotaları (K-03); ⚙ paneline Arena öğesi (K-16); özellik bayrağı (K-06). Ekranların kodu ve
  * stilleri ilk Arena ekranında tembel yüklenir (K-05). Gizli değer içermez.
  */
 (() => {
   'use strict';
   if (typeof EXPS === 'undefined' || typeof SCREENS === 'undefined' || typeof App === 'undefined' || typeof boot !== 'function') return;
 
-  const VERSION = '5';
+  const VERSION = '14';
+  const NAME = 'Oyun Arenası';
   const base = new URL('./', document.currentScript.src);
   let apiBase = new URL('../api/arena/', base);
   let publicApi = false;
@@ -23,9 +24,10 @@
   const state = { enabled: false, config: null, server: null, serverStatus: 'pending', staticPending: true, glyphs: null, app: null, booted: false, pendingHash: null };
 
   EXPS.arena = {
-    id: 'arena', name: 'Yıldız Arena', tag: 'Oyun', duration: '≈ 1 dk', start: 'arena.lobby',
+    id: 'arena', name: NAME, tag: 'Oyun', duration: '≈ 1 dk', start: 'arena.lobby',
     steps: ['Maskot', 'İsim', 'Oyna', 'Skor'], c1: '#22D3EE', c2: '#8B5CF6',
     desc: 'Üç mini oyun, tek hedef: zirve. Maskotunu seç, adını yaz, liderlik tablosuna yerleş.',
+    preview: { src: 'assets/previews/oyun-arenasi.webp', focus: 43 },
   };
 
   const bootInfo = () => ({ config: state.config, server: state.server, base, apiBase, dev, version: VERSION, setEnabled });
@@ -53,7 +55,7 @@
 
   const BUSY_VIEWS = ['validating', 'play', 'tv'];
   const VIEWS = [
-    ['lobby', 'Yıldız Arena', 0], ['intro', 'Oyun tanıtımı', 0], ['mascot', 'Maskot seçimi', 1], ['name', 'İsim', 2],
+    ['lobby', NAME, 0], ['intro', 'Oyun tanıtımı', 0], ['mascot', 'Maskot seçimi', 1], ['name', 'İsim', 2],
     ['validating', 'İsim kontrolü', 2], ['play', 'Oyun', 3], ['result', 'Skor', 4], ['leaders', 'Liderlik tabloları', 0],
     ['tv', 'TV modu', 0], ['admin', 'Arena yönetimi', 0],
   ];
@@ -70,7 +72,7 @@
           .then((m) => m.mount(view, el, ctx, params, bootInfo()))
           .catch((err) => {
             console.error(err);
-            if (ctx.alive) el.innerHTML = '<div class="scr-head center"><h2>Yıldız Arena açılamadı</h2><p class="lead">Sayfayı yenileyip tekrar dener misin?</p></div>';
+            if (ctx.alive) el.innerHTML = `<div class="scr-head center"><h2>${NAME} açılamadı</h2><p class="lead">Sayfayı yenileyip tekrar dener misin?</p></div>`;
           });
       },
     };
@@ -209,7 +211,7 @@
   async function prepare() {
     const [cfg, glyphs] = await Promise.all([
       probe(new URL(`arena.config.json?v=${VERSION}`, base), 4000),
-      import('./ui/glyphs.js'),
+      import('./ui/glyphs.js?v=12'),
     ]);
     state.glyphs = glyphs;
     if (cfg.status === 'unreachable') pollStatic(0);
@@ -261,7 +263,7 @@
   }
 
   /**
-   * ⚙ ayar paneline "Yıldız Arena" sekmesi (spec 01 §9: mevcut panel varsa yeni sekme; K-16). Panel aynı kökenli
+   * ⚙ ayar paneline Arena sekmesi (spec 01 §9: mevcut panel varsa yeni sekme; K-16). Panel aynı kökenli
    * iframe'dir (copilot/index.html); sekme ve bölüm, panel hazır olduğunda çalışma anında eklenir — copilot dosyaları değişmez.
    * Sekme geçişi panelin kendi genel `data-settings-tab` işleyicisiyle çalışır.
    */
@@ -275,7 +277,7 @@
     // Ortam değişkeniyle kapalıysa (ARENA_ENABLED=false) yönetim paneli Arena'yı açamaz; sekme eklenmez (QA B-7).
     if (publicApi || (state.server && state.server.enabledEnv === false)) return;
     const tab = doc.createElement('button');
-    Object.assign(tab, { type: 'button', id: 'arenaTab', textContent: 'Yıldız Arena', tabIndex: -1 });
+    Object.assign(tab, { type: 'button', id: 'arenaTab', textContent: NAME, tabIndex: -1 });
     tab.setAttribute('role', 'tab');
     tab.setAttribute('aria-selected', 'false');
     tab.setAttribute('aria-controls', 'settingsArena');
@@ -286,7 +288,7 @@
     panel.hidden = true;
     panel.setAttribute('role', 'tabpanel');
     panel.setAttribute('aria-labelledby', 'arenaTab');
-    panel.innerHTML = `<h3>Yıldız Arena</h3>
+    panel.innerHTML = `<h3>${NAME}</h3>
       <p class="settings-help muted">Oyunları aç / kapat, liderlik tablolarını sıfırla, kayıt gizle, CSV al ve isim moderasyonunu dene. Yönetici PIN'i gerekir.</p>
       <p class="settings-help muted">Durum: ${state.enabled ? 'açık' : 'kapalı'} · ${state.server ? 'sunucu modu' : 'yerel mod (backend yok)'}</p>
       <button type="button" class="settings-save" id="arenaAdminOpen">Yönetim panelini aç</button>`;

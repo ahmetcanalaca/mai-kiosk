@@ -1,9 +1,9 @@
 /**
- * Lezzet Kesici — önceden çizilen sprite'lar (spec 02 §6). Parlamalar, bulut, kuyruklu yıldız, kırıntı ve parıltılar
+ * Malzeme Kesici — önceden çizilen sprite'lar (spec 02 §6). Parlamalar, bulut, kuyruklu yıldız ve parçacıklar
  * bir kez küçük tuvallere çizilir; kare başına gradyan / gölge hesaplanmaz. Ölçek (sanal px → cihaz px) değişince yeniden
- * üretilir. Tüm görseller bu dosyada özgün olarak çizilir; ürün görselleri yalnız platformun `loadProductImage`'ından
- * (Lezzet Lab "Temel" illüstrasyonları) gelir.
+ * üretilir. PVC parçaları ortak vektör çizimlerinden gelir.
  */
+import { PVC_PIECES, pvcPieceArt } from './materials.js';
 
 const TAU = Math.PI * 2;
 
@@ -26,15 +26,13 @@ export function readTokens(el) {
   };
 }
 
-/**
- * Ürün görseli: yalnız platformun `loadProductImage`'ı (Lezzet Lab "Temel" illüstrasyonları). Lab SVG'lerindeki CSS
- * değişkenlerini platform çözer (PT-01; K-65'teki geçici çözüm kaldırıldı).
- * @param {{ image: string }} product
- * @param {(p: object) => Promise<HTMLImageElement>} loadProductImage
- * @returns {Promise<HTMLImageElement | null>}
- */
-export async function loadProductArt(product, loadProductImage) {
-  return typeof loadProductImage === 'function' ? loadProductImage(product) : null;
+export function loadMaterialArt() {
+  return Promise.all(PVC_PIECES.map(piece => svgToImage(
+    `<svg xmlns="http://www.w3.org/2000/svg" width="320" height="280" viewBox="0 0 160 140">${pvcPieceArt(piece, 'pvc')}</svg>`
+  ).catch(error => {
+    console.warn('[lezzet-kesici] Parça görseli yüklenemedi:', piece.id, error);
+    return null;
+  })));
 }
 
 /** '#RRGGBB' → [r, g, b]; geçersizse beyaz. */
@@ -319,7 +317,7 @@ export function createArt(doc, opts) {
     release();
     sprites.product = colors.map((_, i) => productSprite(i));
     const R = opts.productRadius * U;
-    // Koyu ürünlerin (çikolata) parlaması koyu zeminde görünmez: rengi sıcak bir açık tona karıştırılır.
+    // Koyu parçaların parlama rengini açarak sahneden ayır.
     sprites.glow = colors.map((col) => {
       const c = luminance(col) < 0.42 ? mix(col, '#ffd9a0', 0.55) : col;
       return radial(R * 2.9, [[0, rgba(c, 0.62)], [0.45, rgba(c, 0.22)], [1, rgba(c, 0)]]);

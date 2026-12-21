@@ -1,12 +1,12 @@
 /** İsim girişi (spec 01 §3): ekran klavyesi, 0/12 sayacı, anlık biçim hatası, Tamam yalnız biçim geçerliyse. */
-import { T } from '../core/text.js';
+import { T } from '../core/text.js?v=7';
 import { watchIdle } from '../core/idle.js';
 import { draft, clearPlayer } from '../core/player.js';
 import { displayName, formatCheck, messageFor } from '../moderation/normalize.js';
-import { scrHead, gameInfo, go, sfx, setHeaderTitle, esc, mascotOrb } from './common.js';
+import { scrHead, gameInfo, go, sfx, setHeaderTitle, esc, mascotOrb } from './common.js?v=7';
 import { keyboardHTML, mountKeyboard, applyKey } from './keyboard.js';
 
-const ARENA_KVKK = 'Yıldız Arena\'da yalnızca tabloda görünecek ismini (gerçek adın olmak zorunda değil) ve seçtiğin maskotu kaydederiz. İsim, uygunsuz içerik kontrolü için Azure AI Content Safety ve Microsoft Foundry\'ye yalnızca metin olarak gönderilir. Fotoğraf, telefon veya e-posta alınmaz; kayıtlar etkinlik sonunda silinir.';
+const ARENA_KVKK = 'Bu oyun alanında yalnızca tabloda görünecek ismini (gerçek adın olmak zorunda değil) ve seçtiğin maskotu kaydederiz. İsim, uygunsuz içerik kontrolü için Azure AI Content Safety ve Microsoft Foundry\'ye yalnızca metin olarak gönderilir. Fotoğraf, telefon veya e-posta alınmaz; kayıtlar etkinlik sonunda silinir.';
 
 export function mount(el, ctx, { gameId, name, error }, app) {
   const info = gameInfo(app, gameId);

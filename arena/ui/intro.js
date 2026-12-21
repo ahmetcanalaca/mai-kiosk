@@ -1,10 +1,10 @@
 /** Oyun tanıtımı (INTRO, spec 01 §7.1): ad, tagline, 3 "Nasıl oynanır" kartı, süre chip'i, Oyna →, ilk 10 tablosu. 45 sn → lobi. */
-import { T } from '../core/text.js';
+import { T } from '../core/text.js?v=7';
 import { watchIdle } from '../core/idle.js';
 import { getPlayer, clearPlayer } from '../core/player.js';
-import { copilotChip, gameInfo, go, sfx, setHeaderTitle, esc, howtoIcon } from './common.js?v=5';
-import { gameArt } from './glyphs.js';
-import { boardHTML, mountBoard, rememberLeader } from './leaderboard.js';
+import { copilotChip, gameInfo, go, sfx, setHeaderTitle, esc, howtoIcon } from './common.js?v=7';
+import { gameArt, mountGamePreview } from './glyphs.js?v=12';
+import { boardHTML, mountBoard, rememberLeader } from './leaderboard.js?v=7';
 
 export function mount(el, ctx, { gameId }, app) {
   const info = gameInfo(app, gameId);
@@ -29,6 +29,7 @@ export function mount(el, ctx, { gameId }, app) {
     </div>
     <div class="scr-foot arena-foot-chip">${copilotChip(9)}</div>`;
 
+  mountGamePreview(el, ctx);
   def.load().catch(() => {}); // görseller ve kod INTRO'da arka planda hazırlanır (spec 01 §12)
   mountBoard(el.querySelector('.arena-board'), ctx, app, { gameId, unit: info.scoreUnit === 'kat' ? 'kat' : '', playerId: getPlayer()?.id, onData: (data, scope) => rememberLeader(app, gameId, data, scope) });
 

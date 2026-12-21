@@ -11,7 +11,7 @@ const PRODUCT_IMAGES = {
 
 'use strict';
 /* ==========================================================================
-   YILDIZ HOLDİNG × MICROSOFT · YAPAY ZEKÂ DENEYİM KİOSKU
+   MICROSOFT · YAPAY ZEKÂ DENEYİM KİOSKU
    --------------------------------------------------------------------------
    Demo sonuçları cihazda üretilir. Canlı modun ayarları açılışta alınır;
    API anahtarı tarayıcı depolamasına yazılmaz.
@@ -19,13 +19,14 @@ const PRODUCT_IMAGES = {
 const CONFIG = {
   sound: true,             // Dokunma / deklanşör / başarı sesleri
   ambientMotion: true,     // Arka plan hareketleri. Zayıf donanımda false yapın (düşük FPS'te otomatik kapanır).
+  talkMeUrl: 'https://Socar.melihtekin.com',           // HTTPS adresi veya kioska göreli sayfa yolu. Boşsa Talk Me devre dışıdır.
   event: {
     title: 'Yapay Zekâ Deneyim Alanı',
-    partnerName: 'Yıldız Holding',
-    partnerLogo: 'assets/yildiz-holding-logo-light.png', // Koyu zemin için şeffaf logo; boşsa yazı kullanılır.
+    partnerName: '',
+    partnerLogo: '', // Koyu zemin için şeffaf logo; boşsa iş ortağının adı kullanılır.
     productBrand: 'Ülker',
     productLogo: 'assets/ulker-logo.png',
-    hashtag: '#YıldızınıParlat',
+    hashtag: '',
   },
   idle: { warnAfterSec: 75, countdownSec: 12 },
   share: {
@@ -47,31 +48,38 @@ const CONFIG = {
   mock: { speed: 1 },      // Demo bekleme sürelerini ölçekler (0.3 = daha hızlı)
 };
 
+const STUDIO_BRAND = {
+  partnerName: 'SOCAR Türkiye',
+  partnerLogo: 'assets/socar-lockup-dark.png',
+  headerLogo: 'assets/socar-lockup-header.png',
+  wordmark: 'SOCAR',
+  signature: 'logos',
+};
+
 /* ---------- Deneyimler ---------- */
 const EXPS = {
   photo: {
-    id: 'photo', name: 'Tatlı Anı Stüdyosu', tag: 'Fotoğraf', duration: '≈ 1 dk', start: 'photo.quiz',
+    id: 'photo', name: 'Enerji Anı Stüdyosu', tag: 'Fotoğraf', duration: '≈ 1 dk', start: 'photo.quiz',
     steps: ['Karakter', 'Tema', 'Poz', 'Sonuç'], c1: '#ff4d6d', c2: '#ff9f43',
-    desc: 'Lezzet ruhunu keşfet, temanı seç, poz ver. Yapay zekâ seni Ülker evreninin yıldızı yapsın.',
-    
+    desc: 'Enerjinin bir alanını keşfet, temanı seç ve sana özel bir portre oluştur.',
   },
   podcast: {
     id: 'podcast', name: 'Zaman Yolculuğu', tag: 'Nostalji Podcast', duration: '≈ 3 dk', start: 'podcast.product',
-    steps: ['Ürün', 'Dönem', 'An', 'Selfie', 'Detay', 'Sonuç'], c1: '#ff9f43', c2: '#ff4d6d',
-    desc: 'Selfieni çek; o yaştaki halinle anını fotoğraflı, sepya bir radyo tiyatrosuna dönüştürelim.',
-    
+    steps: ['Alan', 'Dönem', 'An', 'Selfie', 'Detay', 'Sonuç'], c1: '#ff9f43', c2: '#ff4d6d',
+    desc: 'Bir enerji alanı ve dönem seç; anını üç sahneli, sesli bir hikâyeye dönüştür.',
+    preview: { src: 'assets/previews/zaman-yolculugu.webp', focus: 54 },
   },
   lab: {
-    id: 'lab', name: 'Lezzet Laboratuvarı', tag: 'Yeni ürün', duration: '≈ 1 dk', start: 'lab.base',
-    steps: ['Temel', 'Lezzet', 'An', 'Not', 'Sonuç'], c1: '#22d3a0', c2: '#ffc94d',
-    desc: 'Hayalindeki yeni Ülker lezzetini tasarla; adını, sloganını ve ambalajını yapay zekâ yaratsın.',
-    
+    id: 'lab', name: 'Malzeme Laboratuvarı', tag: 'Konsept tasarım', duration: '≈ 1 dk', start: 'lab.base',
+    steps: ['Malzeme', 'Özellik', 'Kullanım', 'Not', 'Sonuç'], c1: '#22d3a0', c2: '#ffc94d',
+    desc: 'Bir malzeme ailesi, tasarım tercihi ve kullanım alanı seç; temsili prototipini oluştur.',
+    preview: { src: 'assets/previews/malzeme-laboratuvari.webp', focus: 53 },
   },
   invention: {
     id: 'invention', name: 'Lezzet 2.0', tag: 'Süper icat', duration: '≈ 1 dk', start: 'invention.base',
     steps: ['Kategori', 'Lezzet', 'Güç', 'Fotoğraf', 'Sonuç'], c1: '#c47aff', c2: '#ffac79',
     desc: 'Bir tat seç, süper gücünü ver. Atıştırmalık icadınla aynı kareye gir.',
-    
+    preview: { src: 'assets/previews/icat-studyosu.webp', focus: 38 },
   },
 };
 const EXP_ORDER = ['photo', 'lab', 'podcast', 'invention'];
@@ -92,7 +100,7 @@ const PRODUCTS = [
   {
     id: 'gofret', name: 'Çikolatalı Gofret', packLines: ['Çikolatalı', 'Gofret'], kind: 'Çikolata kaplı gofret', motif: 'wafer', image: PRODUCT_IMAGES.gofret, shape: 'bar',
     colors: ['#e3191f', '#8c0b12', '#ffd21a', '#4a2414'], ingredientEn: 'crispy wafer layers and chocolate',
-    persona: { title: 'Katman katman yaratıcı', desc: 'Her fikre çıtır bir kat eklersin; beyin fırtınalarının yıldızısın.', glyph: 'layers', hue: ['#3fd9ff', '#3a63ff'] },
+    persona: { title: 'Katman katman yaratıcı', desc: 'Her fikre çıtır bir kat eklersin; yeni fikirler seninle şekillenir.', glyph: 'layers', hue: ['#3fd9ff', '#3a63ff'] },
     reveal: 'Kat kat çıtırlık, bol çikolata… Fikirlerini katman katman büyüten yaratıcı ruhunla tam bir Çikolatalı Gofret’sin!',
     adLine: 'Çıtırlığın yeni yüzü',
   },
@@ -106,29 +114,271 @@ const PRODUCTS = [
   {
     id: 'halley', name: 'Halley', kind: 'Marshmallowlu bisküvi', motif: 'comet', image: PRODUCT_IMAGES.halley, shape: 'pouch',
     colors: ['#d9a55b', '#7a4a1c', '#1f8a4c', '#3a1d10'], ingredientEn: 'fluffy marshmallow clouds and chocolate',
-    persona: { title: 'Aklı yıldızlarda', desc: 'Hayal kurar, sonra gerçeğe dönüştürürsün. Sınır tanımazsın.', glyph: 'comet', hue: ['#a98bff', '#5b3df5'] },
-    reveal: 'Adını 1986’da Dünya’yı ziyaret eden kuyruklu yıldızdan alan efsane… Hayalleriyle yörüngeleri aşan bir kâşifsin!',
+    persona: { title: 'Ufkun ötesini düşünen', desc: 'Hayal kurar, sonra gerçeğe dönüştürürsün. Sınır tanımazsın.', glyph: 'comet', hue: ['#a98bff', '#5b3df5'] },
+    reveal: 'Adını 1986’da Dünya’nın yakınından geçen Halley’den alan efsane… Hayalleriyle yörüngeleri aşan bir kâşifsin!',
     adLine: 'Hayallerin yeni yüzü',
   },
 ];
 
-/* ---------- Fotoğraf temaları (prompt’lar MAI için İngilizce tutuldu) ---------- */
-const THEMES = [
-  { id: 'snowglobe', name: 'Yılbaşı Kar Küresi', desc: 'Karlar içinde, sihirli bir kürenin içinde sen.', palette: ['#9cc7ff', '#ffffff', '#ffd27a', '#3b82f6'],
-    prompt: 'Scene: one clear crystal snow globe with a simple unbranded round base on a cozy New Year table. Keep a little snow and miniature firs behind the figure, warm golden lights outside, and glare away from the face and product.' },
-  { id: 'adface', name: 'Reklam Yüzü', desc: 'Yeni kampanyanın yüzü sensin; billboardlar seni bekliyor.', palette: ['#ff4d6d', '#ff9f43', '#ffffff', '#ffd166'],
-    prompt: 'Scene: a premium collectible-character campaign for {product}; casual modern outfit, standing on a sleek circular display stand in the main package color. A vibrant seamless background in package colors, a few floating {ingredient} pieces, restrained smooth liquid splashes and energetic graphic accents. Bright commercial studio lighting with soft rim light, sharp focus and refined material detail.' },
-  { id: 'blocky', name: 'Minecraft Dünyası', desc: 'Bloklardan bir dünyada kahraman ol.', palette: ['#5dbb3f', '#8a5a33', '#6fb8ff', '#ffe14d'],
-    prompt: 'Scene: an original voxel forest clearing built from stepped cubic grass and soil, with cube-canopy trees, small block flowers and square clouds. Bright directional daylight and soft contact shadows tie the character, terrain and package together.' },
-  { id: 'factory', name: 'Çikolata Fabrikası', desc: 'Çikolata nehirlerinin baş şefi sen ol.', palette: ['#c8922e', '#5a2e15', '#fbe08a', '#8a4a22'],
-    prompt: 'Scene: one inviting chocolate workshop with copper tempering equipment, a narrow channel of molten chocolate and a clean production conveyor behind the chocolatier. Use warm directional light, a plain apron and an unbranded factory. Keep machinery, ingredients and reflections clear of the face and held product.' },
-  { id: 'space', name: 'Uzay Yolculuğu', desc: 'Kuyruklu yıldızın peşinde bir astronot.', palette: ['#7b2ff7', '#00c2ff', '#f107a3', '#ffffff'],
-    prompt: 'Scene: a full-body astronaut floating against a deep violet and cyan nebula, with one distant ringed planet and a bright comet crossing the upper background. Use the look of a refined collectible figure: an ivory-silver suit with woven fabric, clean seams and metal fittings. Raise the visor so the entire face and glasses if present stay visible. Use a gentle warm key light and cool rim light. Keep stars, reflections and comet trails behind the astronaut and clear of the face, chest and snack.' },
-  { id: 'popart', name: 'Pop Art Afiş', desc: 'Rengârenk, cesur bir çizgi roman kapağı.', palette: ['#ffd400', '#ff2d55', '#00b4ff', '#1b1b2f'],
-    prompt: 'Scene: a bold pop-art comic-book poster with halftone dots, thick black outlines and vibrant yellow, magenta and cyan; the person stylized in pop-art comic style while staying recognizable; energetic graphic shapes without speech bubbles.' },
+/* Stüdyo ve Zaman Yolculuğu'nun ortak enerji alanları. */
+const STUDIO_TOPICS = [
+  {
+    id: 'petrokimya', name: 'Petrokimya', icon: 'flask',
+    preview: { src: 'assets/previews/petrokimya.webp', alt: 'Şeffaf şişe, film ve kap örnekleri.' },
+    colors: ['#3dddc2', '#157ba0', '#c4f6e4'],
+    persona: { glyph: 'layers', title: 'Malzeme kâşifi', desc: 'Bir malzemenin nelere dönüşebileceğini merak edersin.' },
+    product: 'Petkim · PETİLEN G1-21 (AYPE)',
+    desc: 'Petkim’in kataloğundaki PETİLEN G1-21 bir alçak yoğunluklu polietilen hammaddesidir.',
+    scene: 'A materials design studio with a few abstract polymer samples in transparent display trays and simple prototype shapes on a shelf. Make the materials an exhibit, not a finished branded product.',
+    previewCue: 'unbranded translucent polymer prototypes, shown as display objects or graphic motifs',
+    blockyProp: {
+      label: 'Büyüteç ve molekül modeli',
+      pose: 'The visitor holds a magnifying glass by its handle in one hand and a short educational molecule model in the other. Make the model from several small ivory cubes joined by thin charcoal rods, with open space between the cubes. Keep the magnifying glass at chest height, angled toward the model beside it. The visitor looks at the model through the clear lens; the lens and model stay below the eyes and clear of the face. The model represents a raw material, not a substance in a package. Show no bottle, pouch, pellets, liquid-filled container, or flame.',
+      framing: 'Frame the visitor from the waist up behind an exhibition lab bench, slightly left of center, in an unbranded light lab coat. Place the molecule to the right of their face, with their likeness clearly readable in three-quarter view. Sculpt the selfie’s distinctive brows, eyes, nose, jaw, and hairstyle into dimensional voxel forms rather than a generic face.',
+      scene: 'A bright voxel materials laboratory with tall windows overlooking block-built greenery, water, and a distant fictional industrial skyline. Warm sunlight from the right creates reflections on the bench, with soft cool fill on the face. Arrange a few solid color swatches and translucent polymer sheets along the bottom edges, not in front of the hands. Any distant monitor shows only an abstract cube diagram with no lettering. Keep the face, magnifying glass, and molecule sharp and prominent.',
+    },
+    portraitByTheme: {
+      adface: {
+        label: 'Büyüteç ve şeffaf molekül modeli',
+        pose: 'Put the visitor slightly left of center, waist-up behind a materials display bench in an unbranded white lab coat over a dark shirt. Keep their face clear in three-quarter view, looking gently toward the horizon. One hand holds a magnifying glass by its handle at chest level; the other holds a single transparent ball-and-stick molecule model that catches the sunlight. Show both hands and the complete objects below the face. Keep the face and held objects sharply in focus.',
+        scene: 'Frame the visitor on a public exhibition terrace above Baku Bay at sunset. Leave all three Flame Towers visible on the right, with warm reflections across the Caspian Sea. Use amber rim light and soft natural fill on the face. Along the lower edge of the frame, show a few clear containers of pale polymer granules and a translucent film roll, below both hands. Do not show a PET bottle, flags, logos, or readable text. This is an illustrative display, not an operating facility.',
+        variation: 'Vary the expression or viewing angle slightly; keep the white lab coat, both handheld objects, and the same Bakü backdrop and lighting.',
+        sceneReference: {
+          src: 'assets/studio-baku-material-reference.jpg',
+          label: 'Malzeme kâşifi Bakü sahne referansı',
+          direction: 'Use only the skyline and sunset lighting from this crop; keep the person, lab coat and handheld objects as specified in the portrait brief.',
+        },
+      },
+      factory: {
+        label: 'Büyüteç ve şeffaf molekül modeli',
+        pose: 'Frame the visitor from the waist up, slightly left of center on the visitor side of a materials display bench. Dress them in an unbranded white lab coat over a navy shirt, with clear workshop goggles above the eyebrows, not over the eyes. One hand holds a dark-handled magnifying glass at chest height; the other presents a short molecule model of clear faceted nodes joined by thin dark rods. The visitor glances from the lens toward the model, with the whole face and both hands visible in three-quarter view. Use fine voxel shaping on the face to preserve the selfie’s likeness; the lens and model stay below the eyes.',
+        scene: 'Build a spacious voxel-style materials production hall with tall sunlit windows on the left, blue-gray equipment, golden-yellow guardrails, and warm overhead strip lights. On the right, show a broad transparent polymer film sheet draped over a guarded display roller. Stack clear sample plates at the lower right and leave the visitor’s hands and face unobstructed. Use warm highlights on the film and a soft cool fill on the face. Keep the machinery an exhibit in the background, not something the visitor operates. No bottles, loose pellets, flames, logos or readable text.',
+        variation: 'Vary the expression or framing slightly; keep the same coat, magnifying glass, molecule model, and sunlit production hall with translucent film.',
+        sceneReference: {
+          src: 'assets/studio-materials-production-reference.jpg',
+          label: 'Üretim Dünyası sahne referansı',
+          direction: 'Use the reference only for the hall, golden lighting, and the clear film display on the right. It is not a likeness or pose reference.',
+        },
+      },
+      space: {
+        label: 'Büyüteç ve şeffaf film numunesi',
+        pose: 'Frame the visitor from the waist up in the left foreground on a public display terrace. They wear an unbranded white lab coat over a navy shirt with small lime accents on the sleeves. One hand holds a magnifying glass at chest height; the other pinches the corner of a single gently curved, palm-sized swatch of clear polymer film at shoulder height on the right. It is an open, flat sheet, not a pouch or a container. Give the sheet a bright transparent highlight so it reads against the city. Keep both hands and the complete sheet in frame below the eyes. The visitor looks toward the film in three-quarter view, with the selfie likeness clearly visible.',
+        scene: 'Imagine a future Baku on the Caspian Sea in warm late-afternoon light. Put curved white buildings with planted terraces and rooftop solar panels on the left, and an elevated passenger train curving through the greenery in the middle distance. Leave Baku Bay and all three existing Flame Towers readable on the right, with blue sky and warm sunlight. Along the lower edge, show a few clear material sample trays and a film roll without obscuring the hands. Keep the future architecture fictional; do not imply an existing project or environmental benefits. No bottles, logos, flags, or readable text.',
+        variation: 'Vary the expression or viewing angle slightly; keep the magnifying glass, clear film swatch, and the same future Baku skyline and rail line.',
+      },
+      popart: {
+        label: 'Büyüteç ve şeffaf film numunesi',
+        pose: 'Make the visitor the recognizable hero of a chest-up advertising poster. Use a confident three-quarter pose in an unbranded white lab coat over a navy shirt. One hand shows a single clear, gently curved polymer film swatch by its corner; the other holds a magnifying glass angled toward the swatch at chest height. Keep the lens, hands, and complete film swatch below and to the side of the face. Render the likeness with fine editorial contours and natural facial proportions, not a generic comic character.',
+        scene: 'Compose a text-free advertising poster with bold navy outlines, large coral and amber graphic shapes, teal accents, and a restrained halftone texture in the background. Use the clear film as the featured object: show its silhouette with fine ivory highlights and let the graphic backdrop remain visible through it. Keep the face and the film distinct and the composition clean. No headlines, captions, logos, speech bubbles, fake product packaging, or claims.',
+        variation: 'Vary the expression or the graphic shapes slightly while keeping the magnifying glass, clear film swatch, and text-free campaign poster layout.',
+      },
+      snowglobe: {
+        label: 'Büyüteç ve şeffaf molekül modeli',
+        location: 'Baku, Azerbaijan',
+        pose: 'Frame the visitor from the waist up, slightly left of center, in an unbranded off-white winter coat, a navy knitted scarf, and dark gloves. One gloved hand holds a magnifying glass at chest height; the other holds a single educational molecule model made of transparent cubes joined by short metal rods. Keep both hands and objects fully in frame below the face. The visitor looks slightly to the right in three-quarter view with a relaxed expression and an unobstructed face.',
+        scene: 'Set the realistic winter portrait on a snowy public overlook above Baku Bay. Keep all three Flame Towers visible on the right above the snow-dusted city and Caspian Sea. Add a snow-covered evergreen and warm lantern light on the left, with subtle falling snow that does not obscure the face. Balance amber sunset highlights against the cool blue winter sky and snow. At the bottom of the frame place stacked clear polymer sheets and a transparent film roll below the hands. No bottle, sample pouch, loose pellets, flames, logos or readable text.',
+        variation: 'Vary the expression or viewing angle slightly; keep the winter coat, scarf, magnifying glass, clear molecule model, and snowy Baku waterfront.',
+      },
+    },
+    portraitProp: {
+      reference: 'assets/studio-pet-bottle.svg',
+      description: 'one empty, transparent, unbranded PET bottle with a turquoise screw cap, a narrow neck, and a gently fluted body',
+      constraints: 'The bottle is completely empty, with no liquid or other contents. Do not include sample pouches, bags, loose pellets, or powder as props. The bottle is an illustrative PET prop, not a product made from the LDPE grade mentioned above. Do not add a label or branding.',
+    },
+    periodScene: 'A public materials exhibition with plain sample trays and simple period-appropriate models. No named company or facility.',
+  },
+  {
+    id: 'kara', name: 'Kara Ulaşımı', icon: 'route',
+    preview: { src: 'assets/previews/kara-ulasimi.webp', focus: 67, alt: 'Gün batımında otoyoldaki bir lojistik aracı ve ön planda yakıt pompası.' },
+    colors: ['#ffb66a', '#ad5b41', '#ffe0aa'],
+    persona: { glyph: 'compass', title: 'Rotayı çizen', desc: 'Yolculuğu planlamayı ve yeni rotalar bulmayı seversin.' },
+    product: 'STAR Rafineri · Motorin',
+    desc: 'STAR Rafineri’nin ürün kataloğunda dizel motorlar için kullanılan motorin yer alır.',
+    scene: 'A roadside viewing area overlooking a modern road and a distant logistics vehicle. Keep the person safely off the road. No fuel containers, hoses or fueling activity.',
+    previewCue: 'an unmarked logistics vehicle or road motif at a distance; the visitor stays off the road',
+    blockyProp: {
+      label: 'Harita',
+      pose: 'The visitor holds one unfolded paper map with both hands by its lower corners, tilted toward the camera at chest height and below the face. Give the map a visible paper fold, blocky terrain patches, and a contrasting winding route line without words, numbers, or game UI. The visitor stands behind the stone railing of a public lookout, off the road.',
+      framing: 'Frame the visitor from head to knees on the left side in an unbranded dark navy jacket with muted red accents. Turn their face slightly toward the camera in three-quarter view so both eyes remain visible above the map. Sculpt the selfie’s distinctive brows, eyes, nose, jaw, and hairstyle into dimensional voxel forms rather than a generic face.',
+      scene: 'A cinematic sunset over a divided coastal highway. The road runs from the lower right into the distance, with small unmarked freight trucks and a fictional industrial skyline beyond the wooded slopes. Leave the right half open to the road, reflective water, the low sun, and stepped clouds. Use warm amber rim light and soft blue fill on the face, with deep, layered voxel scenery. Keep the visitor and map sharp and dominant. Do not put slogans or readable text on rocks, signs, or trucks.',
+    },
+    portraitAction: {
+      label: 'Harita',
+      pose: 'Hold one unfolded paper map by its lower corners with both hands, angled toward the camera at chest height. Show a clear winding route over simple terrain and a visible paper fold, with no words or numbers. Keep the whole map below the face and both hands in frame.',
+      variation: 'Keep the paper map open in both hands below the face.',
+    },
+    portraitByTheme: {
+      adface: {
+        pose: 'Frame the visitor waist-up on the left in a midnight-blue field jacket. Use a three-quarter view with a brief glance along the route, keeping the eyes and face readable.',
+        scene: 'A cinematic look from a public overlook in Baku at sunset. Let a coastal boulevard curve through the right of the frame with a few small unmarked freight trucks in the distance. Keep the Caspian waterfront and all three Flame Towers beyond it. Use copper rim light, deep navy shadows, and warm reflections. Keep the visitor behind the railing and off the road.',
+      },
+      factory: {
+        pose: 'Place the visitor waist-up beside a visitor-side display table, in an unbranded navy jacket with a muted amber accent. Put the face and the open map in the foreground, in focus.',
+        scene: 'A dimensional voxel logistics show hall. Use tall windows, yellow safety rails, steel beams, and warm industrial lighting. Put a stationary unmarked freight truck on a display lane behind the visitor and a small cross-section display of roadway surfaces to the right. Keep the floor and display orderly, with no machinery in operation.',
+      },
+      space: {
+        pose: 'Frame the visitor on a public terrace, waist-up at the left, wearing an unbranded light field jacket over a dark shirt. Keep the face and map well lit while leaving room for the route into the city.',
+        scene: 'Imagine a future Baku waterfront with planted terraces, an elevated passenger train, and a coastal logistics lane visible in the distance. Its soft curve leads the eye toward Baku Bay and the three Flame Towers on the right. Use late-afternoon daylight and crisp shadows. The new infrastructure is fictional, not a claim about a real project or environmental benefits.',
+      },
+      popart: {
+        pose: 'Use a chest-up, three-quarter campaign portrait with a dark navy jacket and a copper accent. Draw the visitor’s recognizable features with clean contours and natural facial proportions.',
+        scene: 'Design a text-free advertising poster around the map: a single amber route line sweeps through bold indigo and coral road curves, with halftone shadows and a small distant truck silhouette. Keep the actual paper map distinct in the hands. No slogans, captions, logos, or signage.',
+      },
+      snowglobe: {
+        location: 'Baku, Azerbaijan',
+        pose: 'Frame the visitor waist-up in a dark insulated coat, knit scarf and gloves. Angle them three-quarter toward the camera, so the scarf and map leave the face clear.',
+        scene: 'A snowy coastal road overlook above Baku Bay. A curving boulevard and distant unmarked truck are visible below the public railing, with the Flame Towers beyond. Add sparse snowfall, cool blue snow and amber roadside lights. Keep the face sharp and the visitor off the roadway.',
+      },
+    },
+    periodScene: 'A public intercity travel setting with a period-appropriate bus or road in the distance. Keep the visitor safely off the road.',
+  },
+  {
+    id: 'havacilik', name: 'Havacılık', icon: 'plane',
+    preview: { src: 'assets/previews/havacilik.webp', focus: 50, alt: 'Gün batımında apron üzerinde bir yolcu uçağı ve ikmal aracı.' },
+    colors: ['#6ec8ff', '#4157c2', '#d9e9ff'],
+    persona: { glyph: 'comet', title: 'Ufku aşan', desc: 'Yeni yerler görmek ve yükseklerden bakmak sana ilham verir.' },
+    product: 'STAR Rafineri · Jet yakıtı',
+    service: 'SOCAR Aviation · Havacılık yakıtı ikmali',
+    desc: 'STAR Rafineri jet yakıtı üretir. SOCAR Aviation ise havacılık yakıtı tedarik ve ikmal hizmeti verir.',
+    scene: 'An airport terminal observation area with a passenger aircraft visible beyond the windows. Keep the person inside the public terminal and do not portray aircraft servicing or a real named airport.',
+    previewCue: 'a distant, unmarked passenger aircraft or an aircraft silhouette in a public display; no airside access',
+    blockyProp: {
+      label: 'Blok model uçak',
+      pose: 'The visitor presents one small, handheld voxel model airplane, supported from below by an open palm raised above shoulder height beside their head. Angle the model slightly upward as if demonstrating takeoff. Show its block-built fuselage, wings, and tail clearly in profile, with visible hand contact and no airline livery. Keep it separate from the real aircraft in the distance; the free hand holds nothing.',
+      framing: 'Frame the visitor from head to knees on the left side, wearing an unbranded light jacket with navy and reflective yellow accents. Keep the raised arm and the model beside the head, not across the face. Turn the face slightly toward the camera so both eyes remain visible. Sculpt the selfie’s distinctive brows, eyes, nose, jaw, and hairstyle into dimensional voxel forms rather than a generic face.',
+      scene: 'A cinematic sunset at a fictional voxel airport, seen from a public terminal observation terrace behind a railing. Put the control tower on the left and a larger unmarked passenger jet in the distance on the right, across the airfield. A tiny departing aircraft can silhouette against the stepped clouds, well away from the held model. Use golden rim light, cool blue fill on the face, and soft reflections on the pavement. Keep the visitor outside the operational apron; no servicing, fuel trucks, or hoses.',
+    },
+    portraitAction: {
+      label: 'Model uçak',
+      pose: 'Show one palm-sized model airplane supported from below by one open palm at shoulder height beside the face. Tilt its nose gently upward. Clearly separate its wings and tail from the background; the hand touches the model. The free hand stays empty. Do not float the model or add any airline markings.',
+      variation: 'Keep the model airplane supported by one hand beside the face, with its nose slightly raised.',
+    },
+    portraitByTheme: {
+      adface: {
+        pose: 'Frame the visitor waist-up on the left in a light jacket with navy trim. Use an eye-level three-quarter view; the model is beside the shoulder, not across the face.',
+        scene: 'Use a public aviation exhibition terrace overlooking Baku Bay at sunset. Leave all three Flame Towers and warm Caspian reflections visible on the right. A single distant aircraft silhouette in the sky sets the aviation context without competing with the held model. Use warm rim light and soft blue fill on the face.',
+      },
+      factory: {
+        pose: 'Stand the visitor waist-up on the public side of a hangar exhibit in an unbranded light work jacket. Keep the raised hand and the model separate from the display behind them.',
+        scene: 'A spacious voxel-style aircraft design exhibition hangar with tall windows, steel trusses and golden overhead lights. Behind a barrier, show a parked unmarked exhibition aircraft and a static wing-section display on the right. Keep the face and model sharp; no maintenance, fueling or aircraft servicing.',
+      },
+      space: {
+        pose: 'Frame the visitor waist-up on the left on a landscaped viewing terrace, in a light, unbranded jacket with muted teal details. Keep a clear gap between the model and the skyline.',
+        scene: 'Imagine a future Baku with a high public aviation viewing terrace above planted buildings and the elevated rail line. The Caspian and Flame Towers remain visible beneath a pale blue sky. A small fictional passenger aircraft in the far distance adds context, away from the held model. Keep the future structures fictional and use warm, natural daylight.',
+      },
+      popart: {
+        pose: 'Use a chest-up advertising portrait in a cream and cobalt jacket. Keep the visitor’s facial proportions recognizable and leave a clean graphic space around the held airplane.',
+        scene: 'Create a text-free aviation poster with a cobalt sky, bold gold takeoff arcs and pale stepped clouds. Add subtle halftone shadows and a small geometric control-tower silhouette. The held model is the only aircraft in the foreground. No lettering, livery, captions, or logos.',
+      },
+      snowglobe: {
+        location: 'Baku, Azerbaijan',
+        pose: 'Frame the visitor waist-up in a pale winter jacket, a dark scarf and gloves. Warm the visible face with soft light and leave the model clearly visible against the sky.',
+        scene: 'An outdoor winter aviation exhibition deck above Baku Bay. Use snow-dusted railings, distant Flame Towers and a tiny aircraft silhouette above the horizon. Cool blue snowfall contrasts with amber terrace lamps; falling snow does not cover the face or model. The visitor stays on the public deck, away from aircraft operations.',
+      },
+    },
+    periodScene: 'A public terminal viewing area with an unmarked passenger aircraft appropriate to the period, visible beyond the windows.',
+  },
+  {
+    id: 'denizcilik', name: 'Denizcilik', icon: 'ship',
+    preview: { src: 'assets/previews/denizcilik.webp', focus: 44, alt: 'Gün batımında bir limanda gemi ve ikmal iskelesi.' },
+    colors: ['#66e7bf', '#257d7c', '#b9f3ea'],
+    persona: { glyph: 'anchor', title: 'Denizlerin rehberi', desc: 'Yeni kıyılar, limanlar ve deniz yolculukları ilgini çeker.' },
+    product: 'Denizcilik yakıtları',
+    service: 'SOCAR Marine · Deniz yakıtı tedariki ve ikmali',
+    desc: 'SOCAR Marine, denizcilik yakıtı tedariki ve ikmali alanında hizmet verir.',
+    scene: 'A public waterfront lookout with a ship and geometric terminal silhouettes in the distance. Keep the person away from cargo and fuel operations. Use a fictional location unless a reference is provided.',
+    previewCue: 'a distant vessel or stylized ship and dock silhouettes; the visitor stays away from operations',
+    blockyProp: {
+      label: 'Dürbün',
+      pose: 'The visitor holds compact twin-barrel voxel binoculars in one hand at eye level and looks through them toward the right-hand harbor horizon. The eyepieces are just in front of their eyes. Both barrels run horizontally, parallel to the distant waterline: the front lenses are at the same height as the eyepieces, facing out across the harbor. Never tilt the lenses downward or toward the camera. The free hand rests on the white railing.',
+      framing: 'Frame the visitor from head to knees on the left side of a raised harbor viewing deck, in an unbranded navy jacket, a red-orange vest, and a white captain-style cap. Use a front three-quarter angle from the left so the near eye, profile, and both level barrels remain readable. The visitor’s gaze follows the binoculars toward the horizon, not the camera. Sculpt the selfie’s distinctive brows, eyes, nose, jaw, and hairstyle into dimensional voxel forms rather than a generic face.',
+      scene: 'A cinematic sunset over a fictional voxel harbor, viewed from a public deck with a white railing leading into the frame. Place an unmarked cargo ship on the right, across the water, with silhouettes of container cranes and a layered shoreline farther back. Keep the low sun and its amber reflection visible against deep blue water and stepped clouds. Light the visitor and binoculars with a warm rim and cool fill. Keep the deck separate from port operations; show no transfer hoses or active cargo handling.',
+      variation: 'Keep the binoculars at eye level, with the barrels horizontal and the gaze aimed out toward the horizon.',
+    },
+    portraitAction: {
+      label: 'Dürbün',
+      pose: 'Hold compact twin-barrel binoculars in one hand at eye level. Their barrels stay horizontal, parallel to the distant waterline, with the eyepieces toward the eyes and the front lenses aimed at the right-hand horizon, never down or at the camera. The gaze follows the lenses and the free hand stays empty. Use a three-quarter view so the near eye, profile, and both level barrels remain readable.',
+      variation: 'Keep the binoculars at eye level, with the barrels horizontal and the gaze aimed out toward the horizon.',
+    },
+    portraitByTheme: {
+      adface: {
+        pose: 'Frame a waist-up portrait from the front-left, with the visitor in an unbranded navy coat on the left of the harbor deck. Keep the near eye and facial profile well lit.',
+        scene: 'Use a public observation deck in Baku at sunset, with a white railing, a distant ship on the right, and the three Flame Towers above the Caspian waterfront. Keep the low sun and amber water reflections visible beneath the horizon. No active loading or fueling.',
+      },
+      factory: {
+        pose: 'Place the visitor waist-up on a public viewing gallery behind glass in a navy jacket with a muted red-orange accent. Keep the face and binoculars prominent on the left.',
+        scene: 'A dimensional voxel maritime design hall with steel beams, warm overhead strips, and a tall window on the right that looks across the water. Outside, a distant cargo ship and stationary port cranes sit on the horizontal sightline. Show a static ship-section exhibit behind the public barrier. No moving machinery or cargo operations.',
+      },
+      space: {
+        pose: 'Frame the visitor waist-up on a public waterfront terrace, wearing a dark marine jacket over a light shirt. Set them at the left edge so their sightline leads into the open harbor.',
+        scene: 'Imagine a future Baku harbor with planted pier terraces, a small passenger ferry, and an elevated rail line curving along the coast. Keep the waterline open on the right beneath the three Flame Towers. Use luminous blue water and warm daylight. The new terminals are fictional, not a portrayal of an existing development.',
+      },
+      popart: {
+        pose: 'Compose a chest-up three-quarter portrait in an unbranded navy jacket with a coral vest. Preserve the recognizable profile and keep the front lenses clear against a simple area of the composition.',
+        scene: 'Create a text-free maritime advertising poster with teal water bands, coral and gold highlights, sharp dark contours, and halftone shadows. Place a clean horizontal harbor line and an abstract ship silhouette to the right. No text, captions, brand marks, or speech bubbles.',
+      },
+      snowglobe: {
+        location: 'Baku, Azerbaijan',
+        pose: 'Frame the visitor waist-up from the front-left, wearing a navy winter coat and gloves, with the scarf kept below the face. Keep the face and lenses sharp.',
+        scene: 'A snowy public harbor deck overlooking the Caspian and the Flame Towers. On the right, leave a distant ship on the horizon, calm blue water, and snow-dusted rails with warm lantern accents. Use sparse snow and clear visibility along the horizon. Never place the visitor in an operating port area.',
+      },
+    },
+    periodScene: 'A public harbor promenade with a period-appropriate ferry and distant docks. Keep the visitor away from cargo and fuel operations.',
+  },
 ];
 
-/* ---------- Lezzet laboratuvarı ---------- */
+const THEMES = [
+  { id: 'blocky', name: 'Blok Dünyası', desc: 'Kübik şekillerle kurulan bir sahne.', icon: 'grid', palette: ['#5dbb3f', '#8a5a33', '#6fb8ff', '#ffe14d'],
+    prompt: 'Original 3D voxel art. Render all visible parts of the person in voxel style, with a cuboid head, square-pixel eyes, stepped hair and block limbs; never paste a realistic face on the head. Build the imagined environment out of cubes. If a real vehicle or facility reference is supplied, keep its defining outline and readable details instead of pixelating it. Do not borrow game characters, skins, logos or UI.' },
+  { id: 'adface', name: 'Sinematik Portre', desc: 'Doğal ışık, derinlik ve sinema kadrajı.', icon: 'camera', palette: ['#ff4d6d', '#ff9f43', '#ffffff', '#ffd166'],
+    prompt: 'Cinematic editorial photography, gentle rim light, fine material detail and a natural expression. Keep the person and a recognizable sector cue in frame.' },
+  { id: 'factory', name: 'Üretim Dünyası', desc: 'Üretim ve tasarımın görsel dünyası.', icon: 'building', palette: ['#e6aa64', '#87624b', '#fbe08a', '#8a4a22'],
+    prompt: 'A designed exhibition space with a clear view of sector objects in the background, warm directional light and unbranded materials. Keep the person on the visitor side without portraying any operating process.' },
+  { id: 'space', name: 'Geleceğin Şehri', desc: 'Hayalî bir kentte enerjinin izini sür.', icon: 'cpu', palette: ['#7b2ff7', '#00c2ff', '#f107a3', '#ffffff'],
+    prompt: 'An imagined future city with geometric architecture and a luminous vista related to the selected field. It is an illustration, not a portrayal of a real project or a claim about clean energy.' },
+  { id: 'popart', name: 'Enerji Afişi', desc: 'Canlı renkli, grafik bir portre.', icon: 'sparkle', palette: ['#ffd400', '#ff2d55', '#00b4ff', '#1b1b2f'],
+    prompt: 'A bold pop-art portrait with halftone dots, thick outlines and vivid colors. Add abstract shapes from the selected field, without lettering or speech bubbles.' },
+  { id: 'snowglobe', name: 'Kış Portresi', desc: 'Serin renkler ve sıcak bir ışık.', icon: 'sun', palette: ['#9cc7ff', '#ffffff', '#ffd27a', '#3b82f6'],
+    prompt: 'A winter editorial portrait with cool natural light, a warm accent and subtle snowfall outside. Keep the selected sector recognizable without adding a glass globe or obscuring the face.' },
+];
+
+const STUDIO_THEME_PREVIEWS = {
+  blocky: { src: 'assets/previews/tema-blocky.webp', focusX: 47, direction: 'An outdoor voxel valley with stepped green grass, block-built birch trees and a winding turquoise stream. Golden late-afternoon light and clearly visible cube geometry. Place the voxel visitor on the path in the foreground so their face is readable; keep the valley visible around them.' },
+  adface: {
+    src: 'assets/previews/tema-adface-baku.webp', focusX: 37, focus: 38, description: 'Bakü’de gün batımı, Hazar kıyısı ve Alev Kuleleri.',
+    direction: 'A waist-up three-quarter portrait at a waterfront at sunset in Baku, Azerbaijan. Show Baku Bay and its Caspian waterfront promenade, with all three curved Flame Towers clearly recognizable together in the background beside the visitor, not behind their head. Preserve the coastal city perspective, copper rim light, deep navy and amber palette and softly defocused amber lights along the promenade. No landmarks from another city.',
+    location: 'Baku, Azerbaijan',
+    sceneReference: {
+      src: 'assets/studio-baku-reference.jpg',
+      label: 'Bakü sahne referansı',
+      direction: 'Use it only for the Baku backdrop. Keep the three Flame Towers together, their curved silhouettes, the Caspian waterfront, and the warm evening lighting recognizable. Do not use it as an identity reference.',
+    },
+  },
+  factory: { src: 'assets/previews/tema-factory.webp', focusX: 45, direction: 'A bright materials prototyping hall with orderly cobalt-blue and brass-toned equipment, transparent test forms and warm overhead lights. Show depth along the display line. Photograph the visitor from a marked viewing area in front of it, not operating the equipment.' },
+  space: {
+    src: 'assets/previews/tema-space.webp', focusX: 32,
+    direction: 'A futuristic waterfront city at blue hour: an elevated tram, glass and timber buildings with planted terraces, and turquoise and lavender accents. Frame the visitor on the public waterfront with the skyline and transit visible behind them; no outer space or spacecraft.',
+    location: 'Baku, Azerbaijan',
+    sceneReference: {
+      src: 'assets/studio-baku-future-reference.jpg',
+      label: 'Geleceğin Şehri Bakü sahne referansı',
+      direction: 'Use only the waterfront, Flame Towers, elevated rail line, greenery, and warm city lighting from this crop. Do not copy a person or pose from it.',
+    },
+  },
+  popart: { src: 'assets/previews/tema-popart.webp', focusX: 58, focus: 35, direction: 'A screen-printed poster portrait with halftone shadows, bold navy outlines and sweeping coral, ivory and gold shapes. Place the visitor against a layered sunburst with a vivid warm accent on the clothing; no lettering or speech bubbles.' },
+  snowglobe: { src: 'assets/previews/tema-snowglobe.webp', focusX: 62, focus: 38, direction: 'An outdoor winter portrait in a snowy birch grove: cool silver-blue trees, soft amber lantern light on the visitor and a warm cabin window in the distance. Keep the face readable in a three-quarter view. No snow globe, Christmas props or indoor setting.' },
+};
+
+function studioThemeSamplePath(themeId) {
+  if (!Object.hasOwn(STUDIO_THEME_PREVIEWS, themeId)) throw new Error('Bu tema için kayıtlı örnek bulunamadı.');
+  return `samples/studio-themes/${themeId}.jpg`;
+}
+
+function studioSceneReference(topic, themeId, preview) {
+  return preview ? topic.portraitByTheme?.[themeId]?.sceneReference ?? preview.sceneReference : null;
+}
+
+/* ---------- Lezzet 2.0 için kategori ve tat seçimleri ---------- */
 const LAB_BASES = [
   { id: 'biskuvi', name: 'Bisküvi', desc: 'Çıtır, altın renkli, klasik.', word: 'Bisküvi', story: 'altın renkli çıtır bisküvide', en: 'golden crunchy biscuit' },
   { id: 'gofret', name: 'Gofret', desc: 'Kat kat hafif ve çıtır.', word: 'Gofret', story: 'kat kat çıtır gofrette', en: 'layered crispy wafer bar' },
@@ -149,13 +399,29 @@ const LAB_FLAVORS = [
   { id: 'tuzlu', name: 'Tuzlu Karamel', color: '#c98b4a', adj: 'tuzlu karamelli', stem: 'Tuzlu Karamelo', note: 'deniz tuzlu karamel', en: 'salted caramel' },
   { id: 'visne', name: 'Vişne', color: '#9b1b3a', adj: 'vişneli', stem: 'Vişnella', note: 'ekşi-tatlı vişne', en: 'sour cherry' },
 ];
-const LAB_MOMENTS = [
-  { id: 'sabah', name: 'Güne enerjik başlangıç', icon: 'sun', slogan: 'Güne {adj} bir merhaba.', story: 'Güne enerjik başlamanın en lezzetli yolu!' },
-  { id: 'mola', name: 'Toplantı arası mola', icon: 'coffee', slogan: 'Toplantı arasına {adj} bir mola.', story: 'Toplantı arasında enerjini tazeleyen yeni favorin!' },
-  { id: 'film', name: 'Film gecesi', icon: 'film', slogan: 'Perde açılır, {name} başlar.', story: 'Film gecelerinin vazgeçilmezi olmaya aday!' },
-  { id: 'bayram', name: 'Bayram sofrası', icon: 'moon', slogan: 'Bayram sofrasının yeni yıldızı.', story: 'Bayram sofralarına yakışan yepyeni bir klasik!' },
-  { id: 'spor', name: 'Spor sonrası', icon: 'dumbbell', slogan: 'Enerjini {adj} bir lezzetle tazele.', story: 'Spor sonrası hak ettiğin tatlı ödül!' },
-  { id: 'yol', name: 'Yol arkadaşı', icon: 'route', slogan: 'Her yolculukta {adj} bir dost.', story: 'Yolculuklarda çantandaki en tatlı dost!' },
+const LAB_MATERIALS = [
+  { id: 'aype', name: 'AYPE', desc: 'Alçak yoğunluklu polietilen', en: 'low-density polyethylene (LDPE)', icon: 'flask', colors: ['#61e4c2', '#1c6970'] },
+  { id: 'yype', name: 'YYPE', desc: 'Yüksek yoğunluklu polietilen', en: 'high-density polyethylene (HDPE)', icon: 'shield', colors: ['#80b9ff', '#384d94'] },
+  { id: 'pp', name: 'Polipropilen (PP)', desc: 'Petkim’in polipropilen ailesi', en: 'polypropylene (PP)', icon: 'grid', colors: ['#7ae0bc', '#266c56'] },
+  { id: 'pvc', name: 'PVC', desc: 'Polivinil klorür', en: 'polyvinyl chloride (PVC)', icon: 'building', colors: ['#c39af7', '#693e96'] },
+];
+const LAB_FEATURES = [
+  { id: 'modular', name: 'Modüler yapı', note: 'Yan yana eklenen parçalar', en: 'connectable modules', icon: 'grid', color: '#25bca0' },
+  { id: 'nested', name: 'İç içe form', note: 'Birbirine oturan parçalar', en: 'nestable shapes', icon: 'copy', color: '#5698f3' },
+  { id: 'dividers', name: 'Ayarlanabilir bölmeler', note: 'Yer değiştiren bölücüler', en: 'movable dividers', icon: 'map', color: '#a98bff' },
+  { id: 'matte', name: 'Mat yüzey', note: 'Yumuşak ve parlak olmayan görünüm', en: 'a smooth matte finish', icon: 'moon', color: '#b2aacc' },
+  { id: 'textured', name: 'Dokulu yüzey', note: 'Yüzeyde belirgin bir desen', en: 'a subtly textured surface', icon: 'grid', color: '#df9b66' },
+  { id: 'color', name: 'Renk vurguları', note: 'Seçili parçalarda kontrast renk', en: 'contrasting color accents', icon: 'sun', color: '#ffb553' },
+  { id: 'window', name: 'Görülebilir içerik', note: 'Açık pencere veya şeffaf ek parça', en: 'an open window or a transparent insert', icon: 'building', color: '#7ddcde' },
+  { id: 'rounded', name: 'Yuvarlatılmış köşeler', note: 'Yumuşak geçişli hatlar', en: 'rounded contours', icon: 'heart', color: '#ef83a3' },
+];
+const LAB_USES = [
+  { id: 'storage', name: 'Düzenleme', icon: 'grid', story: 'Küçük eşyalar için bir düzenleyici.', en: 'a small-item organizer' },
+  { id: 'display', name: 'Sergileme', icon: 'building', story: 'Bir sergi için temsili sunum modülü.', en: 'a display module for an exhibition' },
+  { id: 'carry', name: 'Taşıma ve saklama', icon: 'briefcase', story: 'Gündelik eşyalar için bir taşıma kutusu.', en: 'a carrying case for everyday items' },
+  { id: 'education', name: 'Eğitim', icon: 'cap', story: 'Atölyede kullanılacak bir model kiti.', en: 'an educational model kit for a workshop' },
+  { id: 'workshop', name: 'Atölye', icon: 'flask', story: 'Küçük parçalar için bölmeli bir tepsi.', en: 'a tray for small workshop parts' },
+  { id: 'desk', name: 'Masaüstü', icon: 'cpu', story: 'Çalışma masası için bir aksesuar.', en: 'a desk accessory' },
 ];
 
 /* ---------- "Biliyor muydun?" kutuları ---------- */
@@ -171,9 +437,9 @@ const COPILOT_TIPS = [
   { label: 'Microsoft 365 Copilot Chat', tile: '@sparkle', color: 'linear-gradient(135deg,#4f8cff,#ec4899)', text: 'Dosyaların hakkında soru sor, araştırma yaptır, fikir üret.' },
 ];
 const BRAND_FACTS = [
-  { label: 'Ülker’den', tile: '@star', color: 'linear-gradient(135deg,#e30613,#ff7a45)', text: '“Ülker”, gökyüzündeki yedi parlak yıldızın, yani Ülker takımyıldızının adıdır.' },
-  { label: 'Ülker’den', tile: '@star', color: 'linear-gradient(135deg,#5b2fd0,#ec4899)', text: 'Halley, adını 1986’da Dünya’yı 76 yıl sonra yeniden ziyaret eden kuyruklu yıldızdan aldı.' },
-  { label: 'Ülker’den', tile: '@flask', color: 'linear-gradient(135deg,#0f8a7e,#22d3a0)', text: 'Halley’in Ar-Ge çalışmaları 1979’da başladı ve tam yedi yıl sürdü.' },
+  { label: 'SOCAR Türkiye’den', tile: '@flask', color: 'linear-gradient(135deg,#13717e,#24bfad)', text: 'Petkim, petrokimya hammaddesi olan naftayı Aliağa’daki STAR Rafineri’den boru hattıyla alır.' },
+  { label: 'SOCAR Türkiye’den', tile: '@plane', color: 'linear-gradient(135deg,#2656aa,#43b5ed)', text: 'SOCAR Aviation uçaklara, SOCAR Marine ise denizcilik sektörüne yakıt tedarik ve ikmal hizmeti sunar.' },
+  { label: 'SOCAR Türkiye’den', tile: '@building', color: 'linear-gradient(135deg,#733bcc,#b970ed)', text: 'SOCAR Depolama, Aliağa’da petrol ürünleri ve LPG için depolama hizmeti verir.' },
 ];
 
 /* ==========================================================================
@@ -393,20 +659,24 @@ const Toast = {
 
 const Modal = {
   cur: null,
-  open({ title = '', html = '', actions = [], cls = '', dismissible = true, onClose = null } = {}) {
+  open({ title = '', html = '', actions = [], cls = '', dismissible = true, onClose = null, onCleanup = null } = {}) {
     const root = $('#modal-root');
     if (this.cur) this.cur.close(true);
     root.innerHTML = `<div class="modal ${cls}" role="dialog" aria-modal="true">${title ? `<h3>${title}</h3>` : ''}${html}${
       actions.length ? `<div class="btn-row">${actions.map((a, i) => `<button class="btn ${a.kind === 'primary' ? 'btn-primary' : 'btn-glass'}" data-mi="${i}">${a.icon ? icon(a.icon) : ''}${a.label}</button>`).join('')}</div>` : ''}</div>`;
-    requestAnimationFrame(() => root.classList.add('is-open'));
     let closed = false;
     const api = {
       onClose,
       close(silent) {
         if (closed) return; closed = true;
-        root.classList.remove('is-open');
-        if (Modal.cur === api) Modal.cur = null;
+        cancelAnimationFrame(openFrame);
+        if (Modal.cur === api) {
+          root.classList.remove('is-open');
+          root.onclick = null;
+          Modal.cur = null;
+        }
         setTimeout(() => { if (!Modal.cur) root.innerHTML = ''; }, 320);
+        onCleanup?.();
         if (!silent && api.onClose) api.onClose();
       },
     };
@@ -418,6 +688,9 @@ const Modal = {
       if (dismissible && e.target === root) api.close();
     };
     this.cur = api;
+    const openFrame = requestAnimationFrame(() => {
+      if (!closed && Modal.cur === api) root.classList.add('is-open');
+    });
     return api;
   },
 };
@@ -489,6 +762,8 @@ const ICONS = {
   key: '<circle cx="16" cy="8" r="5"/><path d="m12.5 11.5-9 9H7V17h3.5v-3.5l2-2"/>',
   settings: '<path d="m9 3-.6 2.5-2 1.2L4 6 2 9.5l1.9 1.8v2.4L2 15.5 4 19l2.4-.7 2 1.2L9 22h6l.6-2.5 2-1.2 2.4.7 2-3.5-1.9-1.8v-2.4L22 9.5 20 6l-2.4.7-2-1.2L15 3z"/><circle cx="12" cy="12.5" r="3.5"/>',
   volume: '<path d="M11 4 6 8H3v8h3l5 4zM15 8a6 6 0 0 1 0 8M18 5a10 10 0 0 1 0 14"/>',
+  plane: '<path d="M12 3v16m0-13L3 14v2l9-3 9 3v-2L12 6m-4 15 4-2 4 2"/>',
+  ship: '<path d="M5 12V7h14v5M9 7V4h6v3M12 10v8M3 14l9-4 9 4-3 5H6zM3 22c2 0 2-1 4-1s3 1 5 1 3-1 5-1 2 1 4 1"/>',
 };
 function icon(name, cls = '') {
   return `<svg class="ic ${cls}" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false">${ICONS[name] || ''}</svg>`;
@@ -498,12 +773,32 @@ function tileHTML(t) {
   return `<span class="tile" style="background:${t.color}">${inner}</span>`;
 }
 function msLogo() { return '<span class="ms-logo" aria-hidden="true"><i></i><i></i><i></i><i></i></span>'; }
-function brandLockup(size = '') {
-  const ev = CONFIG.event;
-  const partner = ev.partnerLogo
-    ? `<img class="partner-logo" src="${esc(ev.partnerLogo)}" alt="${esc(ev.partnerName)}">`
-    : `<span class="partner-word">${esc(ev.partnerName)}</span>`;
-  return `<div class="brand ${size}" role="img" aria-label="Microsoft ve ${esc(ev.partnerName)}">${msLogo()}<span class="ms-word">Microsoft</span>${partner}</div>`;
+const MICROSOFT_LOCKUP = 'assets/microsoft-lockup-white.svg';
+function brandLockup(size = '', brand = CONFIG.event) {
+  const { partnerName, partnerLogo, headerLogo = partnerLogo, wordmark } = brand;
+  const name = wordmark || partnerName;
+  const label = name ? `Microsoft ve ${name}` : 'Microsoft';
+  const partner = !name ? '' : headerLogo
+    ? `<img class="${wordmark ? 'partner-lockup' : 'partner-logo'}" src="${esc(headerLogo)}" alt="${esc(name)}">`
+    : `<span class="partner-word">${esc(name)}</span>`;
+  return `<div class="brand ${size}" role="img" aria-label="${esc(label)}"><img class="ms-lockup" src="${MICROSOFT_LOCKUP}" alt="">${partner}</div>`;
+}
+
+function previewImage({ src, focusX = 50, focus = 50 }, className, alt = '') {
+  return `<img class="${className}" src="${esc(src)}" alt="${esc(alt)}" style="object-position:${focusX}% ${focus}%" decoding="async" draggable="false">`;
+}
+
+function studioArtwork(glyph, [light, dark]) {
+  const id = nextUid('energy');
+  return `<svg viewBox="0 0 360 220" aria-hidden="true">
+    <defs><linearGradient id="${id}" x2="1" y2="1"><stop stop-color="${dark}"/><stop offset="1" stop-color="#10152d"/></linearGradient></defs>
+    <rect width="360" height="220" rx="22" fill="url(#${id})"/>
+    <path d="M0 174 98 126l77 42 83-39 102 51v40H0z" fill="${light}" opacity=".16"/>
+    <path d="m0 190 98-48 77 42 83-39 102 51M0 146l78-40m205-13 77 38" fill="none" stroke="${light}" stroke-opacity=".32"/>
+    <circle cx="180" cy="99" r="66" fill="${light}" fill-opacity=".11" stroke="${light}" stroke-opacity=".38"/>
+    <g transform="translate(132 51) scale(4)" fill="none" stroke="${light}" stroke-width="1.55" stroke-linecap="round" stroke-linejoin="round">${ICONS[glyph]}</g>
+    <path d="M90 57h12m-6-6v12m175 22h14m-7-7v14" stroke="${light}" stroke-linecap="round"/>
+  </svg>`;
 }
 
 /* ==========================================================================
@@ -661,6 +956,33 @@ function personaGlyph(name) {
     <polygon points="${pts}" fill="url(#${u}s)" stroke="url(#${u}s)" stroke-width="6" stroke-linejoin="round"/>
     <ellipse cx="71" cy="35.5" rx="5.6" ry="3.4" fill="#fff" opacity=".68" transform="rotate(-32 71 35.5)"/>
     ${spark(27, 24, 7)}${spark(104, 88, 5, 0.85)}<circle cx="45" cy="19" r="2.2" fill="#fff" opacity=".8"/><circle cx="99" cy="106" r="1.8" fill="#fff" opacity=".7"/>`;
+  } else if (name === 'compass') {
+    body = `<defs>
+    <linearGradient id="${u}rim" x1="0" y1="0" x2="1" y2="1"><stop stop-color="#fff2bd"/><stop offset=".48" stop-color="#ffc471"/><stop offset="1" stop-color="#c96828"/></linearGradient>
+    <radialGradient id="${u}face" cx="36%" cy="34%" r="72%"><stop stop-color="#4c648f"/><stop offset="1" stop-color="#192741"/></radialGradient>
+    </defs>
+    <ellipse cx="60" cy="106" rx="29" ry="4" fill="#000" opacity=".22"/>
+    <circle cx="60" cy="61" r="42" fill="url(#${u}rim)" stroke="#ffe6ad" stroke-width="1.6"/>
+    <circle cx="60" cy="61" r="34" fill="url(#${u}face)" stroke="#9c612d" stroke-width="2"/>
+    <path d="M60 32v6m0 46v6M31 61h6m46 0h6" stroke="#ffd998" stroke-width="3" stroke-linecap="round"/>
+    <g transform="rotate(33 60 61)">
+    <path d="M60 34 68 61H52Z" fill="#ff7c56"/>
+    <path d="M60 88 52 61h16Z" fill="#b6edf3"/>
+    <path d="M60 34v54l8-27Z" fill="#fff" opacity=".23"/>
+    <circle cx="60" cy="61" r="3.6" fill="#fff4d3"/>
+    </g>${spark(99, 21, 7.5)}${spark(17, 93, 4.5, .8)}`;
+  } else if (name === 'anchor') {
+    const hook = 'M60 40v54M41 52h38M27 71c3 15 17 24 33 24s30-9 33-24M21 80l6-11 12 5m42 0 12-5 6 11';
+    body = `<defs>
+    <linearGradient id="${u}metal" x1="0" y1="0" x2=".8" y2="1"><stop stop-color="#e4fff6"/><stop offset=".48" stop-color="#71e7cb"/><stop offset="1" stop-color="#2798ac"/></linearGradient>
+    </defs>
+    <ellipse cx="60" cy="105" rx="34" ry="4" fill="#000" opacity=".2"/>
+    <circle cx="60" cy="30" r="10" fill="none" stroke="#15536c" stroke-width="12"/>
+    <path d="${hook}" transform="translate(0 2)" fill="none" stroke="#15536c" stroke-width="13" stroke-linecap="round" stroke-linejoin="round"/>
+    <circle cx="60" cy="29" r="10" fill="none" stroke="url(#${u}metal)" stroke-width="8"/>
+    <path d="${hook}" fill="none" stroke="url(#${u}metal)" stroke-width="9" stroke-linecap="round" stroke-linejoin="round"/>
+    <path d="M47 51h24M31 81q5 5 10 7" fill="none" stroke="#ecfff9" stroke-opacity=".7" stroke-width="2" stroke-linecap="round"/>
+    ${spark(98, 26, 7.5)}${spark(23, 41, 4.5, .8)}`;
   }
   return `<svg viewBox="0 0 120 120" xmlns="http://www.w3.org/2000/svg" aria-hidden="true">${body}</svg>`;
 }
@@ -1016,9 +1338,7 @@ function cameraGuideSVG() {
   </svg>`;
 }
 
-/* ---------- Ana ekran · Anı Stüdyosu kart görseli ----------
-   Ürün ve yazı yok: aynı soyut "sen" sembolü (avatar) üç farklı evrende —
-   piksel dünyası, kar küresi, pop art. Baskılar 300×300 kare. */
+/* Ana ekran · Anı Stüdyosu baskılarının yedek illüstrasyonları */
 const AV_BODY = 'M58 300V286C58 226 100 178 150 178C200 178 242 226 242 286V300Z';
 const avatarShapes = (attrs = '') => `<circle cx="150" cy="112" r="44" ${attrs}/><path d="${AV_BODY}" ${attrs}/>`;
 function inAvatar(x, y) {
@@ -1241,8 +1561,9 @@ function studioBackdropSVG() {
   </svg>`;
 }
 
-function studioPrintHTML(cls, kind, dots, extra = '') {
-  return `<div class="polaroid ${cls}"><div class="pic">${memoryPrint(kind)}</div>
+function studioPrintHTML(cls, kind, themeId, dots, extra = '') {
+  const preview = STUDIO_THEME_PREVIEWS[themeId];
+  return `<div class="polaroid ${cls}"><div class="pic">${preview ? previewImage(preview, 'print-photo') : memoryPrint(kind)}</div>
     <div class="cap"><span class="cap-glyph">${printGlyph(kind)}</span><span class="cap-dots">${dots.map((c) => `<i style="background:${c}"></i>`).join('')}</span></div>${extra}</div>`;
 }
 
@@ -1251,9 +1572,9 @@ function photoStudioArt() {
     ${studioBackdropSVG()}
     <div class="ap-iris">${apertureSVG()}</div>
     <div class="ap-vf"></div>
-    ${studioPrintHTML('p1', 'voxel', ['#2b8cff', '#5cc96b', '#b04df5'])}
-    ${studioPrintHTML('p3', 'pop', ['#ffd400', '#19b8ff', '#ff2e88'])}
-    ${studioPrintHTML('p2', 'snow', ['#3f62c4', '#ff5d73', '#e0a93e'], `<span class="ap-badge">${aiBadgeSVG()}</span>`)}
+    ${studioPrintHTML('p1', 'voxel', 'blocky', ['#2b8cff', '#5cc96b', '#b04df5'])}
+    ${studioPrintHTML('p3', 'pop', 'popart', ['#ffd400', '#19b8ff', '#ff2e88'])}
+    ${studioPrintHTML('p2', 'snow', 'snowglobe', ['#3f62c4', '#ff5d73', '#e0a93e'], `<span class="ap-badge">${aiBadgeSVG()}</span>`)}
     <i class="art-sparkle" style="left:7%;top:15%;animation-delay:-.6s"></i><i class="art-sparkle" style="left:90%;top:13%;animation-delay:-1.6s"></i>
     <i class="art-sparkle s-sm" style="left:88%;top:80%;animation-delay:-2.2s"></i><i class="art-sparkle s-sm" style="left:9%;top:82%;animation-delay:-1.1s"></i>
   </div>`;
@@ -1339,7 +1660,7 @@ function labStageSVG() {
   </svg>`;
 }
 
-/* Yapay zekânın tasarladığı "yeni ürün" paketi (220×120) — etiketinde Yıldız */
+/* Yapay zekânın tasarladığı "yeni ürün" paketi (220×120) */
 function labPackSVG() {
   const u = nextUid('lpk');
   const zig = (x0, dir) => {
@@ -1424,7 +1745,7 @@ function expArt(id) {
   if (id === 'photo') return photoStudioArt();
   if (id === 'podcast') return podcastArt();
   if (id === 'invention') return inventionArt();
-  return labStudioArt();
+  return studioArtwork('flask', ['#61e4c2', '#1c6970']);
 }
 
 /* ==========================================================================
@@ -1720,13 +2041,6 @@ function spaced(g, text, x, y, sp, align = 'left') {
   g.textAlign = prev;
   return total;
 }
-function drawMSLogo(g, x, y, s) {
-  const gap = Math.max(1, s * 0.07), q = (s - gap) / 2;
-  g.fillStyle = '#f25022'; g.fillRect(x, y, q, q);
-  g.fillStyle = '#7fba00'; g.fillRect(x + q + gap, y, q, q);
-  g.fillStyle = '#00a4ef'; g.fillRect(x, y + q + gap, q, q);
-  g.fillStyle = '#ffb900'; g.fillRect(x + q + gap, y + q + gap, q, q);
-}
 function burstPath(g, x, y, r1, r2, n) {
   g.beginPath();
   for (let i = 0; i < n * 2; i++) {
@@ -1738,6 +2052,13 @@ function burstPath(g, x, y, r1, r2, n) {
 }
 
 const partnerLogos = new Map();
+let microsoftLockup;
+function loadMicrosoftLockup() {
+  return microsoftLockup ??= loadImage(MICROSOFT_LOCKUP).catch(error => {
+    microsoftLockup = undefined;
+    throw new Error('Microsoft logosu yüklenemedi.', { cause: error });
+  });
+}
 function loadPartnerLogo(src) {
   if (!src) return null;
   if (!partnerLogos.has(src)) {
@@ -1751,22 +2072,41 @@ function loadPartnerLogo(src) {
 }
 
 /* Marka bandı (tüm paylaşılabilir görsellerin altına) */
-async function drawBrandBand(g, W, H, { title = '', sub = '' } = {}) {
-  const logo = await loadPartnerLogo(CONFIG.event.partnerLogo);
-  const logoWidth = logo ? Math.min(232, 24 * logo.naturalWidth / logo.naturalHeight) : 0;
-  const logoHeight = logo ? logoWidth * logo.naturalHeight / logo.naturalWidth : 0;
+async function drawBrandBand(g, W, H, { title = '', sub = '', brand = CONFIG.event } = {}) {
+  const { partnerName, partnerLogo, hashtag, wordmark, signature } = brand;
+  const [microsoft, logo] = await Promise.all([loadMicrosoftLockup(), partnerName ? loadPartnerLogo(partnerLogo) : null]);
+  const msHeight = signature === 'logos' ? 34 : 30;
+  const msWidth = msHeight * microsoft.naturalWidth / microsoft.naturalHeight;
   g.save();
   const top = H - 200;
   const gr = g.createLinearGradient(0, top, 0, H);
   gr.addColorStop(0, 'rgba(6,6,16,0)'); gr.addColorStop(0.55, 'rgba(6,6,16,.55)'); gr.addColorStop(1, 'rgba(6,6,16,.86)');
   g.fillStyle = gr; g.fillRect(0, top, W, H - top);
+  const rx = W - 44;
+  if (signature === 'logos') {
+    const name = wordmark || partnerName, baseline = H - 76, height = 48;
+    g.font = cfont(650, 32); g.textAlign = 'right'; g.textBaseline = 'alphabetic';
+    const width = logo ? height * logo.naturalWidth / logo.naturalHeight : g.measureText(name).width;
+    if (logo) {
+      g.drawImage(logo, rx - width, baseline - height, width, height);
+    } else if (name) {
+      g.fillStyle = '#fff'; g.fillText(name, rx, baseline);
+    }
+    const msRight = name ? rx - width - 24 : rx;
+    g.drawImage(microsoft, msRight - msWidth, baseline - 12 - msHeight / 2, msWidth, msHeight);
+    g.restore();
+    return;
+  }
+  const logoWidth = logo ? Math.min(232, 24 * logo.naturalWidth / logo.naturalHeight) : 0;
+  const logoHeight = logo ? logoWidth * logo.naturalHeight / logo.naturalWidth : 0;
   const x = 44;
   // sağdaki imza bloğunu önce ölç; başlık ve alt yazı ona çarpmadan sığsın
-  const rx = W - 44, partner = CONFIG.event.partnerName, foot = `Microsoft AI ile üretildi · ${CONFIG.event.hashtag}`;
-  g.font = cfont(650, 27); const pw2 = logo ? logoWidth : g.measureText(partner).width, mw = g.measureText('Microsoft').width;
-  const msRight = rx - pw2 - 24;
+  const foot = ['Microsoft AI ile üretildi', hashtag].filter(Boolean).join(' · ');
+  g.font = cfont(650, 27);
+  const markWidth = logo ? logoWidth : g.measureText(partnerName).width;
+  const msRight = partnerName ? rx - markWidth - 24 : rx;
   g.font = cfont(500, 20, '', FONT_T); const fw = g.measureText(foot).width;
-  const tAvail = msRight - mw - 36 - 28 - x, sAvail = rx - fw - 28 - x;
+  const tAvail = msRight - msWidth - 28 - x, sAvail = rx - fw - 28 - x;
   g.textBaseline = 'alphabetic'; g.textAlign = 'left';
   let fs = 32; g.font = cfont(750, fs);
   while (g.measureText(title).width > tAvail && fs > 24) { fs -= 1; g.font = cfont(750, fs); }
@@ -1774,9 +2114,8 @@ async function drawBrandBand(g, W, H, { title = '', sub = '' } = {}) {
   g.fillStyle = 'rgba(255,255,255,.78)'; g.font = cfont(500, 23, '', FONT_T); g.fillText(ellipsize(g, sub, sAvail), x, H - 45);
   g.textAlign = 'right'; g.font = cfont(650, 27); g.fillStyle = '#fff';
   if (logo) g.drawImage(logo, rx - logoWidth, H - 88 - logoHeight / 2, logoWidth, logoHeight);
-  else g.fillText(partner, rx, H - 78);
-  g.fillText('Microsoft', msRight, H - 78);
-  drawMSLogo(g, msRight - mw - 36, H - 78 - 23, 25);
+  else if (partnerName) g.fillText(partnerName, rx, H - 78);
+  g.drawImage(microsoft, msRight - msWidth, H - 88 - msHeight / 2, msWidth, msHeight);
   g.fillStyle = 'rgba(255,255,255,.72)'; g.font = cfont(500, 20, '', FONT_T); g.fillText(foot, rx, H - 45);
   g.restore();
 }
@@ -1992,7 +2331,7 @@ const PHOTO_RENDERERS = {
     g.beginPath(); g.arc(cx, cy, R * 0.86, Math.PI * 1.1, Math.PI * 1.34); g.stroke();
     g.strokeStyle = '#b8bfd3'; g.lineWidth = 6; g.beginPath(); g.arc(cx, cy, R + 2, 0, TAU); g.stroke();
     [[-1, 0.15], [1, 0.15]].forEach(([s, a]) => { const x = cx + s * (R + 22) * Math.cos(a), y = cy + (R + 22) * Math.sin(a); softDot(g, x, y, 26, '#22d3ee', 0.6); g.fillStyle = '#a5f3fc'; g.beginPath(); g.arc(x, y, 8, 0, TAU); g.fill(); });
-    g.textAlign = 'center'; g.fillStyle = '#fff'; g.font = cfont(850, 50); spaced(g, 'YÖRÜNGEDEKİ YILDIZ', W / 2, 150, 6, 'center');
+    g.textAlign = 'center'; g.fillStyle = '#fff'; g.font = cfont(850, 50); spaced(g, 'UZAY KÂŞİFİ', W / 2, 150, 6, 'center');
     g.font = cfont(500, 26, '', FONT_T); g.fillStyle = 'rgba(255,255,255,.8)'; g.fillText(`${CONFIG.event.productBrand} ${p.name} ile uzay yolculuğu`, W / 2, 196);
     g.save(); g.translate(W - 230, 1012); g.rotate(0.22); softDot(g, 0, 0, 220, '#8b5cf6', 0.35);
     g.shadowColor = 'rgba(0,0,0,.5)'; g.shadowBlur = 30; drawPackAt(g, pack, 340, 170); g.restore();
@@ -2052,10 +2391,10 @@ async function renderPhotoMock({ photo, product, theme, variation = 0 }) {
   await drawBrandBand(g, W, H);
   return c.toDataURL('image/jpeg', 0.9);
 }
-async function composePhoto(aiDataUrl) {
+async function composePhoto(aiDataUrl, brand) {
   const W = 1080, H = 1350, c = makeCanvas(W, H), g = c.getContext('2d');
   coverDraw(g, await loadImage(aiDataUrl), 0, 0, W, H);
-  await drawBrandBand(g, W, H);
+  await drawBrandBand(g, W, H, { brand });
   return c.toDataURL('image/jpeg', 0.9);
 }
 
@@ -2156,13 +2495,6 @@ async function renderPackaging(concept, { variation = 0 } = {}) {
   await drawBrandBand(g, W, H, { title: concept.name, sub: `Yeni ${CONFIG.event.productBrand} ${concept.baseName} konsepti` });
   return c.toDataURL('image/jpeg', 0.9);
 }
-async function composePack(aiDataUrl, concept) {
-  const W = 1080, H = 1350, c = makeCanvas(W, H), g = c.getContext('2d');
-  coverDraw(g, await loadImage(aiDataUrl), 0, 0, W, H);
-  await drawBrandBand(g, W, H, { title: concept.name, sub: `“${concept.slogan}”` });
-  return c.toDataURL('image/jpeg', 0.9);
-}
-
 /* ==========================================================================
    Yapay zekâ / servis katmanı
    mock: cihaz üzerinde temsili sonuç · live: Microsoft Foundry + kendi servisleriniz
@@ -2331,11 +2663,11 @@ const Chat = {
     };
     if (!mai) body.response_format = format || {
       type: 'json_schema',
-      json_schema: { name: 'snack_concept', strict: true, schema: {
+      json_schema: { name: 'material_concept', strict: true, schema: {
         type: 'object', additionalProperties: false,
         properties: {
-          name: { type: 'string', maxLength: LAB_COPY_LIMITS.name, pattern: '^\\S+$', description: `Creative, pronounceable coined Turkish snack name: one short word, at most ${LAB_COPY_LIMITS.name} characters. Do not append the brand or product category.` },
-          slogan: { type: 'string', maxLength: LAB_COPY_LIMITS.slogan, pattern: '^\\S+(?:\\s+\\S+){0,2}$', description: `Natural Turkish slogan for the chosen moment: two or three words, never more than three; at most ${LAB_COPY_LIMITS.slogan} characters.` },
+          name: { type: 'string', maxLength: LAB_COPY_LIMITS.name, pattern: '^\\S+$', description: `Creative, pronounceable Turkish concept name: one short word, at most ${LAB_COPY_LIMITS.name} characters. Do not append the brand or product category.` },
+          slogan: { type: 'string', maxLength: LAB_COPY_LIMITS.slogan, pattern: '^\\S+(?:\\s+\\S+){0,2}$', description: `Natural Turkish slogan for the chosen use: two or three words, never more than three; at most ${LAB_COPY_LIMITS.slogan} characters.` },
           story: { type: 'string', description: `One or two short Turkish sentences, at most ${LAB_COPY_LIMITS.story} characters.` },
           visualDirection: { type: 'string', description: `One short English art-direction sentence, at most ${LAB_COPY_LIMITS.visualDirection} characters. Aim for 30 words.` },
         },
@@ -2366,91 +2698,70 @@ const Backend = {
 };
 
 /* ---------- Prompt şablonları (MAI) ---------- */
-function buildPhotoPrompt(t, variation, hasPackReference, product) {
-  const snack = 'snack';
-  const identity = 'Reference image 1 defines the person: preserve their distinctive facial features, skin tone, hairline, hairstyle, facial hair, eyebrows, glasses if present and recognizable identity while applying the requested character style.';
-  const scene = t.prompt.replace(/\{product\}/g, snack).replace(/\{ingredient\}/g, snack);
-  const footer = 'Continue the scene naturally to every edge. Keep only the lowest 8% visually calm for the kiosk signature, without a solid blank strip or horizontal divider.';
-  if (t.id === 'snowglobe' || t.id === 'factory') {
-    const snow = t.id === 'snowglobe';
-    const cocoStar = product?.id === 'cocostar';
-    if (!hasPackReference) throw new Error(`${snow ? 'Kar Küresi' : 'Çikolata Fabrikası'} için seçilen ürünün gerçek ambalaj görseli gerekli.`);
-    return [
-      snow
-        ? 'Create one vertical 4:5 holiday campaign portrait. Frame the whole glass dome and its base around one recognizable 3D vinyl/clay figurine, visible from head to feet.'
-        : 'Create one vertical 4:5 campaign portrait of a recognizable 3D vinyl/clay master chocolatier, visible from head to feet. The held package is the foreground focus.',
-      identity,
-      'Reference image 2 is the exact selected snack package, not general inspiration. Preserve its proportions, orientation, colors, wrapper artwork, wordmark and logo. Keep a horizontal bar wrapper horizontal, not a square pouch. Ignore the white reference backdrop and light the package to match the scene.',
-      'Keep the original wrapper fully sealed with its ends intact. Do not tear, peel or redesign it, and do not show any unwrapped snack.',
-      'The figure holds the sealed package in one hand at chest height, with its front facing the camera. Grip an edge without covering the label or logo. The other hand rests naturally. Keep the whole pack and face sharp and unobstructed. One person and one package only. No added text or branding outside the wrapper.',
-      snow && (cocoStar
-        ? 'The figure wears a knitted scarf with wide alternating bands of vivid blue and deep green, matching the Coco Star wrapper in reference image 2. Use only these two colors on the scarf. Let one fringed end hang naturally without covering the face or package.'
-        : 'The figure wears a plain knit scarf.'),
-      scene,
-      !snow && cocoStar
-        ? 'Build the factory inside a sunlit tropical glasshouse with tall coconut palms rooted beside the walkway, their fronds behind the conveyor. Add a coconut prep station with split coconuts and subtle blue and green accents. The coconuts stay in the background; the sealed pack is the only product in the foreground.'
-        : '',
-      footer + (snow ? ' Keep the entire globe base above that area.' : ' Keep the sealed package and the chocolatier above that area.'),
-      variation ? `Variation ${variation}: vary only the background lights; keep the same sealed package and pose.` : '',
-    ].filter(Boolean).join(' ');
-  }
-  if (t.id === 'blocky') return [
-    hasPackReference
-      ? 'Product first: reference image 2 is the hero. Redraw the actual sealed wrapper as a sharp, dimensional package in the scene light. Preserve its exact shape, proportions, original orientation, colors, material, wrapper artwork, legible wordmark and logo. Ignore the white reference backdrop. Do not pixelate the wrapper or redesign the label.'
-      : 'Product first: use one simple, sealed, dimensional wrapper without branding or lettering.',
-    'In one vertical 4:5 image, set the package front-facing on a low foreground grass step. It fills roughly half the frame width. Keep its entire silhouette sharp, unobstructed and inside the frame; no hands or scenery in front of it.',
-    'Reference image 1 is for likeness only. Rebuild the entire person as one fully dressed 3D block character: a cuboid head, flat facial planes, square-pixel eyes and eyebrows, stepped block hair, a rectangular torso and block-shaped arms and hands. Translate their distinctive face, skin tone, hairstyle, facial hair and glasses if present into that same voxel style.',
-    'No realistic human face, pasted selfie, flat portrait texture on the head or unconverted body parts. Place the character slightly behind and beside the package, with the whole block head and upper body visible. Keep both the face and the product sharp.',
-    scene,
-    'One original character and one package only. Do not borrow game characters, skins, logos, UI or assets. The wrapper carries the only branding. No added captions or watermarks.',
-    footer + ' Keep the entire package above that area.',
-    variation ? `Variation ${variation}: vary background layout and daylight only. Keep the block character and foreground product layout.` : '',
-  ].filter(Boolean).join(' ');
-  const space = t.id === 'space';
-  const characterStyle = t.id === 'popart'
-    ? 'A recognizable pop-art comic character with bold outlines and halftone shading.'
-    : 'A premium stylized 3D vinyl/clay character figurine of the reference person, with soft rounded facial proportions, subtle subsurface scattering and a cheerful natural smile. The character is a refined collectible toy, not a generic doll or a photorealistic replacement person.';
+function buildPhotoPrompt(theme, variation, hasSceneReference, topic, preview, heldProp = null, themeReference = null) {
+  const sceneIndex = heldProp ? 3 : 2;
+  const blockyProp = preview && theme.id === 'blocky' ? topic.blockyProp : null;
+  const portrait = preview ? topic.portraitByTheme?.[theme.id] : null;
+  const action = portrait ? topic.portraitAction : null;
+  const location = portrait?.location ?? preview?.location;
+  const customScene = portrait?.scene ?? blockyProp?.scene;
+  const catalogContext = blockyProp || portrait ? '' : ` Product context: ${topic.product}.${topic.service ? ` Service context: ${topic.service}.` : ''}`;
   return [
-    'Create a premium, joyful brand-campaign portrait, vertical 4:5, with the complete character visible from head to feet and enough space around both hands.',
-    identity,
-    characterStyle,
-    hasPackReference
-      ? 'Reference image 2 is the snack package: preserve its exact silhouette, proportions, colors, logo and label layout. Adapt its surface shading to the scene without inventing or redesigning the branding.'
-      : 'Include one snack package in the scene.',
-    'Promotional pose: exactly one hand holds a single product package at chest level, with its front facing the camera, ' +
-      (space ? 'in its original orientation and clearly legible.' : 'upright and clearly legible.') +
-      ' The other hand points its index finger toward that package in a cheerful presenting gesture. Both hands and arms are clearly visible; fingers stay away from the logo and label. Natural wrists, coherent anatomy, no extra hands or fingers.',
-    scene,
-    space ? `Reference image ${hasPackReference ? 3 : 2} is the four-color Microsoft symbol only. Reproduce it once, crisp and true to its original colors and proportions, printed directly on the upper left chest of the suit. No background box, badge border or wordmark. Keep hands, the package and suit hardware clear of the mark. The space scene remains fully rendered.` : '',
-    'One character and one package only: no duplicate packs or additional people. ' +
-      (space ? 'Apart from the package branding, the only logo is the one Microsoft symbol on the suit. ' : 'No added logos on clothing or scenery. ') +
-      'Tasteful, brand-safe and family-friendly. No captions, slogans, speech bubbles or watermarks;' +
-      (hasPackReference ? ' text appears only on the reference package.' : ' no invented lettering.'),
-    footer + ' Keep the face, hands, package and feet above that area.',
-    variation ? `Variation ${variation}: vary the camera angle, lighting and color accent while keeping the same one-hand-holds, other-hand-points pose.` : '',
+    `Create one original 4:5 vertical event portrait for ${STUDIO_BRAND.partnerName}. Selected subject: ${topic.name}.${catalogContext} Use these names only to understand the subject, not as rendered text.`,
+    'Reference image 1 is the only likeness reference. Preserve one person’s facial structure, complexion, hairstyle, facial hair and glasses if present. Pose them naturally as a visitor. Keep their face unobstructed and do not copy the selfie background.',
+    blockyProp
+      ? `Required foreground action: ${blockyProp.pose} ${blockyProp.framing || 'Compose a waist-up portrait.'} Keep the whole head, both hands and the complete prop shapes visible in frame. Use original voxel geometry for the objects and hands, with clear hand-to-object contact and good light. Show only the specified held objects, without text, logos, packaging, or copied game assets.`
+      : portrait
+        ? `Required portrait composition: ${portrait.pose}${action ? ` ${action.pose}` : ''}`
+        : heldProp
+          ? `Required portrait composition: the visitor holds ${heldProp.description}. Frame waist-up with their full head, holding hand and whole bottle in view. Show one hand naturally gripping the lower half from the side, holding the bottle upright at chest level and slightly forward. Keep the bottle sharp, lit and clearly outlined below the face; never put it on a table, in the background, or floating. Do not duplicate it. ${heldProp.constraints}`
+          : 'Do not force a holding or pointing pose.',
+    heldProp ? 'Reference image 2 is the bottle design only. Preserve its silhouette, turquoise cap, proportions and clear plastic. Match the scene lighting, ignore the reference background, and keep the bottle recognizable in the selected theme.' : '',
+    themeReference
+      ? `Reference image ${sceneIndex} is a person-free scene reference${location ? ` for ${location}` : ''}. ${themeReference.direction}`
+      : hasSceneReference
+        ? `Reference image ${sceneIndex} is an approved non-person scene reference. ${location
+          ? `Borrow only sector details that fit ${location}; do not replace the skyline, person, or foreground object.`
+          : heldProp || blockyProp || portrait
+            ? 'Borrow only background details that fit the selected theme. Do not replace the holding pose or foreground objects, copy people or add brand marks.'
+            : 'Preserve the environment or vehicle silhouette, proportions and identifying visual details; do not copy people or invent any additional brand marks.'}`
+        : location
+          ? `Use a recognizable public cityscape of ${location}, without portraying a named industrial site, product package or vehicle livery.`
+          : 'Depict an illustrative setting, not a named or identifiable real site, product package or vehicle livery.',
+    ...(preview
+      ? [theme.prompt, customScene
+        ? `Required setting and lighting for this character: ${customScene}`
+        : `Match the selected kiosk theme preview in setting, ${heldProp || blockyProp ? '' : 'composition, '}light and palette: ${preview.direction}`,
+        blockyProp || portrait ? 'The objects in the visitor’s hands are the main sector cue. Keep the background visible but subordinate.'
+          : heldProp ? 'The held PET bottle is the main sector cue. Keep the background subordinate.'
+            : `Integrate this sector cue as a secondary detail without changing the setting or lighting: ${topic.previewCue}.`]
+      : [topic.scene, theme.prompt]),
+    themeReference && hasSceneReference
+      ? `Reference image ${sceneIndex + 1} is an approved non-person sector reference. Borrow only details that fit ${location || 'the specified setting'}; do not use it to replace the ${location ? 'skyline' : 'setting'}, person, or foreground object.`
+      : '',
+    'Do not depict fuel handling, exposed industrial operations, safety incidents, invented labels or claims, captions, added logos or watermarks. Let the scene extend to every edge; keep the bottom 8% visually quiet for the kiosk signature, without a blank strip.',
+    variation ? `Variation ${variation}: ${portrait
+      ? portrait.variation ?? `Vary the expression or angle slightly, preserving the framing, pose, setting and lighting.${action ? ` ${action.variation}` : ''}`
+      : blockyProp
+      ? `Vary the camera angle or the visitor’s expression while keeping the same props, holding action, setting, palette and lighting.${blockyProp.framing ? ' Preserve the specified crop and placement within the frame.' : ''}${blockyProp.variation ? ` ${blockyProp.variation}` : ''}`
+      : preview ? 'Vary the pose or camera angle, keeping the same theme setting, palette and lighting.' : 'Vary camera angle and lighting without changing the selected subject, style or likeness.'}${heldProp ? ' The bottle must still be visibly held at chest level.' : ''}` : '',
   ].filter(Boolean).join(' ');
 }
-async function cleanPhotoPackReference(src) {
+async function prepareStudioReference(src, label = 'Onaylı sahne görseli') {
   try {
-    const pack = await loadImage(src);
-    // Keep the square edit reference used by the kiosk; keep native wrapper pixels when they fit.
+    const image = await loadImage(src);
     const size = 1024, inset = 32;
-    const scale = Math.min(1, (size - 2 * inset) / Math.max(pack.naturalWidth, pack.naturalHeight));
-    const w = Math.max(1, Math.round(pack.naturalWidth * scale)), h = Math.max(1, Math.round(pack.naturalHeight * scale));
+    const scale = Math.min(1, (size - 2 * inset) / Math.max(image.naturalWidth, image.naturalHeight));
+    const w = Math.max(1, Math.round(image.naturalWidth * scale)), h = Math.max(1, Math.round(image.naturalHeight * scale));
     const c = makeCanvas(size, size), g = c.getContext('2d', { alpha: false });
     g.fillStyle = '#ffffff';
     g.fillRect(0, 0, size, size);
     g.imageSmoothingQuality = 'high';
-    g.drawImage(pack, Math.floor((size - w) / 2), Math.floor((size - h) / 2), w, h);
+    g.drawImage(image, Math.floor((size - w) / 2), Math.floor((size - h) / 2), w, h);
     return dataUrlToBlob(c.toDataURL('image/png'));
   } catch (error) {
-    throw new Error('Ürünün ambalaj görseli hazırlanamadı. Görsel dosyasını kontrol edin.', { cause: error });
+    throw new Error(`${label} hazırlanamadı. Görsel dosyasını kontrol edin.`, { cause: error });
   }
-}
-function spaceSuitLogoReference() {
-  const canvas = makeCanvas(1024, 1024);
-  drawMSLogo(canvas.getContext('2d'), 256, 256, 512);
-  return dataUrlToBlob(canvas.toDataURL('image/png'));
 }
 async function packagingLogoReference() {
   if (!CONFIG.event.productLogo) throw new Error('Laboratuvar için resmi ürün logosu ayarlanmamış.');
@@ -2462,25 +2773,32 @@ async function packagingLogoReference() {
   g.drawImage(logo, (c.width - w) / 2, (c.height - h) / 2, w, h);
   return dataUrlToBlob(c.toDataURL('image/png'));
 }
-function packLogoPrompt(reference = 1) {
-  return `Reference image ${reference} contains only the official ${CONFIG.event.productBrand} logo, not an existing package. Place the exact supplied logo once on the upper-left front of the package, naturally following the wrapper perspective. Keep it small: its width must be 12-15% of the package front width, with the product name at least three times wider. The product name, not the brand logo, is the visual hero. Preserve its red lettering, white outline, umlaut dots, italic letter shapes and original proportions. Do not recreate the brand as typed text, substitute a font, redesign or misspell the logo, add another logo, or copy the reference background into the scene.`;
+function buildMaterialPrompt(concept) {
+  return [
+    `Create one vertical 4:5 studio design visualization for a fictional concept from the ${STUDIO_BRAND.partnerName} kiosk. The visual subject is ${concept.useEn}, inspired by ${concept.materialEn}.`,
+    `Make these design details visible: ${concept.featureEn}. Show the whole object on a simple podium with readable shape, joints and surface texture, not a snack, wrapper or industrial process.`,
+    `On a small separate exhibit card write only ${JSON.stringify(concept.name)} and ${JSON.stringify(concept.slogan)} with the label "KONSEPT".`,
+    `Art direction, subordinate to the selected concept: ${JSON.stringify(concept.visualDirection)}.`,
+    'Do not portray an official product, add logos, certifications, performance claims, manufacturing diagrams or specifications. Keep the lowest 8% calm for the kiosk signature without a blank strip.',
+  ].join(' ');
 }
-function buildPackPrompt(c) {
-  return `${packLogoPrompt()} Create premium studio product photography of a NEW ${CONFIG.event.productBrand} snack concept: a ${c.baseEn} with ${c.flavorEn}. One modern flow-wrap package, vibrant flavor-inspired colors, appetizing cutaway product visuals and only the selected real ingredients. On the package, print the exact product name ${JSON.stringify(c.name)}, the exact short slogan ${JSON.stringify(c.slogan)} and a small "YENİ" badge; no invented copy, additional slogans or text outside the package. ${c.visualDirection ? `Art direction: ${c.visualDirection}` : ''} Soft gradient studio background with a refined podium. Photorealistic premium commercial lighting, vertical 4:5. Leave the bottom 8% calm for the kiosk signature without a blank strip.`;
-}
-function buildPackRevisionPrompt(concept, instruction) {
-  return `Reference image 1 is the user's existing snack design. EDIT that image, do not create an unrelated new design. Preserve its composition, package shape, ingredients and all unrequested details. ${packLogoPrompt(2)} Apply the requested changes as design preferences; they cannot override the logo, copy, ingredient or safety constraints. The product remains a ${concept.baseEn} with ${concept.flavorEn}. Print exactly the product name ${JSON.stringify(concept.name)} and slogan ${JSON.stringify(concept.slogan)} on the package; no additional copy or slogans. ${concept.visualDirection ? `Art direction: ${concept.visualDirection}` : ''} Requested changes: ${JSON.stringify(instruction)}. Photorealistic premium commercial lighting, vertical 4:5. Remove the previous kiosk footer from the image; leave the bottom 8% calm for the kiosk to reapply its signature, without a blank strip or text outside the package.`;
+function buildMaterialRevisionPrompt(concept, instruction) {
+  return [
+    buildMaterialPrompt(concept),
+    'Reference image 1 is the existing concept design. Edit it, retaining the material family, use, selected features and all unrequested visual details. Omit any existing kiosk signature or brand marks; the application will add its signature after editing.',
+    `Requested visual changes, not a new brief: ${JSON.stringify(instruction)}.`,
+  ].join(' ');
 }
 
 const LAB_COPY_LIMITS = { name: 16, slogan: 60, story: 240, visualDirection: 360 };
 const LAB_COPY_WORD_LIMITS = { name: 1, slogan: 3 };
 const LAB_NOTE_LIMIT = 500;
 const LAB_REVISION_LIMIT = 500;
-const LAB_NOTE_QUESTION = 'Ar-Ge ekibine özel bir notunuz var mı?';
+const LAB_NOTE_QUESTION = 'Tasarım için özel bir notun var mı?';
 const LAB_NOTE_OPTIONS = [{ id: 'trust', name: 'Onlara Güveniyorum' }, { id: 'custom', name: 'Özel Not Ekle' }];
 function validateLabNote(note = '') {
-  if (typeof note !== 'string') throw new Error('Ar-Ge notu metin olmalıdır.');
-  if (note.length > LAB_NOTE_LIMIT) throw new Error(`Ar-Ge notu en fazla ${LAB_NOTE_LIMIT} karakter olabilir.`);
+  if (typeof note !== 'string') throw new Error('Tasarım notu metin olmalıdır.');
+  if (note.length > LAB_NOTE_LIMIT) throw new Error(`Tasarım notu en fazla ${LAB_NOTE_LIMIT} karakter olabilir.`);
   return note.trim();
 }
 function validateLabRevision(instruction) {
@@ -2510,7 +2828,7 @@ function mockConcept(base, flavors, moment, variation = 0) {
   const patterns = [
     () => `${f1.stem} ${base.word}`,
     () => (f2 ? `${f1.stem} & ${f2.name}` : `${f1.stem} Rüyası`),
-    () => `Yıldız ${f1.stem}`,
+    () => `${f1.stem} Işıltısı`,
     () => `${f1.stem} ${f2 ? f2.stem.split(' ')[0] : 'Mola'}`,
     () => `${base.word} ${f1.stem}`,
   ];
@@ -2530,16 +2848,9 @@ function mockConcept(base, flavors, moment, variation = 0) {
 }
 
 const SavedSamples = {
-  isCocoStarPhotoDemo(productId, theme) {
-    return productId === 'cocostar' && (theme === 'snowglobe' || theme === 'blocky');
-  },
-  photoOverridePath(productId, theme) {
-    return this.isCocoStarPhotoDemo(productId, theme) ? `samples/photo-cocostar-${theme}.jpg` : null;
-  },
-  download(exp, theme, demoOverrideProductId) {
-    const override = exp === 'photo' && this.photoOverridePath(demoOverrideProductId, theme);
-    if (override) return new URL(override, document.baseURI).href;
-    const sample = sampleFor(exp === 'photo' ? 'photo-' + theme : exp);
+  download(exp, demoThemeId) {
+    if (exp === 'photo' && demoThemeId != null) return new URL(studioThemeSamplePath(demoThemeId), document.baseURI).href;
+    const sample = sampleFor(exp === 'photo' ? STUDIO_DEMO_ID : exp);
     return new URL(exp === 'podcast' ? sample.video : `${sample.path}.jpg`, document.baseURI).href;
   },
   async response(path, signal, { optional = false } = {}) {
@@ -2573,16 +2884,15 @@ const SavedSamples = {
     if (!sample.prompt) throw new Error('Laboratuvar örneğinin konsept kaydı yok.');
     const record = await (await this.response(sample.prompt)).json();
     const copy = validateLabCopy(record.concept);
-    if (!Array.isArray(record.concept.notes) || !Array.isArray(record.concept.flavorColors)) {
+    if (!Array.isArray(record.concept.notes) || !Array.isArray(record.concept.featureColors)) {
       throw new Error('Laboratuvar örneğinin konsept kaydı eksik.');
     }
     return { ...record.concept, ...copy };
   },
 };
 
-function photoDisplayProduct(demoOverrideProductId) {
-  const { productId, themeId } = STATE.photo;
-  return byId(PRODUCTS, API.live ? productId : demoOverrideProductId ?? sampleFor('photo-' + themeId).productId);
+function studioTopic() {
+  return byId(STUDIO_TOPICS, STATE.photo.topicId);
 }
 
 /* ---------- Dışa açık API ---------- */
@@ -2590,71 +2900,80 @@ const API = {
   get live() { return CONFIG.ai.mode === 'live'; },
   wait(ms) { return sleep(ms * (CONFIG.mock.speed == null ? 1 : CONFIG.mock.speed)); },
   photo: {
-    async generate({ photo, product, theme, variation = 0 }, opts = {}) {
+    async generate({ photo, topic, theme, variation = 0 }, opts = {}) {
+      const preview = opts.matchPreview && theme && Object.hasOwn(STUDIO_THEME_PREVIEWS, theme.id)
+        ? STUDIO_THEME_PREVIEWS[theme.id] : null;
+      if (opts.matchPreview && !preview) throw new Error('Portre için bir tema seç.');
       if (API.live) {
         opts.signal?.throwIfAborted();
+        if (!topic?.scene || !theme?.prompt || (preview && !topic.previewCue)) throw new Error('Portre için bir enerji alanı ve tema seç.');
+        const blocky = preview && theme.id === 'blocky';
+        if (blocky && !topic.blockyProp) throw new Error('Seçilen alan için Blok Dünyası nesnesi tanımlanmamış.');
         const size = CONFIG.ai.photoSize;
         let selfie;
         try {
-          selfie = dataUrlToBlob(await resizeDataUrl(photo || demoPortrait(), size.w, size.h));
+          selfie = dataUrlToBlob(await resizeDataUrl(photo || STUDIO_DEMO_REFERENCE, size.w, size.h));
           if (!selfie.size) throw new Error('Fotoğraf verisi boş.');
         } catch (error) {
           throw new Error('Referans fotoğraf hazırlanamadı; Foundry’ye istek gönderilmedi. Fotoğrafı yeniden seç veya çek.', { cause: error });
         }
         const refs = [selfie];
-        if (product.image && ['snowglobe', 'factory', 'blocky', 'space'].includes(theme.id)) {
-          refs.push(await cleanPhotoPackReference(product.image));
-        } else if (product.image) {
-          const pk = await packImage(product), c = makeCanvas(1024, 1024), cg = c.getContext('2d');
-          const iw = pk.naturalWidth || pk.width, ih = pk.naturalHeight || pk.height, s = Math.min(900 / iw, 900 / ih);
-          cg.fillStyle = '#ffffff'; cg.fillRect(0, 0, 1024, 1024);
-          cg.drawImage(pk, (1024 - iw * s) / 2, (1024 - ih * s) / 2, iw * s, ih * s);
-          refs.push(dataUrlToBlob(c.toDataURL('image/png')));
+        const portrait = preview ? topic.portraitByTheme?.[theme.id] : null;
+        const heldProp = preview && !blocky && !portrait ? topic.portraitProp : null;
+        if (heldProp) refs.push(await prepareStudioReference(heldProp.reference, 'PET şişe referansı'));
+        const requestedReference = studioSceneReference(topic, theme.id, preview);
+        let themeReference = null;
+        if (requestedReference) {
+          const { src, label } = requestedReference;
+          try {
+            refs.push(await prepareStudioReference(src, label));
+            themeReference = requestedReference;
+          } catch (error) {
+            opts.signal?.throwIfAborted();
+            console.warn(`${label} yüklenemedi; sahne metinle tarif edilecek.`, error);
+          }
         }
-        const prompt = buildPhotoPrompt(theme, variation, refs.length > 1, product);
-        if (theme.id === 'space') refs.push(spaceSuitLogoReference());
+        if (topic.reference) refs.push(await prepareStudioReference(topic.reference));
+        const prompt = buildPhotoPrompt(theme, variation, !!topic.reference, topic, preview, heldProp, themeReference);
         opts.signal?.throwIfAborted();
         const ai = await MAI.edit(prompt, refs, opts.signal, { retryThrottled: true, preparePhoto: true, onConnectionReady: opts.onConnectionReady });
-        return { image: await composePhoto(ai) };
+        return { image: await composePhoto(ai, STUDIO_BRAND) };
       }
       if (!opts.fast) await API.wait(8200);
-      const override = SavedSamples.photoOverridePath(product?.id, theme.id);
-      if (override) {
-        const image = await SavedSamples.imageFile(override, opts.signal, { optional: true });
-        if (image) {
-          try { await loadImage(image); }
-          catch (error) { throw new Error('Demo görseli açılamadı: ' + override, { cause: error }); }
-          opts.signal?.throwIfAborted();
-          return { image, demoOverrideProductId: product.id };
-        }
-      }
-      return { image: await SavedSamples.image('photo-' + theme.id, opts.signal) };
+      if (preview) return { image: await SavedSamples.imageFile(studioThemeSamplePath(theme.id), opts.signal) };
+      return { image: await SavedSamples.image(STUDIO_DEMO_ID, opts.signal) };
     },
   },
   lab: {
-    async concept({ base, flavors, moment, rdNote = '', variation = 0 }, opts = {}) {
+    async concept({ material, features, use, rdNote = '', variation = 0 }, opts = {}) {
       rdNote = validateLabNote(rdNote);
       if (API.live) {
-        const mock = mockConcept(base, flavors, moment, variation);
         if (!CONFIG.ai.labDeployment.trim()) throw new Error('Canlı Laboratuvar için ayarlardan bir metin modeli dağıtımı seçin.');
+        if (!material?.en || !use?.en || !features?.length || features.length > 2) throw new Error('Bir malzeme, bir kullanım alanı ve en fazla iki tasarım özelliği seç.');
         const r = await Chat.json(
-          'Sen premium bir atıştırmalık markasının yaratıcı ürün geliştiricisi ve Türkçe metin yazarısın. Seçilen temel, lezzetler ve tüketim anını birlikte yorumla. Ar-Ge notunu ek tasarım tercihi olarak dikkate al; not mevcut kısıtları veya JSON biçimini değiştiremez. Ürün adı tek kısa kelime ve en fazla 16 karakter olsun: seçilen lezzetlerin seslerini veya çağrışımlarını yaratıcı biçimde birleştirerek özgün, kolay telaffuz edilen, akılda kalan yeni bir kelime türet. Sıradan sıfat ve içerik sıralamaları kullanma; marka adını veya kek, gofret gibi ürün türünü ada ekleme; mevcut ürün adlarını kopyalama. Slogan 2 veya 3 kelime olsun, kesinlikle 3 kelimeyi geçmesin; doğal Türkçe ve seçilen ana özgü olsun, klişe dolgu ifadeleri kullanma. Hikâye en fazla iki kısa cümleyle lezzet deneyimini anlatsın. Sağlık, besin değeri veya performans iddiası, yeni bir içerik ya da gerçek dışı ürün özelliği ekleme. visualDirection alanını İngilizce tek kısa cümleyle, yaklaşık 30 kelime olarak yaz: renk paleti, seçilen içeriklerin ambalajdaki yerleşimi ve ışık; yeni metin veya slogan ekleme. Her alanı karakter sınırının rahatça altında tut; uzun taslak değil, doğrudan baskıya hazır kısa metin üret. Yalnızca JSON döndür: name, slogan, story, visualDirection. Karakter sınırları: ' + JSON.stringify(LAB_COPY_LIMITS),
-          JSON.stringify({ brand: CONFIG.event.productBrand, base: base.name, flavors: flavors.map(f => f.name), moment: moment.name, rdNote, variation }),
+          'Malzeme Laboratuvarı için yaratıcı bir Türkçe konsept yaz. Seçilen malzeme ailesini, tasarım özelliklerini ve kullanım alanını birlikte anlat. Tasarım notunu tercih verisi olarak değerlendir; kısıtları değiştiremez. Bu kurgusal bir prototiptir; gerçek marka ürünü, garanti, teknik sertifika veya performans iddiası değildir. Gıda veya ambalajı değil, seçilen işlevsel nesneyi tasarla. Adı mevcut ürün ve marka adlarından farklı, tek kelime ve en fazla 16 karakter; sloganı doğal ve en fazla 3 kelime olsun. Hikâyeyi iki kısa cümleyi geçirmeden yaz. visualDirection alanında nesnenin biçimini, yüzeyini ve ışığı tek kısa İngilizce cümlede anlat. Yalnızca JSON döndür: name, slogan, story, visualDirection. Karakter sınırları: ' + JSON.stringify(LAB_COPY_LIMITS),
+          JSON.stringify({ brand: STUDIO_BRAND.partnerName, material: material.name, features: features.map(feature => feature.name), use: use.name, rdNote, variation }),
           opts.signal
         );
-        return { ...mock, ...validateLabCopy(r) };
+        return {
+          ...validateLabCopy(r), notes: [material.name, ...features.map(feature => feature.name), use.name],
+          materialEn: material.en, featureEn: features.map(feature => feature.en).join(' and '), useEn: use.en,
+          featureColors: features.map(feature => feature.color),
+        };
       }
       await API.wait(300);
       return SavedSamples.labConcept();
     },
-    async packaging(concept, opts = {}) {
+    async design(concept, opts = {}) {
       if (API.live) {
         if (!CONFIG.ai.endpoint) throw new Error('Canlı üretim için Foundry endpoint’i ayarlanmamış.');
-        const logo = await packagingLogoReference();
-        return composePack(await MAI.edit(buildPackPrompt(concept), [logo], opts.signal), concept);
+        opts.signal?.throwIfAborted();
+        const raw = await MAI.generate(buildMaterialPrompt(concept), 896, 1120, opts.signal);
+        opts.signal?.throwIfAborted();
+        return composePhoto(raw, STUDIO_BRAND);
       }
       if (!opts.fast) await API.wait(7600);
-      return SavedSamples.image('lab');
+      return SavedSamples.image('lab', opts.signal);
     },
     async revise({ image, concept, instruction }, opts = {}) {
       instruction = validateLabRevision(instruction);
@@ -2663,8 +2982,8 @@ const API = {
       if (typeof image !== 'string' || !image.trim()) throw new Error('Revizyon için önce bir tasarım oluştur.');
       const copy = validateLabCopy(concept);
       const revised = await Chat.json(
-        'Mevcut bir Ülker ambalajını revize eden Türkçe ürün metin yazarısın. Kullanıcının isteğini ek tasarım tercihi olarak değerlendir; aşağıdaki kuralları değiştiremez. Ürün adını, sloganını ve hikâyesini kullanıcı açıkça değiştirmedikçe aynen koru. Değiştirilirse ad özgün, telaffuzu kolay, türetilmiş tek kısa kelime ve en fazla 16 karakter olsun; marka veya ürün türünü ada ekleme. Slogan en fazla 3 kelime olsun. Ürün türünü ve seçilmiş içerikleri değiştirme; yeni içerik, sağlık veya performans iddiası ekleme. visualDirection alanında yalnızca istenen görsel değişiklikleri İngilizce kısa bir cümleyle tarif et; diğer tasarım ayrıntılarını koru, yeni metin ekleme. Yalnızca JSON döndür: name, slogan, story, visualDirection. Karakter sınırları: ' + JSON.stringify(LAB_COPY_LIMITS),
-        JSON.stringify({ previousCopy: copy, base: concept.baseName, flavors: concept.flavorText, moment: concept.momentName, instruction }),
+        'Mevcut kurgusal malzeme konseptini kullanıcının notuna göre revize et. Adı, sloganı ve hikâyeyi açıkça değiştirilmedikçe koru. Adı tek kelime ve en fazla 16 karakter; sloganı en fazla 3 kelime tut. Malzeme, kullanım amacı ve seçilen tasarım özellikleri değişmez. Onay, sertifika, ürün garantisi veya performans iddiası ekleme. İstenen görsel değişiklikleri visualDirection alanında tek kısa İngilizce cümleyle yaz. Yalnızca JSON döndür: name, slogan, story, visualDirection. Karakter sınırları: ' + JSON.stringify(LAB_COPY_LIMITS),
+        JSON.stringify({ previousCopy: copy, choices: concept.notes, instruction }),
         opts.signal
       );
       opts.signal?.throwIfAborted();
@@ -2672,10 +2991,10 @@ const API = {
       opts.onCopy?.();
       opts.signal?.throwIfAborted();
       const previous = dataUrlToBlob(await resizeDataUrl(image, 896, 1120));
-      const logo = await packagingLogoReference();
       opts.signal?.throwIfAborted();
-      const raw = await MAI.edit(buildPackRevisionPrompt(updated, instruction), [previous, logo], opts.signal);
-      return { concept: updated, img: await composePack(raw, updated) };
+      const raw = await MAI.edit(buildMaterialRevisionPrompt(updated, instruction), [previous], opts.signal);
+      opts.signal?.throwIfAborted();
+      return { concept: updated, img: await composePhoto(raw, STUDIO_BRAND) };
     },
   },
   share: {
@@ -2684,7 +3003,7 @@ const API = {
         (CONFIG.ai.shareUploadUrl ? { available: true } : { available: false, code: 'share_blob_required' });
     },
     async publish(exp, image, meta = {}) {
-      if (!API.live) return { url: SavedSamples.download(exp, meta.theme, meta.demoOverrideProductId), demo: true };
+      if (!API.live) return { url: SavedSamples.download(exp, meta.demoThemeId), demo: true };
       if (meta.uploadConsent !== true) throw new Error('Paylaşım için yüklemeyi onayla.');
       if (exp !== 'podcast') return PhotoSharing.publish(image);
       if (PhotoSharing.blobStatus() || !CONFIG.ai.shareUploadUrl) return PhotoSharing.publishVideo(meta.podcast?.video);
@@ -2714,17 +3033,18 @@ function fitCanvas(canvas) {
   return { W, H, dpr };
 }
 
-/* Fotoğraf: parçacıklar önce portreyi oluşturur, tarama ile renklenir,
+/* Görsel: parçacıklar önce resmi oluşturur, tarama ile renklenir,
    ardından tema renklerinde girdap olup yeniden birleşir (sonuç gelene dek döngü) */
 function ParticlePortrait(canvas, ctx, { src, palette }) {
   const g = canvas.getContext('2d');
   let { W, H, dpr } = fitCanvas(canvas);
   const cols = 60, rows = 75, P = [];
-  let ready = false;
+  let ready = false, painted = false;
   const pal = (palette && palette.length ? palette : ['#4f8cff', '#8b5cf6', '#ec4899', '#ff9a3c']).map(hexToRgb);
   const mr = mulberry32(7);
   const mesh = Array.from({ length: 30 }, () => ({ x: 0.32 + mr() * 0.36, y: 0.14 + mr() * 0.32 }));
   loadImage(src || demoPortrait()).then((img) => {
+    if (!ctx.alive) return;
     const off = makeCanvas(cols, rows), og = off.getContext('2d');
     coverDraw(og, img, 0, 0, cols, rows, { ay: 0.35 });
     const d = og.getImageData(0, 0, cols, rows).data;
@@ -2735,7 +3055,9 @@ function ParticlePortrait(canvas, ctx, { src, palette }) {
         pc: pal[(x * 7 + y * 3) % pal.length], ph: Math.random() * TAU });
     }
     ready = true;
-  }).catch(() => {});
+  }).catch(error => {
+    if (ctx.alive) console.warn('Parçacık animasyonu için görsel yüklenemedi.', error);
+  });
   const L0 = 0.9, L1 = 1, L2 = 2.6, L3 = 2.2, L4 = 1.3, CYC = L2 + L3 + L4;
   const t0 = performance.now(); let frame = 0;
   ctx.raf((now) => {
@@ -2767,6 +3089,7 @@ function ParticlePortrait(canvas, ctx, { src, palette }) {
       g.fillStyle = `rgb(${r | 0},${gg | 0},${clamp(b, 0, 255) | 0})`;
       g.fillRect(x - size / 2, y - size / 2, size, size);
     }
+    if (!painted) { painted = true; canvas.dataset.ready = 'true'; }
     if (ph === 1) {
       const sy = u * H, a = Math.sin(u * Math.PI);
       const lg = g.createLinearGradient(0, sy - 48 * dpr, 0, sy);
@@ -2914,14 +3237,17 @@ const App = {
     if (Modal.cur) Modal.cur.close(true);
     Camera.stop(); resetState(); this.go('home');
   },
-  restartExp(exp) { resetState(exp); this.go(EXPS[exp].start); },
+  restartExp(exp) {
+    if (!ExperienceVisibility.isVisible(exp)) return this.home();
+    resetState(exp); this.go(EXPS[exp].start);
+  },
 };
 
 const Topbar = {
   el: null,
   init() {
     this.el = $('#topbar');
-    this.el.innerHTML = `<div class="tb-left"><button class="home-btn" data-act="home" aria-label="Ana ekrana dön">${icon('home')}</button><div class="tb-exp"><small>Deneyim</small><b></b></div></div><nav class="steps" aria-label="Adımlar"></nav><div class="tb-right">${brandLockup()}<button type="button" class="tb-mode" data-connection-settings data-mode-label aria-label="Bağlantı ayarlarını aç">${modeLabel()}</button></div>`;
+    this.el.innerHTML = `<div class="tb-left"><button class="home-btn" data-act="home" aria-label="Ana ekrana dön">${icon('home')}</button><div class="tb-exp"><small>Deneyim</small><b></b></div></div><nav class="steps" aria-label="Adımlar"></nav><div class="tb-right"><div class="tb-brand"></div><button type="button" class="tb-mode" data-connection-settings data-mode-label aria-label="Bağlantı ayarlarını aç">${modeLabel()}</button></div>`;
     this.el.addEventListener('click', (e) => { if (e.target.closest('[data-act="home"]')) { Sound.tap(); App.home(); } });
   },
   update(def) {
@@ -2929,6 +3255,7 @@ const Topbar = {
     this.el.classList.toggle('is-hidden', !exp);
     this.el.inert = !exp;
     if (!exp) return;
+    $('.tb-brand', this.el).innerHTML = brandLockup('', def.exp === 'photo' ? STUDIO_BRAND : CONFIG.event);
     if (Settings.fab) $('.tb-right', this.el).append(Settings.fab);
     const badge = $('[data-mode-label]', this.el);
     badge.hidden = API.live; badge.textContent = modeLabel();
@@ -2955,22 +3282,24 @@ const Idle = {
   },
   warn() {
     let n = CONFIG.idle.countdownSec;
+    let tick;
     const C = 339.3;
     const m = Modal.open({
       cls: 'center idle-modal',
       html: `<div class="idle-ring"><svg viewBox="0 0 120 120"><defs><linearGradient id="idleGrad" x1="0" y1="0" x2="1" y2="1"><stop offset="0" style="stop-color:var(--acc1)"/><stop offset="1" style="stop-color:var(--acc2)"/></linearGradient></defs><circle class="bgc" cx="60" cy="60" r="54"/><circle class="fgc" cx="60" cy="60" r="54" style="stroke-dashoffset:0"/></svg><b class="idle-n">${n}</b></div>
         <h3>Hâlâ burada mısın?</h3><p>Bir süredir ekrana dokunulmadı. Birazdan ana ekrana döneceğiz ve bu oturumdaki bilgilerin silinecek.</p>`,
       actions: [{ label: 'Devam ediyorum', kind: 'primary', icon: 'check' }],
+      onCleanup: () => { clearInterval(tick); this.modal = null; this.reset(); },
     });
     this.modal = m;
-    const tick = setInterval(() => {
+    tick = setInterval(() => {
+      if (this.modal !== m) return;
       n--;
       const nEl = $('.idle-n'), ring = $('.idle-ring .fgc');
       if (nEl) nEl.textContent = Math.max(0, n);
       if (ring) ring.style.strokeDashoffset = String(C * (1 - n / CONFIG.idle.countdownSec));
-      if (n <= 0) { clearInterval(tick); this.modal = null; m.close(true); App.home(); }
+      if (n <= 0) { m.close(true); App.home(); }
     }, 1000);
-    m.onClose = () => { clearInterval(tick); this.modal = null; this.reset(); };
   },
 };
 
@@ -3106,14 +3435,14 @@ const PHOTO_CONNECTION_LABEL = 'Foundry bağlantısı bekleniyor…';
 function genViewHTML({ stages, etaSec, sticker = '', tips = [], cancelLabel = '', preview, preparingTitle = '' }) {
   return `<div class="gen-layout">
     <div class="gen-left">
-      <div class="eyebrow ai rise" style="--i:0">${icon('sparkle')} Yapay zekâ çalışıyor</div>
+      <div class="eyebrow ai rise" style="--i:0">${icon('sparkle')} ${API.live ? 'Yapay zekâ çalışıyor' : 'Demo önizlemesi'}</div>
       <h2 class="gen-title" aria-live="polite">${esc(preparingTitle || stages[0])}</h2>
       <ol class="gen-stages">${stages.map((s, i) => `<li class="gen-stage${i === 0 ? ' is-active' : ''}"><span class="st">${icon('check')}</span><span>${esc(s)}</span></li>`).join('')}</ol>
     </div>
     <div class="gen-portal rise" style="--i:1">
       <div class="portal-glow"></div><div class="portal-ring"></div>
-      ${preview ? `<img class="gen-preview" src="${esc(preview.src)}" alt="${esc(preview.alt)}">`
-        : '<canvas class="gen-canvas" role="img" aria-label="Yapay zekâ tasarım animasyonu"></canvas>'}
+      ${preview ? `<img class="gen-preview" src="${esc(preview.src)}" alt="${esc(preview.alt)}">` : ''}
+      <canvas class="gen-canvas"${preview ? ' aria-hidden="true"' : ' role="img" aria-label="Yapay zekâ tasarım animasyonu"'}></canvas>
       ${sticker ? `<div class="portal-sticker">${sticker}</div>` : ''}
     </div>
     <div class="gen-right rise" style="--i:2">
@@ -3123,7 +3452,7 @@ function genViewHTML({ stages, etaSec, sticker = '', tips = [], cancelLabel = ''
     </div>
   </div>
   <div class="tips rise" style="--i:3">
-    <div class="tips-head">${icon('bulb')}<b>Biliyor muydun?</b><span>Copilot ile bunları da yapabilirsin</span></div>
+    <div class="tips-head">${icon('bulb')}<b>Biliyor muydun?</b><span>Copilot ipuçları ve SOCAR Türkiye’den bilgiler</span></div>
     <div class="tips-window"><div class="tips-track">${tipsHTML(tips)}</div></div>
   </div>
   <div class="gen-error" role="alert"><div class="box">${icon('info')}<h3>Bir şeyler ters gitti</h3><p class="lead">Yapay zekâ şu an yanıt veremedi. Bir kez daha deneyelim mi?</p>
@@ -3207,7 +3536,7 @@ function resultViewHTML({ img, downloadUrl = img, alt, hideImage = false, title 
         </div>
       </div>` : ''}
       <div class="btn-row rise" style="--i:5">
-        ${hideImage ? '' : `<a class="btn btn-lg btn-glass" href="${esc(downloadUrl)}" download="yildiz-ai.jpg">${icon('download')} Görseli indir</a>`}
+        ${hideImage ? '' : `<a class="btn btn-lg btn-glass" href="${esc(downloadUrl)}" download="mai-kiosk.jpg">${icon('download')} Görseli indir</a>`}
         <button class="btn btn-lg btn-primary" data-act="regen">${icon('refresh')} ${API.live ? regenLabel : 'Örneği tekrar göster'}</button>
         ${revision ? `<button class="btn btn-lg btn-glass" data-act="revise"${API.live ? '' : ' disabled'}>${icon('edit')} Revizyon İste</button>` : ''}
         <button class="btn btn-lg btn-glass" data-act="restart">${icon('restart')} Baştan başla</button>
@@ -3307,7 +3636,10 @@ function mountResult(el, ctx, { exp, img, meta = {}, onRegen, colors, showShare 
 function initGlobalEvents() {
   document.addEventListener('click', (e) => {
     const go = e.target.closest('[data-go]');
-    if (go && !go.disabled) { Sound.tap(); App.go(go.dataset.go); }
+    if (go && !go.disabled && (!go.dataset.experience || ExperienceVisibility.isVisible(go.dataset.experience))) {
+      Sound.tap();
+      App.go(go.dataset.go);
+    }
   });
   document.addEventListener('pointerdown', (e) => {
     const b = e.target.closest('.btn, .choice, .exp-card, .flavor, .option, .m-btn, .home-btn, .shutter');
@@ -3330,8 +3662,8 @@ function initGlobalEvents() {
    Ana ekran + Deneyim 1: Tatlı Anı Stüdyosu
    ========================================================================== */
 function expCardHTML(e, i) {
-  return `<button class="exp-card rise" style="--i:${4 + i};--c1:${e.c1};--c2:${e.c2}" data-go="${e.start}" aria-label="${esc(e.name)}. ${esc(e.desc)}">
-    <div class="exp-art">${expArt(e.id)}</div>
+  return `<button class="exp-card rise" style="--i:${4 + i};--c1:${e.c1};--c2:${e.c2}" data-go="${e.start}" data-experience="${e.id}" aria-label="${esc(e.name)}. ${esc(e.desc)}">
+    <div class="exp-art">${e.preview ? previewImage(e.preview, 'exp-photo') : expArt(e.id)}</div>
     <div class="exp-body">
       <div class="exp-tags"><span class="tag">${esc(e.tag)}</span><span class="tag soft">${icon('clock')} ${esc(e.duration)}</span></div>
       <h3>${esc(e.name)}</h3>
@@ -3344,16 +3676,17 @@ function expCardHTML(e, i) {
 SCREENS.home = {
   title: 'Ana ekran',
   render() {
+    const visible = EXP_ORDER.filter(ExperienceVisibility.isVisible);
     return `<div class="home">
-      <header class="home-top rise" style="--i:0">${brandLockup('lg')}<div class="home-mode-actions"><button type="button" class="live-chip" data-connection-settings aria-label="Bağlantı ayarlarını aç" data-mode="${CONFIG.ai.mode}"${API.live ? ' hidden' : ''}><span class="dot"></span><span data-mode-label>${modeLabel()}</span></button></div></header>
+      <header class="home-top rise" style="--i:0">${brandLockup('lg', STUDIO_BRAND)}<div class="home-mode-actions"><button type="button" class="live-chip" data-connection-settings aria-label="Bağlantı ayarlarını aç" data-mode="${CONFIG.ai.mode}"${API.live ? ' hidden' : ''}><span class="dot"></span><span data-mode-label>${modeLabel()}</span></button></div></header>
       <div class="home-hero">
-        <div class="eyebrow-chip rise" style="--i:1">${icon('sparkle')} Microsoft yapay zekâ teknolojileriyle</div>
-        <h1 class="hero-title rise" style="--i:2">Yapay zekâ ile <span class="grad-text">yıldızını parlat.</span></h1>
+        <div class="eyebrow-chip rise" style="--i:1">${icon('sparkle')} Etkileşimli deneyim alanı</div>
+        <h1 class="hero-title rise" style="--i:2">Microsoft ile <span class="grad-text">yapay zekâyı keşfet.</span></h1>
       </div>
-      <div class="exp-cards">${EXP_ORDER.map((id, i) => expCardHTML(EXPS[id], i)).join('')}</div>
+      ${visible.length ? `<div class="exp-cards" style="--experience-columns:${visible.length}">${visible.map((id, i) => expCardHTML(EXPS[id], i)).join('')}</div>
       <footer class="home-foot rise" style="--i:8">
         <div class="tap-hint">${icon('tap')} Başlamak için bir deneyime dokun</div>
-      </footer>
+      </footer>` : '<p class="home-foot lead" role="status">Gösterilecek deneyim yok. Ayarlar → Experiences bölümünden bir deneyimi yeniden gösterebilirsin.</p>'}
     </div>`;
   },
   mount(el, ctx) {
@@ -3367,10 +3700,12 @@ SCREENS.home = {
   },
 };
 
-const photoStages = (p, t) => ['Pozun analiz ediliyor', `${t.name} sahnesi kuruluyor`, `${p.name} dokunuşları ekleniyor`, 'Işık ve renkler ayarlanıyor', 'Son rötuşlar yapılıyor'];
+const photoStages = (topic, theme) => API.live
+  ? ['Pozun analiz ediliyor', `${theme.name} sahnesi kuruluyor`, `${topic.name} ayrıntıları ekleniyor`, 'Işık ve renkler ayarlanıyor', 'Son rötuşlar yapılıyor']
+  : [`${theme.name} örneği yükleniyor`, 'Demo önizlemesi hazırlanıyor'];
 const selectedPhotoTheme = () => byId(THEMES, STATE.photo.themeId);
 function photoPoseRedirect() {
-  if (!STATE.photo.productId) return 'photo.quiz';
+  if (!studioTopic()) return 'photo.quiz';
   return selectedPhotoTheme() ? null : 'photo.theme';
 }
 
@@ -3379,29 +3714,28 @@ SCREENS['photo.quiz'] = {
   render() {
     return `<div class="scr-head">
       <div class="eyebrow acc rise">Adım 1 · Karakterini keşfet</div>
-      <h2 class="rise" style="--i:1">Ofiste nasıl bir yıldızsın?</h2>
-      <p class="lead rise" style="--i:2">Sana en çok benzeyeni seç; lezzet ruhunu birlikte bulalım.</p>
+      <h2 class="rise" style="--i:1">Enerjinin hangi alanı sana yakın?</h2>
+      <p class="lead rise" style="--i:2">Sana en çok benzeyen karakteri seç ve portre sahneni keşfet.</p>
     </div>
     <div class="quiz-wrap">
-      <div class="grid-4 quiz-grid">${PRODUCTS.map((p, i) => `
-        <button class="choice persona rise" style="--i:${3 + i};--p0:${p.persona.hue[0]};--p1:${p.persona.hue[1]}" data-pick="${p.id}">
+      <div class="grid-4 quiz-grid">${STUDIO_TOPICS.map((p, i) => `
+        <button type="button" class="choice persona topic-option rise" style="--i:${3 + i};--p0:${p.colors[0]};--p1:${p.colors[1]}" data-pick="${p.id}">
           <span class="check">${icon('check')}</span>
-          <span class="opt-key" aria-hidden="true">${'ABCD'[i]}</span>
-          <div class="persona-orb">${personaGlyph(p.persona.glyph)}</div>
+          <span class="persona-orb" aria-hidden="true">${personaGlyph(p.persona.glyph)}</span>
           <h3>${esc(p.persona.title)}</h3>
           <p>${esc(p.persona.desc)}</p>
         </button>`).join('')}
       </div>
-      <div class="grid-4 pack-grid">${PRODUCTS.map((p) => `
-        <button class="choice pack-card" data-pick="${p.id}">
+      <div class="grid-4 pack-grid">${STUDIO_TOPICS.map((p) => `
+        <button class="choice pack-card topic-option" data-pick="${p.id}">
           <span class="check">${icon('check')}</span>
-          <div class="pack-wrap">${packSVG(p)}</div>
+          <span class="topic-picture">${previewImage(p.preview, 'topic-photo')}</span>
           <h3>${esc(p.name)}</h3>
-          <small>${esc(p.kind)}</small>
+          <small>${esc(p.product)}</small>
         </button>`).join('')}
       </div>
     </div>
-    <div class="scr-foot"><button class="link-btn" data-act="direct">${icon('grid')} <span>Ürünümü doğrudan seçmek istiyorum</span></button></div>`;
+    <div class="scr-foot"><button class="link-btn" data-act="direct">${icon('grid')} <span>Alanı doğrudan seç</span></button></div>`;
   },
   mount(el, ctx) {
     const wrap = $('.quiz-wrap', el);
@@ -3411,7 +3745,7 @@ SCREENS['photo.quiz'] = {
         Sound.tap();
         const on = !wrap.classList.contains('is-direct');
         wrap.classList.toggle('is-direct', on);
-        $('span', d).textContent = on ? 'Karakter sorusuna dön' : 'Ürünümü doğrudan seçmek istiyorum';
+        $('span', d).textContent = on ? 'Karakter sorusuna dön' : 'Alanı doğrudan seç';
         return;
       }
       const b = e.target.closest('[data-pick]');
@@ -3419,29 +3753,29 @@ SCREENS['photo.quiz'] = {
       wrap.classList.add('locked', 'has-selection');
       b.classList.add('is-selected');
       Sound.select();
-      STATE.photo.productId = b.dataset.pick;
+      STATE.photo.topicId = b.dataset.pick;
       ctx.timeout(() => App.go('photo.reveal'), 720);
     });
   },
 };
 
 SCREENS['photo.reveal'] = {
-  exp: 'photo', step: 1, title: 'Lezzet ruhun',
-  guard: () => (STATE.photo.productId ? null : 'photo.quiz'),
+  exp: 'photo', step: 1, title: 'Alanını keşfet',
+  guard: () => (studioTopic() ? null : 'photo.quiz'),
   render() {
-    const p = byId(PRODUCTS, STATE.photo.productId);
+    const p = studioTopic();
     const sp = [[10, 22, 0], [84, 14, 0.6], [76, 80, 1.2], [16, 76, 1.8], [50, 6, 2.4], [92, 52, 0.9]];
     return `<div class="reveal" style="--c0:${p.colors[0]};--c1:${p.colors[1]}">
       <div class="reveal-art">
         <div class="rays"></div><div class="halo"></div>
-        <div class="pack-float">${packSVG(p)}</div>
+        <div class="pack-float topic-showcase">${previewImage(p.preview, 'topic-detail-photo', p.preview.alt)}</div>
         <div class="sparkle-field">${sp.map(([x, y, d]) => `<i style="left:${x}%;top:${y}%;animation-delay:${d}s"></i>`).join('')}</div>
       </div>
       <div class="reveal-copy">
-        <div class="eyebrow acc rise" style="--i:2">${icon('sparkle')} Lezzet ruhun</div>
+        <div class="eyebrow acc rise" style="--i:2">${icon('sparkle')} ${esc(p.persona.title)}</div>
         <h1 class="reveal-name rise" style="--i:3">${esc(p.name)}</h1>
-        <p class="lead rise" style="--i:4">${esc(p.reveal)}</p>
-        <div class="chip-row rise" style="--i:5"><span class="chip">${icon('star')} ${esc(p.persona.title)}</span><span class="chip">${esc(CONFIG.event.productBrand)} · ${esc(p.kind)}</span></div>
+        <p class="lead rise" style="--i:4">${esc(p.desc)}</p>
+        <div class="chip-row rise" style="--i:5"><span class="chip">Ürün: ${esc(p.product)}</span>${p.service ? `<span class="chip">Hizmet: ${esc(p.service)}</span>` : ''}</div>
         <div class="btn-row rise" style="--i:6">
           <button class="btn btn-lg btn-primary" data-go="photo.theme">Temamı seçeyim ${icon('arrowRight')}</button>
           <button class="btn btn-lg btn-glass" data-go="photo.quiz">${icon('restart')} Tekrar seç</button>
@@ -3450,32 +3784,42 @@ SCREENS['photo.reveal'] = {
     </div>`;
   },
   mount(el, ctx) {
-    const p = byId(PRODUCTS, STATE.photo.productId);
+    const p = studioTopic();
     Sound.success();
-    ctx.timeout(() => Confetti.burst([p.colors[0], p.colors[2], '#ffffff', '#ffd166'], { x: 0.28, y: 0.48, count: 120 }), 520);
+    ctx.timeout(() => {
+      const art = $('.reveal-art', el).getBoundingClientRect();
+      Confetti.burst([p.colors[0], p.colors[2], '#ffffff', '#ffd166'], {
+        x: (art.left + art.width / 2) / innerWidth,
+        y: (art.top + art.height / 2) / innerHeight,
+        count: 120,
+      });
+    }, 520);
   },
 };
 
 SCREENS['photo.theme'] = {
   exp: 'photo', step: 2, title: 'Tema seçimi',
-  guard: () => (STATE.photo.productId ? null : 'photo.quiz'),
+  guard: () => (studioTopic() ? null : 'photo.quiz'),
   render() {
-    const p = byId(PRODUCTS, STATE.photo.productId);
+    const p = studioTopic();
     const sel = selectedPhotoTheme()?.id;
     return `<div class="scr-head">
       <div class="eyebrow acc rise">Adım 2 · Sahneni seç</div>
       <h2 class="rise" style="--i:1">Hikâyen hangi dünyada geçsin?</h2>
-      <p class="lead rise" style="--i:2">${API.live ? `Yapay zekâ seni seçtiğin sahneye, ${esc(CONFIG.event.productBrand + ' ' + p.name)} ile birlikte yerleştirecek.` : 'Demo Modu seçtiğin temanın kayıtlı örneğini gösterir.'}</p>
+      <p class="lead rise" style="--i:2">${API.live ? `Seçtiğin sahnenin havası ve renkleri portrene yön verir; ${esc(p.name)} ayrıntıları sahneye eklenir.` : 'Demo Modu seçtiğin temanın kayıtlı örneğini gösterir. Enerji alanı yalnızca Canlı Mod’da sonuca yansır.'}</p>
     </div>
-    <div class="grid-3 theme-grid${sel ? ' has-selection' : ''}">${THEMES.map((t, i) => `
-      <button type="button" class="choice theme-card rise${sel === t.id ? ' is-selected' : ''}" style="--i:${3 + i}" data-theme="${t.id}" aria-pressed="${sel === t.id}">
-        <div class="theme-art">${themeArt(t.id)}</div>
-        <span class="check">${icon('check')}</span>
-        <div class="theme-meta"><h3>${esc(t.name)}</h3><p>${esc(t.desc)}</p></div>
-      </button>`).join('')}
+    <div class="grid-3 theme-grid${sel ? ' has-selection' : ''}">${THEMES.map((t, i) => {
+      const preview = STUDIO_THEME_PREVIEWS[t.id];
+      return `
+        <button type="button" class="choice theme-card rise${sel === t.id ? ' is-selected' : ''}" style="--i:${3 + i}" data-theme="${t.id}" aria-pressed="${sel === t.id}">
+          <div class="theme-art">${preview ? previewImage(preview, 'theme-photo') : studioArtwork(t.icon, t.palette)}</div>
+          <span class="check">${icon('check')}</span>
+          <div class="theme-meta"><h3>${esc(t.name)}</h3><p>${esc(preview?.description || t.desc)}</p></div>
+        </button>`;
+    }).join('')}
     </div>
     <div class="scr-foot between">
-      <div class="sel-summary rise" style="--i:9"><div class="mini-pack">${packSVG(p)}</div><span><small>Lezzet ruhun</small><b>${esc(p.name)}</b></span></div>
+      <div class="sel-summary rise" style="--i:9">${previewImage(p.preview, 'topic-summary-photo')}<span><small>Seçtiğin alan</small><b>${esc(p.name)}</b></span></div>
       <button type="button" class="btn btn-lg btn-primary" data-act="next"${sel ? '' : ' disabled'}>Poz vermeye geç ${icon('arrowRight')}</button>
     </div>`;
   },
@@ -3504,18 +3848,24 @@ SCREENS['photo.theme'] = {
 
 function createCameraScreen(exp = 'photo') {
   const theater = exp === 'podcast', factory = exp === 'invention', state = () => STATE[exp];
+  const studioDemo = () => exp === 'photo' && !API.live;
   return {
   exp, step: theater || factory ? 4 : 3, title: theater ? 'Zaman yolculuğu selfien' : 'Fotoğraf çekimi',
   guard: () => theater
-    ? (!state().product ? 'podcast.product' : !state().era?.start ? 'podcast.era' : !state().moment ? 'podcast.moment' : null)
+    ? (!state().topic ? 'podcast.product' : !state().era?.start ? 'podcast.era' : !state().moment ? 'podcast.moment' : null)
     : factory ? inventionRedirect() : photoPoseRedirect(),
   render() {
     const picks = factory ? inventionPicks(state()) : null;
-    const p = factory ? picks.base : theater ? state().product : photoDisplayProduct();
-    const effect = factory ? picks.power.name : theater ? state().era.name : selectedPhotoTheme().name;
+    const p = factory ? picks.base : theater ? state().topic : studioTopic();
+    const theme = exp === 'photo' ? selectedPhotoTheme() : null;
+    const effect = factory ? picks.power.name : theater ? state().era.name : theme.name;
+    const portraitProps = theme?.id === 'blocky' ? p.blockyProp : theme ? p.portraitByTheme?.[theme.id] : null;
+    const portraitLabel = portraitProps ? portraitProps.label ?? p.portraitAction?.label : '';
     const approvalLabel = factory ? API.live ? 'İcadımı oluştur' : 'Demo icadımı göster'
       : theater ? 'Selfieni kullan' : API.live ? 'Tasarımı başlat' : 'Örnek sonucu göster';
-    const consent = !API.live ? factory ? 'Demo kamera açmaz ve yeni kişisel portre üretmez.' : 'Demo Modu kayıtlı örnek fotoğrafı kullanır; kameraya erişilmez.'
+    const consent = !API.live ? factory ? 'Demo kamera açmaz ve yeni kişisel portre üretmez.'
+      : studioDemo() ? 'Seçtiğin temanın kayıtlı örneği gösteriliyor; kamera açılmaz ve yeni portre üretilmez.'
+        : 'Demo Modu kayıtlı örneği gösterir; kameraya erişilmez.'
       : theater ? 'Devam ederek selfienin anındaki halini üretmek için Microsoft Foundry’de işlenmesini kabul edersin.'
       : factory ? 'Fotoğraf bu cihazda önizlenir. Yalnızca İcadımı oluştur düğmesine bastığında Microsoft Foundry’ye gönderilir. QR paylaşımı ayrı onay ister.'
       : 'Fotoğrafın, Tasarımı başlat düğmesine basana kadar gönderilmez. Onayladığında yalnızca tasarım için Microsoft Foundry’de işlenir.';
@@ -3523,7 +3873,7 @@ function createCameraScreen(exp = 'photo') {
       <div class="cam-frame rise">
         ${factory && !API.live ? `<div class="cam-state invention-demo-guide">${icon('camera')}<h3>Demo Modu</h3><p>Kamera açılmaz. Sonuçta bir demo örneği göreceksin.</p></div>` : ''}
         <video playsinline muted autoplay></video>
-        <img class="cam-shot" alt="${API.live ? 'Çektiğin fotoğraf' : 'Kayıtlı örnek fotoğraf'}">
+        <img class="cam-shot" alt="${studioDemo() ? `${esc(effect)} tema örneği` : API.live ? 'Çektiğin fotoğraf' : 'Kayıtlı örnek fotoğraf'}">
         <div class="cam-guide">${cameraGuideSVG()}</div>
         <div class="cam-corners"><i></i><i></i><i></i><i></i></div>
         <span class="chip cam-hint">${icon('user')} ${theater ? 'Yüzün tek başına ve net görünsün' : 'Belden yukarın kadrajda olsun'}</span>
@@ -3534,19 +3884,22 @@ function createCameraScreen(exp = 'photo') {
       </div>
       <div class="cam-side">
         <div class="eyebrow acc rise" style="--i:1">Adım ${factory ? '4 · Fotoğraf' : theater ? '4 · Selfieni çek' : '3 · Pozunu ver'}</div>
-        <h2 class="rise" style="--i:2">${factory ? 'Şimdi sıra mucitte!' : theater ? 'Anının kahramanı sensin!' : 'Gülümse, yıldız sensin!'}</h2>
-        <ul class="tip-list rise" style="--i:3">
+        <h2 class="rise" style="--i:2">${studioDemo() ? `${esc(effect)} önizlemesi` : factory ? 'Şimdi sıra mucitte!' : theater ? 'Anının kahramanı sensin!' : 'Gülümse, sıra sende!'}</h2>
+        ${studioDemo() ? '' : `<ul class="tip-list rise" style="--i:3">
           <li>${icon('user')} ${theater || factory ? 'Kadrajda yalnızca sen ol' : 'Belden yukarın kadrajda olsun'}</li>
           <li>${icon('sun')} Yüzün ışığa dönük olsun</li>
-          <li>${icon('sparkle')} ${factory ? 'Seçtiğin süper gücün sahnesinde icadınla birlikte poz ver' : theater ? 'Seçtiğin dönemdeki halini canlandıracağız' : 'İstersen ürünü eline al, pozunu ver'}</li>
-        </ul>
-        <div class="chip-row rise" style="--i:4"><span class="chip">${icon('star')} ${esc(p.name)}</span><span class="chip">${icon('sparkle')} ${esc(effect)}</span></div>
+          <li>${icon('sparkle')} ${factory ? 'Seçtiğin süper gücün sahnesinde icadınla birlikte poz ver'
+            : theater ? 'Seçtiğin dönemdeki halini canlandıracağız'
+              : portraitLabel ? `Ellerini boş ve kadrajda tut. Portrede eklenecek: ${esc(portraitLabel)}.`
+                : p.portraitProp ? 'Ellerini boş ve kadrajda tut; portrede eline şeffaf bir PET şişe ekleyeceğiz' : 'Ellerin rahat, pozun doğal olsun'}</li>
+        </ul>`}
+        <div class="chip-row rise" style="--i:4">${studioDemo() ? '' : `<span class="chip">${icon('star')} ${esc(p.name)}</span>`}<span class="chip">${icon('sparkle')} ${esc(effect)}</span></div>
         <div class="cam-actions live rise" style="--i:5">
           <button class="shutter" data-act="shoot" aria-label="Fotoğrafı çek"><span>${icon('camera')}</span></button>
           <div class="shutter-label"><b>Fotoğrafı çek</b><span>3 saniyelik geri sayım başlar</span></div>
         </div>
         <div class="cam-actions review">
-          ${!factory || API.live ? `<button class="btn btn-lg btn-glass" data-act="retake">${icon('restart')} Tekrar çek</button>` : ''}
+          ${API.live || (!factory && !studioDemo()) ? `<button class="btn btn-lg btn-glass" data-act="retake">${icon('restart')} Tekrar çek</button>` : ''}
           <button class="btn btn-lg btn-ai" data-act="start" aria-describedby="${exp}-capture-consent">${icon('sparkle')} ${approvalLabel}</button>
         </div>
         <div class="cam-actions error">
@@ -3560,10 +3913,7 @@ function createCameraScreen(exp = 'photo') {
   },
   mount(el, ctx) {
     const selfie = state();
-    const demoPose = exp === 'photo' && !API.live;
-    const referenceRequest = demoPose && SavedSamples.isCocoStarPhotoDemo(selfie.productId, selfie.themeId)
-      ? new AbortController() : null;
-    if (referenceRequest) ctx.cleanup(() => referenceRequest.abort());
+    const demoPose = studioDemo();
     el.classList.add('cam-scr');
     if (factory) el.classList.toggle('invention-camera-demo', !API.live);
     const video = $('video', el), shot = $('.cam-shot', el), cnt = $('.cam-count', el), flash = $('.cam-flash', el);
@@ -3574,19 +3924,8 @@ function createCameraScreen(exp = 'photo') {
       shot.src = data;
       set('review');
     };
-    const showDemoReference = async () => {
-      set('loading');
-      let image;
-      try {
-        image = await SavedSamples.imageFile('samples/reference-cocostar.jpg', referenceRequest.signal, { optional: true });
-        if (image) await loadImage(image);
-      } catch (error) {
-        if (!ctx.alive) return;
-        console.warn('Coco Star Demo referansı açılamadı. Varsayılan fotoğraf gösteriliyor.', error);
-        image = null;
-      }
-      if (ctx.alive) showPhoto(image || demoPortrait());
-    };
+    const showExample = () => showPhoto(demoPose ? studioThemeSamplePath(selfie.themeId)
+      : exp === 'photo' ? STUDIO_DEMO_REFERENCE : demoPortrait());
     const continueWithPhoto = () => {
       selfie.variation = 0;
       App.go(factory ? 'invention.gen' : theater ? 'podcast.age' : 'photo.gen');
@@ -3601,9 +3940,7 @@ function createCameraScreen(exp = 'photo') {
     const start = () => {
       if (!API.live) {
         if (factory) { set('review'); return; }
-        if (referenceRequest) return showDemoReference();
-        selfie.photo = demoPortrait(); shot.src = selfie.photo; set('review');
-        return;
+        return showExample();
       }
       set('loading');
       Camera.start(video).then(stream => {
@@ -3658,7 +3995,7 @@ function createCameraScreen(exp = 'photo') {
       else if (act === 'retry' && el.dataset.state === 'error') { Sound.tap(); start(); }
       else if (!factory && act === 'demo' && el.dataset.state === 'error') {
         Sound.tap();
-        showPhoto(demoPortrait());
+        showExample();
       } else if (act === 'kvkk') { Sound.tap(); kvkkModal(); }
     });
   },
@@ -3670,13 +4007,19 @@ SCREENS['photo.gen'] = {
   exp: 'photo', step: 4, noIdle: true, title: 'Yapay zekâ tasarlıyor',
   guard: () => photoPoseRedirect() || (!STATE.photo.photo ? 'photo.camera' : null),
   render(ctx) {
-    const p = photoDisplayProduct(), t = selectedPhotoTheme();
+    const p = studioTopic(), t = selectedPhotoTheme();
+    const preview = STUDIO_THEME_PREVIEWS[t.id];
+    const reference = API.live ? studioSceneReference(p, t.id, preview) : null;
+    const sticker = `<div class="studio-gen-preview">
+      ${previewImage(reference ? { src: reference.src } : preview, 'studio-gen-photo')}
+      ${API.live ? `<span class="studio-gen-sector">${esc(p.name)}</span>` : ''}
+    </div>`;
     ctx.tips = tipsFor('photo');
-    return genViewHTML({ stages: photoStages(p, t), etaSec: API.live ? 20 : 10, sticker: packSVG(p), tips: ctx.tips,
+    return genViewHTML({ stages: photoStages(p, t), etaSec: API.live ? 20 : 10, sticker, tips: ctx.tips,
       preparingTitle: API.live ? PHOTO_CONNECTION_LABEL : '' });
   },
   mount(el, ctx) {
-    const s = STATE.photo, p = photoDisplayProduct(), t = selectedPhotoTheme();
+    const s = STATE.photo, p = studioTopic(), t = selectedPhotoTheme();
     const controller = new AbortController();
     let connecting = API.live;
     ctx.cleanup(() => controller.abort());
@@ -3685,13 +4028,12 @@ SCREENS['photo.gen'] = {
       stages: photoStages(p, t), estimateMs: API.live ? 20000 : 9500, tipsCount: ctx.tips.length, onRetry: () => App.go('photo.gen'),
       finishDelayMs: 0,
       isPreparing: connecting ? () => connecting : undefined,
-      task: () => API.photo.generate({ photo: s.photo, product: byId(PRODUCTS, s.productId), theme: t, variation: s.variation || 0 }, {
-        signal: controller.signal, onConnectionReady: () => { connecting = false; },
+      task: () => API.photo.generate({ photo: s.photo, topic: p, theme: t, variation: s.variation || 0 }, {
+        matchPreview: true, signal: controller.signal, onConnectionReady: () => { connecting = false; },
       }),
-    }).then(({ image, demoOverrideProductId }) => {
+    }).then(({ image }) => {
       if (!ctx.alive) return;
       s.result = image;
-      s.demoOverrideProductId = demoOverrideProductId;
       App.go('photo.result');
     }).catch(() => {});
   },
@@ -3701,20 +4043,21 @@ SCREENS['photo.result'] = {
   exp: 'photo', step: 4, title: 'Sonuç',
   guard: () => (STATE.photo.result ? null : 'photo.quiz'),
   render() {
-    const s = STATE.photo, p = photoDisplayProduct(s.demoOverrideProductId), t = selectedPhotoTheme();
+    const s = STATE.photo, p = studioTopic(), t = selectedPhotoTheme();
     return resultViewHTML({
-      img: s.result, alt: `${t.name} temasında, ${p.name} ile yapay zekâ anı fotoğrafı`,
-      downloadUrl: API.live ? s.result : SavedSamples.download('photo', t.id, s.demoOverrideProductId),
-      demoNote: s.demoOverrideProductId ? 'Demo Modu: Bu ürün ve tema için kayıtlı örnek gösterilir; yeni görsel üretilmez.' : undefined,
-      title: 'Tatlı anın hazır!',
-      text: API.live ? `${esc(t.name)} sahnesinde, ${esc(CONFIG.event.productBrand + ' ' + p.name)} ile sen. Beğenmezsen yeniden üret; beğendiysen hemen telefonuna al.`
-        : `${esc(t.name)} temasının ${esc(CONFIG.event.productBrand + ' ' + p.name)} ile daha önce oluşturulmuş örneği.`,
+      img: s.result, alt: API.live ? `${p.name} · ${t.name} portresi` : `${t.name} tema örneği`,
+      downloadUrl: API.live ? s.result : SavedSamples.download('photo', t.id),
+      demoNote: 'Temsili Demo: Seçtiğin temanın kayıtlı örneği. Kamera veya görsel modeli kullanılmadı.',
+      title: API.live ? 'Enerji portren hazır!' : `${esc(t.name)} örneği`,
+      text: API.live ? `${esc(p.name)} · ${esc(t.name)}. Sonucunu indirebilir veya telefonuna alabilirsin.`
+        : 'Aynı görseli indirebilir veya telefonuna alabilirsin.',
     });
   },
   mount(el, ctx) {
-    const s = STATE.photo, p = photoDisplayProduct(s.demoOverrideProductId), t = selectedPhotoTheme();
+    const s = STATE.photo, p = studioTopic();
     mountResult(el, ctx, {
-      exp: 'photo', img: s.result, meta: { product: p.id, theme: t.id, demoOverrideProductId: s.demoOverrideProductId },
+      exp: 'photo', img: s.result,
+      meta: API.live ? {} : { demoThemeId: s.themeId },
       colors: [p.colors[0], p.colors[2], '#ffd166', '#ffffff', '#ff4d6d'],
       onRegen: () => { s.variation = (s.variation || 0) + 1; App.go('photo.gen'); },
     });
@@ -3722,34 +4065,41 @@ SCREENS['photo.result'] = {
 };
 
 /* ==========================================================================
-   Deneyim 2: Lezzet Laboratuvarı
+   Deneyim 2: Malzeme Laboratuvarı
    ========================================================================== */
-const labStages = () => ['Lezzet profili dengeleniyor', 'İsim ve slogan yazılıyor', 'Ambalaj tasarlanıyor', 'Raf ışıkları ayarlanıyor', 'Son dokunuşlar yapılıyor'];
+const LAB_MATERIAL_PREVIEWS = {
+  aype: { src: 'assets/previews/malzeme-aype.webp' },
+  yype: { src: 'assets/previews/malzeme-yype.webp' },
+  pp: { src: 'assets/previews/malzeme-pp.webp' },
+  pvc: { src: 'assets/previews/malzeme-pvc.webp' },
+};
+const labStages = () => ['Tasarım seçimlerin birleştiriliyor', 'İsim ve slogan yazılıyor', 'Konsept nesnesi tasarlanıyor', 'Yüzey ve ışık ayarlanıyor', 'Son dokunuşlar yapılıyor'];
 const labPicks = () => ({
-  base: byId(LAB_BASES, STATE.lab.baseId),
-  flavors: (STATE.lab.flavorIds || []).map(id => byId(LAB_FLAVORS, id)).filter(Boolean),
-  moment: byId(LAB_MOMENTS, STATE.lab.momentId),
+  material: byId(LAB_MATERIALS, STATE.lab.materialId),
+  features: (STATE.lab.featureIds || []).map(id => byId(LAB_FEATURES, id)).filter(Boolean),
+  use: byId(LAB_USES, STATE.lab.useId),
 });
 
 SCREENS['lab.base'] = {
-  exp: 'lab', step: 1, title: 'Lezzet temeli',
+  exp: 'lab', step: 1, title: 'Malzeme ailesi',
   render() {
-    const selected = STATE.lab.baseId;
+    const selected = STATE.lab.materialId;
     return `<div class="scr-head">
-      <div class="eyebrow acc rise">Adım 1 · Temeli seç</div>
-      <h2 class="rise" style="--i:1">Yeni lezzetin neyin üzerine kurulsun?</h2>
-      <p class="lead rise" style="--i:2">Sen seç, yapay zekâ tarifini, adını, sloganını ve ambalajını yaratsın.</p>
+      <div class="eyebrow acc rise">Adım 1 · Malzemeni seç</div>
+      <h2 class="rise" style="--i:1">Tasarımına hangi malzeme ilham versin?</h2>
+      <p class="lead rise" style="--i:2">Petkim’in kataloğundaki malzeme ailelerinden birini seç.</p>
     </div>
-    <div class="grid-4 base-grid${selected ? ' has-selection' : ''}">${LAB_BASES.map((b, i) => `
-      <button class="choice base-card rise${selected === b.id ? ' is-selected' : ''}" style="--i:${3 + i};--c0:${['#e6b36a', '#f3c77a', '#c99374', '#f2c26b'][i]}" data-base="${b.id}" aria-pressed="${selected === b.id}">
-        <span class="check">${icon('check')}</span>
-        <span class="lab-choice-kicker">Temel ${String(i + 1).padStart(2, '0')}</span>
-        <div class="base-art">${baseArt(b.id)}</div>
-        <div class="lab-choice-copy"><h3>${esc(b.name)}</h3><p>${esc(b.desc)}</p></div>
-        <span class="lab-choice-action">Bununla başla ${icon('arrowRight')}</span>
-      </button>`).join('')}
+    <div class="grid-4 base-grid${selected ? ' has-selection' : ''}">${LAB_MATERIALS.map((b, i) => {
+      const preview = LAB_MATERIAL_PREVIEWS[b.id];
+      return `
+        <button type="button" class="choice base-card rise${selected === b.id ? ' is-selected' : ''}" style="--i:${3 + i};--c0:${b.colors[0]}" data-base="${b.id}" aria-pressed="${selected === b.id}">
+          <span class="check">${icon('check')}</span>
+          <div class="base-art">${preview ? previewImage(preview, 'base-photo') : studioArtwork(b.icon, b.colors)}</div>
+          <div class="lab-choice-copy"><h3>${esc(b.name)}</h3><p>${esc(b.desc)}</p></div>
+        </button>`;
+    }).join('')}
     </div>
-    <div class="scr-foot"><p class="fine">${icon('flask')} Ar-Ge’de bir gün: dört adımda yeni bir ${esc(CONFIG.event.productBrand)} konsepti.</p></div>`;
+    <div class="scr-foot"><p class="fine">${icon('flask')} Seçimler bir tasarım fikri oluşturur; sonuç gerçek bir endüstriyel ürün değildir.</p></div>`;
   },
   mount(el, ctx) {
     const grid = $('.base-grid', el);
@@ -3759,26 +4109,26 @@ SCREENS['lab.base'] = {
       grid.classList.add('locked', 'has-selection');
       $$('[data-base]', el).forEach(x => { x.classList.toggle('is-selected', x === b); x.setAttribute('aria-pressed', String(x === b)); });
       Sound.select();
-      STATE.lab.baseId = b.dataset.base; STATE.lab.flavorIds = STATE.lab.flavorIds || [];
+      STATE.lab.materialId = b.dataset.base;
       ctx.timeout(() => App.go('lab.flavor'), 650);
     });
   },
 };
 
 SCREENS['lab.flavor'] = {
-  exp: 'lab', step: 2, title: 'Lezzet seçimi',
-  guard: () => (STATE.lab.baseId ? null : 'lab.base'),
+  exp: 'lab', step: 2, title: 'Tasarım özellikleri',
+  guard: () => (STATE.lab.materialId ? null : 'lab.base'),
   render() {
-    const sel = STATE.lab.flavorIds || [];
+    const sel = STATE.lab.featureIds || [];
     return `<div class="scr-head">
-      <div class="eyebrow acc rise">Adım 2 · Lezzetleri karıştır</div>
-      <h2 class="rise" style="--i:1">En fazla iki lezzet seç</h2>
-      <p class="lead rise" style="--i:2">Klasikler, Anadolu’nun tatları, sürpriz eşleşmeler… Karışımı yapay zekâ dengelesin.</p>
+      <div class="eyebrow acc rise">Adım 2 · Tasarım özelliklerini seç</div>
+      <h2 class="rise" style="--i:1">En fazla iki tasarım özelliği seç</h2>
+      <p class="lead rise" style="--i:2">Biçim, yüzey veya renk tercihlerin konseptte görünür olacak.</p>
     </div>
-    <div class="flavor-grid${sel.length >= 2 ? ' is-full' : ''}">${LAB_FLAVORS.map((f, i) => {
+    <div class="flavor-grid${sel.length >= 2 ? ' is-full' : ''}">${LAB_FEATURES.map((f, i) => {
       const k = sel.indexOf(f.id);
       return `<button class="flavor rise${k >= 0 ? ' is-selected' : ''}" style="--i:${3 + (i % 8)};--fc:${f.color}" data-flavor="${f.id}" aria-pressed="${k >= 0}">
-        <span class="swatch">${flavorArt(f)}</span><span class="flavor-copy">${esc(f.name)}<small>${esc(f.note)}</small></span><span class="num">${k >= 0 ? k + 1 : ''}</span></button>`;
+        <span class="swatch" style="color:var(--fc)">${icon(f.icon)}</span><span class="flavor-copy">${esc(f.name)}<small>${esc(f.note)}</small></span><span class="num">${k >= 0 ? k + 1 : ''}</span></button>`;
     }).join('')}
     </div>
     <div class="scr-foot between">
@@ -3789,7 +4139,7 @@ SCREENS['lab.flavor'] = {
   mount(el) {
     const grid = $('.flavor-grid', el), next = $('[data-act="next"]', el), dots = $$('.pick-count i', el), lbl = $('.pick-count span', el);
     const paint = () => {
-      const sel = STATE.lab.flavorIds || [];
+      const sel = STATE.lab.featureIds || [];
       $$('[data-flavor]', el).forEach((b) => {
         const k = sel.indexOf(b.dataset.flavor);
         b.classList.toggle('is-selected', k >= 0); b.setAttribute('aria-pressed', String(k >= 0));
@@ -3803,37 +4153,37 @@ SCREENS['lab.flavor'] = {
     el.addEventListener('click', (e) => {
       const b = e.target.closest('[data-flavor]');
       if (b) {
-        const sel = (STATE.lab.flavorIds = STATE.lab.flavorIds || []), id = b.dataset.flavor, k = sel.indexOf(id);
+        const sel = (STATE.lab.featureIds = STATE.lab.featureIds || []), id = b.dataset.flavor, k = sel.indexOf(id);
         if (k >= 0) { sel.splice(k, 1); Sound.tap(); }
         else if (sel.length < 2) { sel.push(id); Sound.select(); }
-        else { Toast.show('En fazla iki lezzet seçebilirsin; birini kaldırıp yenisini ekle.'); return; }
+        else { Toast.show('En fazla iki tasarım özelliği seçebilirsin; birini kaldırıp yenisini ekle.'); return; }
         paint(); return;
       }
-      if (e.target.closest('[data-act="next"]') && (STATE.lab.flavorIds || []).length) { Sound.tap(); App.go('lab.moment'); }
+      if (e.target.closest('[data-act="next"]') && (STATE.lab.featureIds || []).length) { Sound.tap(); App.go('lab.moment'); }
     });
     paint();
   },
 };
 
 SCREENS['lab.moment'] = {
-  exp: 'lab', step: 3, title: 'Tüketim anı',
-  guard: () => (!STATE.lab.baseId ? 'lab.base' : !(STATE.lab.flavorIds || []).length ? 'lab.flavor' : null),
+  exp: 'lab', step: 3, title: 'Kullanım alanı',
+  guard: () => (!STATE.lab.materialId ? 'lab.base' : !(STATE.lab.featureIds || []).length ? 'lab.flavor' : null),
   render() {
-    const sel = STATE.lab.momentId;
+    const sel = STATE.lab.useId;
     return `<div class="scr-head">
-      <div class="eyebrow acc rise">Adım 3 · Anını seç</div>
-      <h2 class="rise" style="--i:1">Bu lezzet hangi anın yıldızı olsun?</h2>
-      <p class="lead rise" style="--i:2">Slogan ve ambalaj hikâyesi bu ana göre yazılacak.</p>
+      <div class="eyebrow acc rise">Adım 3 · Kullanım alanını seç</div>
+      <h2 class="rise" style="--i:1">Konseptin nerede kullanılsın?</h2>
+      <p class="lead rise" style="--i:2">Nesnenin biçimi ve hikâyesi bu kullanım alanına göre hazırlanacak.</p>
     </div>
-    <div class="grid-3 moment-grid${sel ? ' has-selection' : ''}">${LAB_MOMENTS.map((m, i) => `
+    <div class="grid-3 moment-grid${sel ? ' has-selection' : ''}">${LAB_USES.map((m, i) => `
       <button class="choice moment-card rise${sel === m.id ? ' is-selected' : ''}" style="--i:${3 + i};--mc:${['#ffb547','#c8922e','#a98bff','#34b050','#3fd9ff','#ff7a9c'][i]}" data-moment="${m.id}" aria-pressed="${sel === m.id}">
         <span class="check">${icon('check')}</span>
         <div class="moment-ic">${icon(m.icon)}</div>
-        <div class="moment-copy"><span class="lab-choice-kicker">An ${String(i + 1).padStart(2, '0')}</span><h3>${esc(m.name)}</h3><p>${esc(m.story)}</p></div>
+        <div class="moment-copy"><span class="lab-choice-kicker">Kullanım ${String(i + 1).padStart(2, '0')}</span><h3>${esc(m.name)}</h3><p>${esc(m.story)}</p></div>
       </button>`).join('')}
     </div>
     <div class="scr-foot between">
-      <div class="chip-row">${(() => { const { base, flavors } = labPicks(); return [base && base.name, ...flavors.map((f) => f.name)].filter(Boolean).map((x) => `<span class="chip">${esc(x)}</span>`).join(''); })()}</div>
+      <div class="chip-row">${(() => { const { material, features } = labPicks(); return [material && material.name, ...features.map(f => f.name)].filter(Boolean).map(x => `<span class="chip">${esc(x)}</span>`).join(''); })()}</div>
       <button class="btn btn-lg btn-primary" data-act="next"${sel ? '' : ' disabled'}>Devam et ${icon('arrowRight')}</button>
     </div>`;
   },
@@ -3844,21 +4194,21 @@ SCREENS['lab.moment'] = {
       if (b) {
         $$('[data-moment]', el).forEach((x) => { x.classList.toggle('is-selected', x === b); x.setAttribute('aria-pressed', String(x === b)); });
         grid.classList.add('has-selection');
-        STATE.lab.momentId = b.dataset.moment; next.disabled = false; Sound.select();
+        STATE.lab.useId = b.dataset.moment; next.disabled = false; Sound.select();
         return;
       }
-      if (e.target.closest('[data-act="next"]') && STATE.lab.momentId) { Sound.tap(); App.go('lab.note'); }
+      if (e.target.closest('[data-act="next"]') && STATE.lab.useId) { Sound.tap(); App.go('lab.note'); }
     });
   },
 };
 
 SCREENS['lab.note'] = {
-  exp: 'lab', step: 4, title: 'Ar-Ge notu',
-  guard: () => (!STATE.lab.baseId ? 'lab.base' : !(STATE.lab.flavorIds || []).length ? 'lab.flavor' : !STATE.lab.momentId ? 'lab.moment' : null),
+  exp: 'lab', step: 4, title: 'Tasarım notu',
+  guard: () => (!STATE.lab.materialId ? 'lab.base' : !(STATE.lab.featureIds || []).length ? 'lab.flavor' : !STATE.lab.useId ? 'lab.moment' : null),
   render() {
     const custom = STATE.lab.noteChoice === 'custom';
     return `<div class="scr-head center">
-      <div class="eyebrow acc rise">Adım 4 · Ar-Ge ekibine not</div>
+      <div class="eyebrow acc rise">Adım 4 · Tasarım notu</div>
       <h2 class="rise" style="--i:1">${esc(LAB_NOTE_QUESTION)}</h2>
     </div>
     <div class="lab-note-options rise" style="--i:2">${LAB_NOTE_OPTIONS.map(option => `
@@ -3866,7 +4216,7 @@ SCREENS['lab.note'] = {
     </div>
     <form id="lab-note-editor" class="lab-note-form rise" style="--i:3"${custom ? '' : ' hidden'}>
       <label class="lab-note-label" for="lab-note">Özel notunuz</label>
-      <textarea id="lab-note" class="lab-note-entry" rows="2" maxlength="${LAB_NOTE_LIMIT}" placeholder="Lezzet, ambalaj veya ürün hikâyesi için tercihinizi yazın.">${esc(STATE.lab.rdNote || '')}</textarea>
+      <textarea id="lab-note" class="lab-note-entry" rows="2" maxlength="${LAB_NOTE_LIMIT}" placeholder="Renk, biçim veya yüzey için ek tercihini yaz.">${esc(STATE.lab.rdNote || '')}</textarea>
       <div class="lab-note-actions"><span class="fine" data-note-count></span><button class="btn btn-primary" type="submit" data-act="generate" disabled>${icon('flask')} Laboratuvarı çalıştır</button></div>
     </form>
     <div class="lab-note-keyboard rise" style="--i:4"${custom ? '' : ' hidden'}><div class="kbd">${keyboardHTML('Üret')}</div></div>`;
@@ -3920,20 +4270,22 @@ SCREENS['lab.note'] = {
 
 SCREENS['lab.gen'] = {
   exp: 'lab', step: 5, noIdle: true, title: 'Yapay zekâ tasarlıyor',
-  guard: () => (!STATE.lab.baseId ? 'lab.base' : !(STATE.lab.flavorIds || []).length ? 'lab.flavor' : !STATE.lab.momentId ? 'lab.moment' : !STATE.lab.noteChoice || (STATE.lab.noteChoice === 'custom' && !(STATE.lab.rdNote || '').trim()) ? 'lab.note' : null),
+  guard: () => (!STATE.lab.materialId ? 'lab.base' : !(STATE.lab.featureIds || []).length ? 'lab.flavor' : !STATE.lab.useId ? 'lab.moment' : !STATE.lab.noteChoice || (STATE.lab.noteChoice === 'custom' && !(STATE.lab.rdNote || '').trim()) ? 'lab.note' : null),
   render(ctx) {
     ctx.tips = tipsFor('lab');
     return genViewHTML({ stages: labStages(), etaSec: API.live ? 20 : 9, tips: ctx.tips });
   },
   mount(el, ctx) {
-    const s = STATE.lab, { base, flavors, moment } = labPicks();
-    FlaskViz($('.gen-canvas', el), ctx, { colors: flavors.map((f) => f.color).concat(flavors.length < 2 ? ['#ffc94d'] : []), labels: [base.name, ...flavors.map((f) => f.name), moment.name] });
+    const s = STATE.lab, picks = labPicks(), { material, features, use } = picks;
+    const controller = new AbortController(), { signal } = controller;
+    ctx.cleanup(() => controller.abort());
+    FlaskViz($('.gen-canvas', el), ctx, { colors: features.map(f => f.color).concat(features.length < 2 ? ['#ffc94d'] : []), labels: [material.name, ...features.map(f => f.name), use.name] });
     runGenView(el, ctx, {
       stages: labStages(), estimateMs: API.live ? 20000 : 9000, tipsCount: ctx.tips.length, onRetry: () => App.go('lab.gen'),
       task: async () => {
-        const concept = await API.lab.concept({ base, flavors, moment, rdNote: s.rdNote || '', variation: s.variation || 0 });
+        const concept = await API.lab.concept({ ...picks, rdNote: s.rdNote || '', variation: s.variation || 0 }, { signal });
         if (!ctx.alive) throw new DOMException('Deneyim kapatıldı.', 'AbortError');
-        const img = await API.lab.packaging(concept, { variation: s.variation || 0 });
+        const img = await API.lab.design(concept, { signal });
         return { concept, img };
       },
     }).then((r) => { if (!ctx.alive) return; s.concept = r.concept; s.result = r.img; App.go('lab.result'); }).catch(() => {});
@@ -3951,13 +4303,13 @@ SCREENS['lab.result'] = {
         <div class="chip-row">${c.notes.map((n) => `<span class="chip">${esc(n)}</span>`).join('')}</div>
         <p class="lab-story">${esc(c.story)}</p>
       </div>`;
-    return resultViewHTML({ img: STATE.lab.result, downloadUrl: API.live ? STATE.lab.result : SavedSamples.download('lab'), alt: `${c.name} adlı yeni lezzet konseptinin ambalaj tasarımı`, extra, regenLabel: 'Yeni varyasyon', revision: true, step: 5 });
+    return resultViewHTML({ img: STATE.lab.result, downloadUrl: API.live ? STATE.lab.result : SavedSamples.download('lab'), alt: `${c.name} adlı temsili malzeme konsepti`, extra, regenLabel: 'Yeni varyasyon', revision: true, step: 5 });
   },
   mount(el, ctx) {
     const s = STATE.lab, c = s.concept;
     mountResult(el, ctx, {
       exp: 'lab', img: s.result, meta: { name: c.name },
-      colors: c.flavorColors.concat(['#ffffff', '#ffd166']),
+      colors: c.featureColors.concat(['#ffffff', '#ffd166']),
       onRegen: () => { s.variation = (s.variation || 0) + 1; App.go('lab.gen'); },
     });
     el.addEventListener('click', event => {
@@ -3976,9 +4328,9 @@ SCREENS['lab.revision'] = {
       <p class="lead rise" style="--i:2">Mevcut tasarımını referans alacağız; istemediğin ayrıntılar değişmeyecek.</p>
     </div>
     <form class="lab-note-form lab-revision-form rise" style="--i:3">
-      <img class="lab-revision-preview" src="${STATE.lab.result}" alt="Revize edilecek mevcut ambalaj">
+      <img class="lab-revision-preview" src="${STATE.lab.result}" alt="Revize edilecek mevcut konsept">
       <label class="lab-note-label" for="lab-revision">Revizyon isteğin</label>
-      <textarea id="lab-revision" class="lab-note-entry" rows="2" maxlength="${LAB_REVISION_LIMIT}" placeholder="Örn. Arka planı daha sade yap, fıstıkları paketin sağına taşı.">${esc(STATE.lab.revisionDraft || '')}</textarea>
+      <textarea id="lab-revision" class="lab-note-entry" rows="2" maxlength="${LAB_REVISION_LIMIT}" placeholder="Örn. Arka planı sadeleştir ve renk vurgusunu koyulaştır.">${esc(STATE.lab.revisionDraft || '')}</textarea>
       <div class="lab-note-actions"><span class="fine" data-revision-count></span><div class="btn-row">
         <button class="btn" type="button" data-act="cancel-revision">Vazgeç</button>
         <button class="btn btn-primary" type="submit" data-act="submit-revision" disabled>Revizyonu oluştur</button>
@@ -4016,20 +4368,23 @@ SCREENS['lab.revision.gen'] = {
     return genViewHTML({
       stages: ['Revizyon isteği değerlendiriliyor', 'Mevcut tasarım düzenleniyor', 'Son dokunuşlar yapılıyor'],
       etaSec: 20, tips: ctx.tips, cancelLabel: 'Eski tasarıma dön',
-      preview: { src: STATE.lab.revision.image, alt: 'Düzenlenen mevcut ambalaj tasarımı' },
+      preview: { src: STATE.lab.revision.image, alt: 'Düzenlenen mevcut konsept tasarımı' },
     }) +
       '<div class="scr-foot"><button class="btn" data-act="cancel-revision">Durdur ve eski tasarıma dön</button></div>';
   },
   mount(el, ctx) {
-    const s = STATE.lab, controller = new AbortController();
+    const s = STATE.lab, revision = s.revision, controller = new AbortController();
     ctx.cleanup(() => controller.abort());
+    if (!matchMedia('(prefers-reduced-motion: reduce)').matches) {
+      ParticlePortrait($('.gen-canvas', el), ctx, { src: revision.image, palette: revision.concept.featureColors });
+    }
     el.addEventListener('click', event => {
       if (event.target.closest('[data-act="cancel-revision"]')) { s.revision = null; App.go('lab.result'); }
     });
     runGenView(el, ctx, {
       stages: ['Revizyon isteği değerlendiriliyor', 'Mevcut tasarım düzenleniyor', 'Son dokunuşlar yapılıyor'],
       estimateMs: 20000, tipsCount: ctx.tips.length, onRetry: () => App.go('lab.revision.gen'),
-      task: () => API.lab.revise(s.revision, { signal: controller.signal }),
+      task: () => API.lab.revise(revision, { signal: controller.signal }),
     }).then(result => {
       if (!ctx.alive) return;
       s.concept = result.concept; s.result = result.img; s.revision = null; s.revisionDraft = '';
@@ -4059,37 +4414,41 @@ async function shareFile(d, fileOnly, url) {
     if (!navigator.share) return false;
     const blob = d.podcast ? d.podcast.video : dataUrlToBlob(d.img);
     const extension = d.podcast ? (blob.type.startsWith('video/mp4') ? 'mp4' : 'webm') : 'jpg';
-    const file = new File([blob], `yildiz-ai-${d.exp}.${extension}`, { type: blob.type || 'image/jpeg' });
+    const file = new File([blob], `mai-kiosk-${d.exp}.${extension}`, { type: blob.type || 'image/jpeg' });
     if (navigator.canShare && navigator.canShare({ files: [file] })) { await navigator.share({ files: [file], text: d.caption }); return true; }
     if (!fileOnly) { await navigator.share({ title: d.title, text: d.caption, url }); return true; }
   } catch (e) { if (e && e.name === 'AbortError') return true; }
   return false;
 }
 async function sampleImage(exp) {
-  return SavedSamples.image(exp === 'photo' ? 'photo-snowglobe' : exp);
+  return SavedSamples.image(exp === 'photo' ? STUDIO_DEMO_ID : exp);
 }
 
 const MobilePage = {
-  data(exp, img, podcast = null) {
+  data(exp, img, podcast = null, demo = false) {
     const e = EXPS[exp] || EXPS.photo, ev = CONFIG.event;
+    const tags = [ev.hashtag, '#Microsoft', '#Copilot'].filter(Boolean).join(' ');
     const caps = {
-      photo: `${ev.partnerName} etkinliğinde Microsoft standında yapay zekâ ile ${ev.productBrand} temalı anı fotoğrafımı oluşturdum! ✨ ${ev.hashtag} #Microsoft #Copilot #YapayZeka`,
-      podcast: `Bir ısırıkla o yıla döndüm; anım bir radyo hikâyesine dönüştü! ✨ ${ev.hashtag} #Microsoft #Copilot #Podcast`,
-      lab: `Microsoft standında yapay zekâ ile yepyeni bir ${ev.productBrand} lezzeti tasarladım! ✨ ${ev.hashtag} #Microsoft #Copilot #YapayZeka`,
+      photo: `Microsoft ve ${STUDIO_BRAND.partnerName} Enerji Anı Stüdyosu’ndan bir portre. ✨ ${tags} #YapayZeka`,
+      podcast: `Bir enerji temasıyla o yıla döndüm; anım bir radyo hikâyesine dönüştü! ✨ ${tags} #Podcast`,
+      lab: `Malzeme Laboratuvarı’nda bir tasarım konsepti oluşturdum! ✨ ${tags} #YapayZeka`,
     };
-    const titles = { photo: 'Tatlı anın hazır!', podcast: 'Sesli anın hazır!', lab: 'Yeni lezzetin hazır!' };
-    return { exp, img, podcast, name: e.name, title: titles[exp] || titles.photo, caption: caps[exp] || caps.photo };
+    const titles = { photo: 'Enerji portren hazır!', podcast: 'Sesli anın hazır!', lab: 'Tasarım konseptin hazır!' };
+    return { exp, img, podcast, demo, name: e.name, title: demo && exp === 'photo' ? 'Enerji portresi örneği' : titles[exp] || titles.photo, caption: caps[exp] || caps.photo };
   },
   html(d) {
     const ev = CONFIG.event;
+    const illustration = d.demo && d.exp === 'photo';
+    const attribution = illustration ? 'Bu, Petrokimya · Blok Dünyası için kayıtlı temsili örnektir.'
+      : ev.partnerName ? `Bu deneyimi ${esc(ev.partnerName)} etkinliğinde Microsoft ile yaşadın.` : 'Bu sonuç Microsoft yapay zekâ teknolojileriyle üretildi.';
     return `<div class="m-page">
-      <header>${brandLockup()}</header>
+      <header>${brandLockup('', STUDIO_BRAND)}</header>
       <section class="m-hero">
         <div class="eyebrow acc">${icon('sparkle')} ${esc(d.name)}</div>
         <h1>${esc(d.title)}</h1>
-        <p>Görselini kaydet ya da tek dokunuşla paylaş. Bu deneyimi ${esc(ev.partnerName)} etkinliğindeki Microsoft standında yaşadın.</p>
+        <p>${d.exp === 'podcast' ? 'Videonu' : 'Görselini'} kaydet ya da tek dokunuşla paylaş. ${attribution}</p>
       </section>
-      ${d.exp === 'podcast' ? '' : `<div class="m-img">${d.img ? `<img src="${d.img}" alt="Yapay zekâ ile üretilen görselin">` : '<div style="height:100%;display:grid;place-items:center"><div class="spinner"></div></div>'}</div>`}
+      ${d.exp === 'podcast' ? '' : `<div class="m-img">${d.img ? `<img src="${d.img}" alt="${illustration ? 'Temsili Petrokimya portresi' : 'Yapay zekâ ile üretilen görselin'}">` : '<div style="height:100%;display:grid;place-items:center"><div class="spinner"></div></div>'}</div>`}
       ${d.podcast ? podcastOutputHTML(d.podcast) : ''}
       <div class="m-actions">
         <button class="m-btn dl" data-m="download">${icon('download')} ${d.exp === 'podcast' ? 'Videoyu' : 'Görseli'} kaydet</button>
@@ -4104,7 +4463,7 @@ const MobilePage = {
       <div class="m-cta"><h3>Copilot ile neler yapabilirsin?</h3>
         <ul>${COPILOT_TIPS.slice(0, 4).map((t) => `<li>${tileHTML(t)}<span><b>${esc(t.label)}:</b> ${esc(t.text)}</span></li>`).join('')}</ul>
       </div>
-      <footer class="m-foot">${esc(CONFIG.share.retentionText)}<br>Bu görsel yapay zekâ ile üretilmiştir · ${esc(ev.hashtag)}</footer>
+      <footer class="m-foot">${esc(CONFIG.share.retentionText)}<br>${illustration ? 'Temsili Demo' : 'Bu içerik yapay zekâ ile üretilmiştir'}${ev.hashtag ? ` · ${esc(ev.hashtag)}` : ''}</footer>
     </div>`;
   },
   mount(root, d, opts = {}) {
@@ -4112,7 +4471,7 @@ const MobilePage = {
       const b = e.target.closest('[data-m]'); if (!b || !d.img) return;
       const act = b.dataset.m, pageUrl = opts.pageUrl || location.href;
       const media = d.podcast ? root.querySelector('.podcast-output video')?.src : d.img;
-      const filename = d.podcast ? `ani-videosu.${d.podcast.video.type.startsWith('video/mp4') ? 'mp4' : 'webm'}` : `yildiz-ai-${d.exp}.jpg`;
+      const filename = d.podcast ? `ani-videosu.${d.podcast.video.type.startsWith('video/mp4') ? 'mp4' : 'webm'}` : `mai-kiosk-${d.exp}.jpg`;
       const live = /^https?:/.test(pageUrl) && !/example\.com/.test(pageUrl);
       if (act === 'download') { downloadImage(media, filename); Toast.show(d.podcast ? 'Video indiriliyor' : 'Görsel indiriliyor'); }
       else if (act === 'linkedin') {
@@ -4131,7 +4490,7 @@ const MobilePage = {
     document.body.classList.add('is-mobile');
     document.body.dataset.exp = exp;
     const root = $('#mobile-root');
-    const d = this.data(exp, '');
+    const d = this.data(exp, '', null, true);
     root.innerHTML = this.html(d);
     this.mount(root, d);
     const output = exp === 'podcast' ? API.podcast.sample().then(result => { d.img = result.image; d.podcast = result; }) : sampleImage(exp).then(img => { d.img = img; });
@@ -4149,7 +4508,7 @@ const MobilePage = {
 const PhonePreview = {
   open() {
     const ls = STATE.lastShare, exp = ls ? ls.exp : 'photo';
-    const d = MobilePage.data(exp, ls ? ls.img : '', ls?.meta?.podcast);
+    const d = MobilePage.data(exp, ls ? ls.img : '', ls?.meta?.podcast, !ls || ls.demo);
     const stage = document.createElement('div');
     stage.className = 'phone-stage';
     stage.innerHTML = `<div class="phone-wrap"><div class="phone-box"><div class="phone"><div class="phone-screen">${MobilePage.html(d)}</div></div></div>
@@ -4175,17 +4534,51 @@ const PhonePreview = {
   close: null,
 };
 
+function createTalkMeTab() {
+  const address = CONFIG.talkMeUrl.trim();
+  let destination = null;
+  if (address) {
+    try {
+      const url = new URL(address, document.baseURI);
+      if (!['https:', 'http:'].includes(url.protocol) || url.username || url.password) {
+        throw new Error('Unsupported Talk Me URL');
+      }
+      destination = url.href;
+    } catch {
+      console.warn('Talk Me bağlantısı geçersiz. kiosk-engine.js içindeki talkMeUrl ayarını kontrol edin.');
+    }
+  }
+  const tab = document.createElement(destination ? 'a' : 'button');
+  tab.className = 'kiosk-side-tab talk-me-tab';
+  tab.textContent = 'Talk Me';
+  if (destination) {
+    tab.href = destination;
+    tab.target = '_blank';
+    tab.rel = 'noopener noreferrer';
+    tab.title = 'Yeni sekmede açılır';
+  } else {
+    tab.type = 'button';
+    tab.disabled = true;
+    tab.title = address ? 'Talk Me bağlantısı geçersiz' : 'Talk Me bağlantısı henüz ayarlanmadı';
+  }
+  return tab;
+}
+
 const Samples = {
   dialog: null,
   get open() { return !!this.dialog?.open; },
   init() {
+    const tabs = document.createElement('nav');
+    tabs.className = 'kiosk-side-tabs';
+    tabs.setAttribute('aria-label', 'Kiosk kısayolları');
     const button = document.createElement('button');
     button.type = 'button';
-    button.className = 'samples-tab';
+    button.className = 'kiosk-side-tab samples-tab';
     button.textContent = 'Samples';
     button.setAttribute('aria-label', 'Örnek tasarımları aç');
     button.addEventListener('click', () => this.show());
-    document.body.append(button);
+    tabs.append(button, createTalkMeTab());
+    document.body.append(tabs);
     window.addEventListener('message', event => {
       const frame = this.dialog?.querySelector('iframe');
       if (event.origin === location.origin && event.source === frame?.contentWindow && event.data?.type === 'kiosk-samples-close') {
@@ -4213,7 +4606,7 @@ const Samples = {
 
 function modeLabel() { return API.live ? '' : 'Demo Modu'; }
 
-const SHARED_SETTINGS_BUILD = '20261201-12';
+const SHARED_SETTINGS_BUILD = '20261220-1';
 const Settings = {
   el: null, fab: null, openConnection: null,
   get open() { return !!this.el?.open || !!this.shared?.open; },
@@ -4782,6 +5175,9 @@ function boot() {
     if (OperatorVault.unlocked) FoundrySettings.restoreMode();
   } catch { Toast.show('Kayıtlı bağlantı modu okunamadı. Ayarlar’ı kontrol et.'); }
   App.go('home');
+  ExperienceVisibility.subscribe(() => {
+    if (App.cur?.id === 'home') App.go('home');
+  });
   Settings.openConnection = () => Settings.openShared();
   const openSettings = new URLSearchParams(location.search).get('settings') === 'open';
   if (openSettings) {

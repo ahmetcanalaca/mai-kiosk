@@ -98,10 +98,10 @@
   document.querySelectorAll('[data-icon]').forEach(node => { node.innerHTML = svg(node.dataset.icon); });
 
   const agents = [
-    { id: 'photo', name: 'Fotoğraf Stüdyosu', summary: 'Discover your style and create a personalized Ülker portrait.', description: 'Nasıl bir yıldız olduğunu keşfet, temanı seç ve poz ver.', prompt: 'Bir Ülker portresi hazırlayalım' },
-    { id: 'lab', name: 'Lezzet Laboratuvarı', summary: 'Invent a new snack with an original name, slogan and package.', description: 'Yeni bir Ülker lezzeti tasarla; adını, sloganını ve ambalajını oluştur.', prompt: 'Yeni bir atıştırmalık tasarlayalım' },
-    { id: 'podcast', name: EXPS.podcast.name, summary: 'Turn your memory into a nostalgic, three-scene radio story.', description: EXPS.podcast.desc, prompt: 'Bir ısırıkla o yıla dönelim' },
-    { id: 'invention', name: EXPS.invention.name, summary: 'Invent a snack robot with a superpower and pose alongside it.', description: EXPS.invention.desc, prompt: 'En sevdiğin lezzetten bir icat edelim' },
+    { id: 'photo', name: EXPS.photo.name, summary: 'Petrokimya, kara ulaşımı, havacılık ve denizcilik temalı portreler.', description: EXPS.photo.desc, prompt: 'Enerji portremi hazırlayalım' },
+    { id: 'lab', name: EXPS.lab.name, summary: 'Petkim malzemelerinden ilhamla temsili bir prototip tasarla.', description: EXPS.lab.desc, prompt: 'Bir malzeme konsepti tasarlayalım' },
+    { id: 'podcast', name: EXPS.podcast.name, summary: 'Enerji temalı anını üç sahneli, sesli bir hikâyeye dönüştür.', description: EXPS.podcast.desc, prompt: 'Enerji temalı bir anıyı canlandıralım' },
+    { id: 'invention', name: 'İcat Stüdyosu', summary: 'Bir çikolata robotuna süper güç ver ve onunla poz ver.', description: EXPS.invention.desc, prompt: 'Bir icat tasarlayalım' },
   ];
   const agentArtwork = {
     photo: '<path class="icon-shadow" d="M6 27h20"/><path class="icon-body" d="M5 9h6l2-3h7l2 3h5a2 2 0 0 1 2 2v13a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V11a2 2 0 0 1 2-2Z"/><path class="icon-panel" d="M3 14h26v8H3Z"/><circle class="icon-body" cx="16" cy="17" r="7"/><circle class="icon-lens" cx="16" cy="17" r="4.5"/><path class="icon-shine" d="M14 15a3 3 0 0 1 3-1M6 11h3"/><circle class="icon-detail" cx="25" cy="12" r="1"/>',
@@ -111,7 +111,8 @@
   };
   const compact = matchMedia('(max-width: 780px)');
   const threads = [];
-  const hasRunningOperations = () => threads.some(t => t.job || t.messages.some(m => m.result?.publishing));
+  const isThreadBusy = t => t.job || t.messages.some(m => m.result?.publishing);
+  const hasRunningOperations = () => threads.some(isThreadBusy);
   let thread = null, mode = new URLSearchParams(location.search).get('ui') === 'chat' ? 'chat' : 'cowork', view = 'catalog', sideOpen = !compact.matches, panelOpen = false;
   let draftPhoto = null, cameraRequest = 0, noticeTimer;
   const canUsePhoto = () => API.live && view === 'chat' && ['reference', 'podcast-reference'].includes(thread?.phase);
@@ -121,7 +122,7 @@
   const normalize = value => trLow(value).normalize('NFD').replace(/\p{M}/gu, '').replaceAll('ı', 'i').replace(/[^\p{L}\p{N}]+/gu, ' ').trim();
   const matchOptions = (items, text) => {
     const haystack = ` ${normalize(text)} `;
-    return items.filter(item => [item.id, item.name].some(value => haystack.includes(` ${normalize(value)} `)));
+    return items.filter(item => [item.id, item.name, ...(item.aliases || [])].some(value => haystack.includes(` ${normalize(value)} `)));
   };
   const add = (t, entry) => t.messages.push(entry);
   function turnStart(t) {
@@ -166,17 +167,18 @@
 
   function renderCards() {
     const filter = normalize(el('catalogInput').value);
-    const found = agents.filter(a => normalize(`${a.name} ${a.summary}`).includes(filter));
+    const visible = agents.filter(a => ExperienceVisibility.isVisible(a.id));
+    const found = visible.filter(a => normalize(`${a.name} ${a.summary}`).includes(filter));
     el('catalogCount').textContent = found.length;
     el('cards').innerHTML = found.length ? found.map(a =>
       `<button type="button" class="agent-card" data-agent="${a.id}">${badge(a)}<span class="agent-card-body"><strong title="${esc(a.name)}">${esc(a.name)}</strong><span class="agent-card-creator">Microsoft</span><span class="agent-card-description" title="${esc(a.summary)}">${esc(a.summary)}</span></span></button>`
-    ).join('') : '<p class="muted">No matching agents.</p>';
+    ).join('') : `<p class="muted">${visible.length ? 'No matching agents.' : 'No experiences are visible. Use Settings → Experiences to show one.'}</p>`;
   }
 
   el('catalog').innerHTML = `<div class="catalog-inner">
     <h1>Agents</h1><p class="intro" lang="tr">Bir agent seç ve hemen konuşmaya başla.</p>
     <label class="catalog-search">${svg('search')}<input type="search" id="catalogInput" aria-label="Search agents" placeholder="Search agents"></label>
-    <h2 class="section-title">Available (<span id="catalogCount"></span>)</h2><div class="cards" id="cards"></div>
+    <h2 class="section-title">Available (<span id="catalogCount"></span>)</h2><div lang="tr" class="cards" id="cards"></div>
   </div>`;
   el('catalogInput').addEventListener('input', renderCards);
   renderCards();
@@ -186,8 +188,7 @@
   const libraryUrls = [], previewUrls = [];
   const releaseUrls = urls => { for (const url of urls) URL.revokeObjectURL(url); urls.length = 0; };
   const blobUrl = (blob, urls) => { const url = URL.createObjectURL(blob); urls.push(url); return url; };
-  const sampleAgent = sample => byId(agents, sample.agentId) ||
-    byId(agents, sample.kind === 'photo' ? 'photo' : sample.kind === 'pack' ? 'lab' : 'podcast');
+  const sampleAgent = sample => byId(agents, sampleExperienceId(sample));
   const sampleTitle = sample => [sample.title, sample.product].filter(Boolean).join(' · ');
   function renderLibrary() {
     releaseUrls(libraryUrls);
@@ -199,6 +200,7 @@
       imageBlob: record.image, videoBlob: record.video, createdAt: record.createdAt, live: record.live,
     }));
     librarySamples = source.filter(sample =>
+      ExperienceVisibility.isVisible(sampleExperienceId(sample)) &&
       (libraryKind === 'all' || sample.kind === libraryKind) &&
       normalize(`${sample.title} ${sample.product}`).includes(filter));
     el('libraryCount').textContent = `${librarySamples.length} outputs`;
@@ -247,11 +249,13 @@
   }
   function openSample(sample) {
     if (!sample) return notice('This output is no longer available. Reopen Library.');
+    const agent = sampleAgent(sample);
+    if (!ExperienceVisibility.isVisible(agent.id)) return;
     releaseUrls(previewUrls);
     const poster = sample.imageBlob ? blobUrl(sample.imageBlob, previewUrls) : sample.poster || `${sample.path}.jpg`;
     const video = sample.videoBlob ? blobUrl(sample.videoBlob, previewUrls) : sample.video;
     const url = video || poster;
-    const agent = sampleAgent(sample);
+    el('sampleDialog').dataset.experience = agent.id;
     el('sampleTitle').textContent = sampleTitle(sample);
     const extension = video ? (sample.videoBlob?.type.startsWith('video/webm') ? 'webm' : 'mp4')
       : sample.imageBlob?.type === 'image/png' ? 'png'
@@ -302,8 +306,8 @@
       if (selected) button.setAttribute('aria-current', 'page');
       else button.removeAttribute('aria-current');
     });
-    el('pinned').innerHTML = agents.map(a => `<button type="button" class="nav-row" data-agent="${a.id}"${active && thread.agent === a ? ' aria-current="page"' : ''}>${badge(a, true)}<span class="truncate">${a.name}</span></button>`).join('');
-    el('recent').innerHTML = threadRows(threads.filter(t => t.messages.length).slice(0, 12)) || '<p class="side-empty">No chats yet</p>';
+    el('pinned').innerHTML = agents.filter(a => ExperienceVisibility.isVisible(a.id)).map(a => `<button type="button" class="nav-row" data-agent="${a.id}"${active && thread.agent === a ? ' aria-current="page"' : ''}>${badge(a, true)}<span class="truncate">${a.name}</span></button>`).join('');
+    el('recent').innerHTML = threadRows(threads.filter(t => t.messages.length && ExperienceVisibility.isVisible(t.agent.id)).slice(0, 12)) || '<p class="side-empty">No chats yet</p>';
   }
 
   function resultShareStatus(result) {
@@ -385,9 +389,12 @@
     const current = i === t.messages.length - 1;
     const activeResult = t.result && t.phase === 'finished' && !t.job && !replying(t) && t.messages.some(message => message.result === t.result);
     const inventionStep = t.agent.id === 'invention' && INVENTION_STEPS.find(step => t.phase === `invention-${step.key}`);
-    const options = current ? (entry.options || []).map((o, index) => activeResult && followups.some(item => item.id === o.id) ? '' :
-      `<button type="button" class="pill choice-option${o.image ? ' product-choice' : ''}${t.agent.id === 'podcast' ? ' podcast-choice' : ''}" data-choice="${index}"${inventionStep ? ` style="--option-color:${o.color || '#efad7f'}"` : ''}>${inventionStep ? `<span class="invention-choice-art" aria-hidden="true">${inventionChoiceArt(inventionStep, o)}</span>` : o.image ? `<span class="choice-visual"><img src="${esc(o.image)}" alt=""></span>` : ''}<span>${esc(o.name)}</span></button>`
-    ).join('') : '';
+    const options = current ? (entry.options || []).map((o, index) => {
+      if (activeResult && followups.some(item => item.id === o.id)) return '';
+      const visual = inventionStep ? `<span class="invention-choice-art" aria-hidden="true">${inventionChoiceArt(inventionStep, o)}</span>`
+        : o.image ? `<span class="choice-visual"><img src="${esc(o.image)}" alt=""></span>` : '';
+      return `<button type="button" class="pill choice-option${o.image ? ' product-choice' : ''}${t.agent.id === 'podcast' ? ' podcast-choice' : ''}" data-choice="${index}"${inventionStep ? ` style="--option-color:${o.color || '#efad7f'}"` : ''}>${visual}<span>${esc(o.name)}</span></button>`;
+    }).join('') : '';
     const approval = entry.approval ? `<div class="approval">
       <strong>${current ? 'Approval required' : 'Generation plan'}</strong><p>${esc(entry.approval)}</p>
       ${current ? `<div class="pills">${action('cancelPlan', 'Cancel')}${action('approve', 'Approve and start', 'primary')}</div>` : ''}
@@ -501,12 +508,14 @@
     for (const t of threads) finishReplies(t);
     threads.length = 0;
     thread = null;
+    view = 'catalog';
     el('messages').replaceChildren();
     el('workspaceBody').replaceChildren();
     FoundrySettings.clearSessionSecrets();
   });
 
   function openThread(t) {
+    if (!t || !ExperienceVisibility.isVisible(t.agent.id)) return;
     clearDraft();
     thread = t;
     t.scrollTurn = null;
@@ -518,6 +527,7 @@
   }
 
   function newThread(agent) {
+    if (!agent || !ExperienceVisibility.isVisible(agent.id)) return;
     const t = { id: uid(), agent, title: agent.name, mode, messages: [], phase: 'start', values: {}, variation: 0, job: null };
     threads.unshift(t);
     openThread(t);
@@ -530,6 +540,12 @@
     if (compact.matches) sideOpen = false;
     render();
     if (focus) el('catalogInput').focus();
+  }
+
+  function leaveHiddenThread() {
+    if (view !== 'chat' || ExperienceVisibility.isVisible(thread.agent.id) || isThreadBusy(thread)) return false;
+    openCatalog();
+    return true;
   }
 
   function readInput(t, text, choice, photo) {
@@ -546,25 +562,25 @@
     switch (t.phase) {
       case 'start':
         if (t.agent.id === 'photo') {
-          ask(t, 'character', 'Ofiste nasıl bir yıldızsın? Sana en çok benzeyeni seç; lezzet ruhunu birlikte bulalım.', characters);
+          ask(t, 'character', 'Enerjinin hangi alanı sana yakın? Bir alan seç veya adını yaz.', studioChoices);
         } else if (t.agent.id === 'invention') {
           askInventionStep(t, INVENTION_STEPS[0]);
         } else if (t.agent.id === 'podcast') {
-          ask(t, 'podcast-product', 'Bu ürün sana hangi yılı hatırlatıyor? Bir Ülker ürünü seç.', PODCAST_PRODUCTS);
+          ask(t, 'podcast-topic', 'Anında hangi enerji alanı yer alsın?', STUDIO_TOPICS);
         } else {
-          const bases = matchOptions(LAB_BASES, text);
-          if (bases.length === 1) {
+          const materials = matchOptions(LAB_MATERIALS, text);
+          if (materials.length === 1) {
             t.phase = 'base';
-            readInput(t, text, bases[0]);
+            readInput(t, text, materials[0]);
           } else promptLab(t);
         }
         break;
       case 'character': {
-        const character = choice || matchOptions(characters, text)[0] || matchOptions(PRODUCTS, text)[0];
-        const product = character && byId(PRODUCTS, character.id);
-        if (!product) return ask(t, 'character', 'Sana en çok benzeyen yıldızı aşağıdan seçebilir veya ürünün adını yazabilirsin.', characters);
-        v.product = product;
-        say(t, `Lezzet ruhun: ${product.name}. ${product.reveal}`);
+        const selected = choice || matchOptions(studioChoices, text)[0];
+        const topic = selected && byId(STUDIO_TOPICS, selected.id);
+        if (!topic) return ask(t, 'character', 'İlgilendiğin enerji alanını seç veya adını yaz.', studioChoices);
+        v.topic = topic;
+        say(t, `${topic.name} — ${topic.desc}\nÜrün: ${topic.product}${topic.service ? `\nHizmet: ${topic.service}` : ''}`);
         ask(t, 'theme', 'Hikâyen hangi dünyada geçsin? Portre için bir tema seç.', THEMES);
         break;
       }
@@ -624,19 +640,15 @@
           prepare(t, design.title, `${inventionDetails(design)}. Fotoğrafın yalnızca onayından sonra, mucidi ve icadını aynı karede oluşturmak için Microsoft Foundry’ye gönderilecek.`, true);
           break;
         }
-        if (API.live) prepare(t, `${v.theme.name} · ${v.product.name}`, 'Referans fotoğraf Microsoft Foundry’ye gönderilecek. Yalnızca kullanma iznin olan bir fotoğrafla devam et.', true);
-        else if (SavedSamples.photoOverridePath(v.product.id, v.theme.id)) {
-          prepare(t, v.theme.name, 'Bu temanın kayıtlı Demo portresini göstereceğim. Kamera açılmayacak ve yeni görsel üretilmeyecek.');
-        } else {
-          const sample = sampleFor(`photo-${v.theme.id}`);
-          prepare(t, `${v.theme.name} · ${sample.product}`, `Seçtiğin lezzet ruhu ${v.product.name}. Demo kişiselleştirme yapmaz: bu temanın ${sample.product} ile kayıtlı portresini getireceğim. Kamera açılmayacak ve yeni görsel üretilmeyecek.`);
-        }
+        if (API.live) prepare(t, `${v.theme.name} · ${v.topic.name}`, 'Referans fotoğraf Microsoft Foundry’ye gönderilecek. Yalnızca kullanma iznin olan bir fotoğrafla devam et.', true);
+        else prepare(t, sampleFor(STUDIO_DEMO_ID).title, 'Seçimlerinden bağımsız kayıtlı Petrokimya örneğini göstereceğim. Kamera açılmayacak ve yeni görsel üretilmeyecek.');
         break;
       }
-      case 'podcast-product': {
-        const product = choice || matchOptions(PODCAST_PRODUCTS, text)[0];
-        if (!product) return ask(t, 'podcast-product', 'Bir Ülker ürünü seç.', PODCAST_PRODUCTS);
-        v.product = product;
+      case 'podcast-topic': {
+        const topic = choice || matchOptions(STUDIO_TOPICS, text)[0];
+        if (!topic) return ask(t, 'podcast-topic', 'Bir enerji alanı seç.', STUDIO_TOPICS);
+        v.topic = topic;
+        say(t, `${topic.name} — ${topic.desc}`);
         ask(t, 'podcast-era', 'Hangi yıla dönelim? Bir dönem veya özel bir tarih seç.', PODCAST_ERAS);
         break;
       }
@@ -674,46 +686,45 @@
         v.memory = choice?.id === 'skip-detail' ? '' : text;
         try { validatePodcastInput(v); }
         catch (error) { return ask(t, 'podcast-memory', error.message); }
-        prepare(t, `${v.product.name} · ${v.era.name} · ${v.moment.name}`, API.live
-          ? 'Web araması dönemin önemli haberlerini bulacak; kaynaklı haberleri doğrudan kullanacağız. Selfien ve anın Foundry’ye gönderilip radyo tiyatrosu, kurgu gazete ve o yaştaki halini içeren iki devam karesi üretilecek. Üç sahne, hafif dönem müziğiyle sepya videoya dönüşecek.'
-          : 'Demo, yeni araştırma veya üretim yapmadan kayıtlı üç sahneli radyo tiyatrosunu gösterecek.', API.live);
+        prepare(t, `${v.topic.name} · ${v.era.name} · ${v.moment.name}`, API.live
+          ? 'Web IQ, kişisel detayları göndermeden dönemin siyaset dışı haberlerini arayacak. Foundry, selfieni ve anını kullanarak kurgusal bir gazete ve iki anı karesi oluşturacak. Üç sahne seslendirilip sepya videoya dönüşecek.'
+          : 'Seçimlerinden bağımsız kayıtlı Denizcilik videosunu göstereceğim; yeni araştırma veya üretim yapılmayacak.', API.live);
         break;
       case 'base': {
-        const base = choice || matchOptions(LAB_BASES, text)[0];
-        if (!base) return promptLab(t);
-        v.base = base;
-        promptLabFlavor(t);
+        const material = choice || matchOptions(LAB_MATERIALS, text)[0];
+        if (!material) return promptLab(t);
+        v.material = material;
+        promptLabFeature(t);
         break;
       }
       case 'flavors':
       case 'second-flavor': {
         const second = t.phase === 'second-flavor';
-        if (second && (choice?.id === singleFlavor.id || normalize(text) === normalize(singleFlavor.name))) {
-          ask(t, 'moment', 'Bu ürünü hangi anda tüketmek için tasarlayalım?', LAB_MOMENTS);
+        if (second && (choice?.id === singleFeature.id || normalize(text) === normalize(singleFeature.name))) {
+          ask(t, 'moment', 'Konseptin nerede kullanılsın?', LAB_USES);
           break;
         }
-        const found = choice ? [choice] : matchOptions(LAB_FLAVORS, text);
-        const flavors = found.filter(f => !found.some(other => other !== f && ` ${normalize(other.name)} `.includes(` ${normalize(f.name)} `)));
-        if (flavors.length !== 1) return promptLabFlavor(t, second, 'Lütfen bu adımda tek bir malzeme seç.');
-        if (second && v.flavors.some(flavor => flavor.id === flavors[0].id)) {
-          return promptLabFlavor(t, true, 'Bu malzemeyi zaten seçtin. İkinci malzeme farklı olmalı.');
+        const features = choice ? [choice] : matchOptions(LAB_FEATURES, text);
+        if (features.length !== 1) return promptLabFeature(t, second, 'Bu adımda tek bir tasarım özelliği seç.');
+        if (second && v.features.some(feature => feature.id === features[0].id)) {
+          return promptLabFeature(t, true, 'Bu özelliği zaten seçtin. İkinci özellik farklı olmalı.');
         }
-        v.flavors = second ? [...v.flavors, ...flavors] : flavors;
-        if (second) ask(t, 'moment', 'Bu ürünü hangi anda tüketmek için tasarlayalım?', LAB_MOMENTS);
-        else promptLabFlavor(t, true);
+        v.features = second ? [...v.features, ...features] : features;
+        if (second) ask(t, 'moment', 'Konseptin nerede kullanılsın?', LAB_USES);
+        else promptLabFeature(t, true);
         break;
       }
       case 'moment': {
-        const moment = choice || matchOptions(LAB_MOMENTS, text)[0];
-        if (!moment) return ask(t, 'moment', 'Aşağıdaki tüketim anlarından birini seç.', LAB_MOMENTS);
-        v.moment = moment;
+        const use = choice || matchOptions(LAB_USES, text)[0];
+        if (!use) return ask(t, 'moment', 'Aşağıdaki kullanım alanlarından birini seç.', LAB_USES);
+        v.use = use;
         ask(t, 'lab-note-choice', LAB_NOTE_QUESTION, LAB_NOTE_OPTIONS);
         break;
       }
       case 'lab-note-choice': {
         const option = choice || matchOptions(LAB_NOTE_OPTIONS, text)[0];
         if (!option) return ask(t, 'lab-note-choice', LAB_NOTE_QUESTION, LAB_NOTE_OPTIONS);
-        if (option.id === 'custom') ask(t, 'lab-note', 'Ar-Ge ekibine iletmek istediğin özel notu yaz.', [LAB_NOTE_OPTIONS[0]]);
+        if (option.id === 'custom') ask(t, 'lab-note', 'Renk, biçim veya yüzey için ek tasarım tercihini yaz.', [LAB_NOTE_OPTIONS[0]]);
         else { v.rdNote = ''; prepareLab(t); }
         break;
       }
@@ -755,13 +766,13 @@
     }
   }
 
-  const characters = PRODUCTS.map(product => ({ id: product.id, name: product.persona.title }));
+  const studioChoices = STUDIO_TOPICS.map(({ id, name, persona }) => ({ id, name, aliases: [persona.title] }));
   const referenceOptions = () => [
     ...(API.live ? [{ id: 'camera', name: 'Kamerayı aç' }, { id: 'upload', name: 'Fotoğraf yükle' }] : []),
     { id: 'sample', name: 'Örnek fotoğrafı kullan' },
   ];
   const followups = [{ id: 'change', name: 'Seçimleri değiştir' }, { id: 'retry', name: 'Yeniden dene' }];
-  const singleFlavor = { id: 'single-flavor', name: 'Tek malzemeyle devam et' };
+  const singleFeature = { id: 'single-feature', name: 'Tek özellikle devam et' };
   const inventionReferenceOptions = () => API.live ? [{ id: 'camera', name: 'Kamerayı aç' }]
     : [{ id: 'demo', name: 'Demo icadımı göster' }];
   function askInventionStep(t, step, hint = step.hint) {
@@ -775,7 +786,7 @@
   function promptPhotoReference(t) {
     ask(t, 'reference', API.live
       ? 'Poz vermeye geç: kamerayı açıp fotoğrafını çek, bir fotoğraf yükle veya örnek fotoğrafı seç.'
-      : 'Demo Modu kamerayı açmaz. Örnek fotoğrafla devam et; son adımda bu temanın kayıtlı portresini göstereceğim.', referenceOptions());
+      : 'Demo Modu kamerayı açmaz. Örnekle devam et; son adımda kayıtlı Petrokimya portresini göstereceğim.', referenceOptions());
   }
   function promptPodcastSelfie(t) {
     ask(t, 'podcast-reference', API.live
@@ -815,21 +826,21 @@
     } finally { t.job = null; if (thread === t && view === 'chat') render({ scroll: true }); }
   }
   function promptLab(t) {
-    ask(t, 'base', 'Ürünün temeli ne olsun?', LAB_BASES);
+    ask(t, 'base', 'Tasarımına hangi Petkim malzeme ailesi ilham versin?', LAB_MATERIALS);
   }
-  function promptLabFlavor(t, second = false, notice = '') {
-    const options = second ? [...LAB_FLAVORS.filter(flavor => flavor.id !== t.values.flavors[0].id), singleFlavor] : LAB_FLAVORS;
+  function promptLabFeature(t, second = false, notice = '') {
+    const options = second ? [...LAB_FEATURES.filter(feature => feature.id !== t.values.features[0].id), singleFeature] : LAB_FEATURES;
     const question = second
-      ? 'İkinci malzeme olarak ne ekleyelim? İstersen tek malzemeyle devam edebilirsin.'
-      : 'İlk malzemeni seç.';
+      ? 'İkinci bir tasarım özelliği ekleyebilir veya tek özellikle devam edebilirsin.'
+      : 'İlk tasarım özelliğini seç.';
     ask(t, second ? 'second-flavor' : 'flavors', (notice ? notice + ' ' : '') + question, options);
   }
   function prepareLab(t) {
     const v = t.values;
     const description = API.live
-      ? 'Foundry önce ürün adını, sloganı ve hikâyeyi yazacak, ardından Ülker logosunu referans alarak ambalajı tasarlayacak.'
-      : 'Seçimlerini aldım. Demo modunda yeni bir ürün üretmeyeceğim; galerideki kayıtlı ambalajı ve ona ait adı, sloganı ve hikâyeyi göstereceğim.';
-    prepare(t, `${v.base.name} · ${v.flavors.map(f => f.name).join(' ve ')} · ${v.moment.name}`, description + (v.rdNote ? ` Ar-Ge notun: ${v.rdNote}` : ''));
+      ? 'Foundry önce konseptin adını, sloganını ve hikâyesini yazacak, ardından prototipi görselleştirecek. Çıktı gerçek satış ürünü değildir.'
+      : 'Demo modunda seçimlerinden bağımsız, kayıtlı malzeme konseptini ve ona ait metni göstereceğim.';
+    prepare(t, `${v.material.name} · ${v.features.map(f => f.name).join(' ve ')} · ${v.use.name}`, description + (v.rdNote ? ` Tasarım notun: ${v.rdNote}` : ''));
   }
   function prepareRevision(t, text) {
     if (!API.live || !t.result?.canRevise) return say(t, 'Revizyon için Demo Modunu kapatıp bir tasarım oluşturmalısın.');
@@ -837,7 +848,7 @@
     try { instruction = validateLabRevision(text); }
     catch (error) { return ask(t, 'lab-revision', error.message, [{ id: 'cancel-revision', name: 'Vazgeç' }]); }
     t.revision = { image: t.result.image, concept: t.result.concept, instruction };
-    prepare(t, 'Ambalaj revizyonu', `Mevcut tasarımını referans alıp şu değişikliği uygulayacağım: ${instruction}`);
+    prepare(t, 'Konsept revizyonu', `Mevcut tasarımını referans alıp şu değişikliği uygulayacağım: ${instruction}`);
   }
 
   function prepare(t, title, description, consent = false) {
@@ -863,10 +874,10 @@
     const live = API.live, opts = { fast: true, signal };
     const experience = t.agent.id;
     const revision = t.revision;
-    const steps = revision ? ['Review the revision request', 'Revise the existing package', 'Add the revision to chat'] : live ? ({
+    const steps = revision ? ['Review the revision request', 'Revise the existing concept', 'Add the revision to chat'] : live ? ({
       photo: [PHOTO_CONNECTION_LABEL, 'Add the portrait to chat'],
-      podcast: ['Find period headlines with WebIQ', 'Write the radio story', 'Create the newspaper frame', 'Reimagine your past appearance', 'Create the continuation and ending', 'Narrate the scenes', 'Combine film and period music', 'Add the memory video to chat'],
-      lab: ['Write the product name, slogan and story', 'Create the package', 'Add the concept to chat'],
+      podcast: ['Find nonpolitical period stories with Web IQ', 'Write the radio story', 'Create the newspaper frame', 'Reimagine your past appearance', 'Create the continuation and ending', 'Narrate the scenes', 'Combine film and period music', 'Add the memory video to chat'],
+      lab: ['Write the concept name, slogan and story', 'Visualize the prototype', 'Add the concept to chat'],
       invention: [PHOTO_CONNECTION_LABEL, 'İcat fotoğrafını sohbete ekle'],
     })[experience] : experience === 'podcast' ? ['Load the saved scenes', 'Load the saved radio story', 'Add the output to chat']
       : experience === 'invention' ? ['Demo fabrikasını hazırla', 'İcat görselini sohbete ekle'] : ['Load the saved demo output', 'Add the output to chat'];
@@ -887,14 +898,15 @@
       // Yield a frame so Cowork can show that output retrieval has started.
       await new Promise(resolve => requestAnimationFrame(() => requestAnimationFrame(resolve)));
       signal.throwIfAborted();
-      let image, title, story, slogan, concept, podcast, savedInventionDemo, demoOverrideProductId;
+      let image, title, story, slogan, concept, podcast, savedInventionDemo;
       const variation = t.variation;
       if (experience === 'photo') {
-        ({ image, demoOverrideProductId } = await API.photo.generate({ photo: v.photo, product: v.product, theme: v.theme, variation }, {
+        ({ image } = await API.photo.generate({ photo: v.photo, topic: v.topic, theme: v.theme, variation }, {
           ...opts, onConnectionReady: () => { job.steps[0] = 'Generate the portrait'; update(); },
         }));
-        title = v.theme.name;
-        output(0, { text: `${title} · ${v.product.name}`, image });
+        const sample = live ? null : sampleFor(STUDIO_DEMO_ID);
+        title = sample ? sample.title : `${v.theme.name} · ${v.topic.name}`;
+        output(0, { text: title, image });
       } else if (experience === 'podcast') {
         podcast = await API.podcast.generate(v, {
           ...opts, onOutput: output,
@@ -912,7 +924,7 @@
         });
         ({ image } = result);
         savedInventionDemo = result.savedDemo;
-        title = savedInventionDemo ? `${EXPS.invention.name} · Demo` : result.design.title;
+        title = savedInventionDemo ? `${t.agent.name} · Demo` : result.design.title;
         story = savedInventionDemo ? INVENTION_DEMO_NOTE : inventionDetails(result.design);
         output(0, { text: story, image });
       } else {
@@ -924,17 +936,18 @@
           concept = await API.lab.concept({ ...v, variation }, opts);
           output(0, { text: JSON.stringify(concept, null, 2) });
           if (live) advance();
-          image = await API.lab.packaging(concept, opts);
+          image = await API.lab.design(concept, opts);
           output(job.step, { image });
         }
         ({ name: title, story, slogan } = concept);
+        story += ' · Temsili konsept; gerçek bir satış ürünü değildir.';
       }
       output(steps.length - 1, { text: title, image });
       advance();
       job.step++;
       job.status = 'complete';
       t.result = { image, title, story, slogan, concept, podcast, live, canRevise: experience === 'lab' && live, file: `copilot-${experience}.jpg` };
-      if (!live && experience !== 'invention') t.result.share = await API.share.publish(experience, image, { theme: v.theme?.id, demoOverrideProductId });
+      if (!live && experience !== 'invention') t.result.share = await API.share.publish(experience, image);
       else if (live && !podcast) t.result.shareStatus = await PhotoSharing.localStatus();
       let historyError;
       try {
@@ -962,7 +975,7 @@
     } finally {
       t.phase = 'finished';
       t.job = null;
-      update();
+      if (!leaveHiddenThread()) update();
     }
   }
 
@@ -975,7 +988,8 @@
 
   function renderSearch() {
     const needle = normalize(el('searchInput').value);
-    const found = threads.filter(t => t.messages.length && normalize([t.title, t.agent.name, ...t.messages.map(m => m.text || '')].join(' ')).includes(needle));
+    const found = threads.filter(t => t.messages.length && ExperienceVisibility.isVisible(t.agent.id) &&
+      normalize([t.title, t.agent.name, ...t.messages.map(m => m.text || '')].join(' ')).includes(needle));
     el('searchResults').innerHTML = threadRows(found) || '<p class="muted">No matching chats.</p>';
   }
 
@@ -993,7 +1007,45 @@
       el(button.getAttribute('aria-controls')).hidden = !selected;
     });
     settingsFeedback('');
+    if (name === 'experiences') syncExperienceSettings();
   }
+  const experienceName = id => id === 'arena' ? 'Oyun Arenası' : EXPS[id].name;
+  const experienceList = el('experienceList');
+  experienceList.innerHTML = ExperienceVisibility.ids.map(id => {
+    const note = id === 'arena' ? 'Dark Kiosk UI only' : id === 'invention' ? `${byId(agents, id).name} in Copilot` : '';
+    return `<div class="settings-row">
+      <div><label for="experience-${id}">${esc(experienceName(id))}</label>${note ? `<small class="muted">${esc(note)}</small>` : ''}</div>
+      <input id="experience-${id}" type="checkbox" role="switch" class="settings-switch" data-experience="${id}">
+    </div>`;
+  }).join('');
+  function syncExperienceSettings() {
+    for (const input of experienceList.querySelectorAll('input')) input.checked = ExperienceVisibility.isVisible(input.dataset.experience);
+    if (!el('settingsExperiences').hidden && ExperienceVisibility.readError) {
+      settingsFeedback('Saved visibility preferences could not be read. Choose a setting to save it again.', true);
+    }
+  }
+  experienceList.addEventListener('change', event => {
+    const input = event.target;
+    const id = input.dataset.experience;
+    if (!id) return;
+    if (!el('settings').open || pinRequest || experienceList.inert) { syncExperienceSettings(); return; }
+    try {
+      ExperienceVisibility.setVisible(id, input.checked);
+      settingsFeedback(`${experienceName(id)} ${input.checked ? 'is now visible.' : 'is now hidden.'}`);
+    } catch (error) {
+      syncExperienceSettings();
+      console.error('Experience visibility could not be saved:', error);
+      settingsFeedback('Experience visibility could not be saved. Check browser storage permissions.', true);
+    }
+  });
+  ExperienceVisibility.subscribe(() => {
+    syncExperienceSettings();
+    renderCards();
+    if (view === 'library') renderLibrary();
+    if (el('sampleDialog').open && !ExperienceVisibility.isVisible(el('sampleDialog').dataset.experience)) el('sampleDialog').close();
+    if (el('searchDialog').open) renderSearch();
+    if (!leaveHiddenThread()) renderChrome();
+  });
   function syncSettingsControls() {
     const busy = settingsSaving || launchTimeout !== null;
     const activeInterface = embeddedSettings ? 'kiosk' : 'copilot';
@@ -1006,6 +1058,7 @@
     el('connection').inert = busy;
     el('connectionFields').disabled = busy;
     el('voiceSettings').inert = busy;
+    experienceList.inert = busy;
     el('settingsFullscreen').checked = !!fullscreenDocument.fullscreenElement;
     el('settingsFullscreen').disabled = !fullscreenDocument.fullscreenEnabled;
     el('settingsFullscreen').title = fullscreenDocument.fullscreenEnabled ? '' : 'Fullscreen is not supported by this browser.';
@@ -1164,7 +1217,7 @@
           if (!result.podcast && !PhotoSharing.blobStatus()) result.shareStatus = await PhotoSharing.localStatus();
         } finally {
           result.publishing = false;
-          if (thread === owner && view === 'chat') render({ scroll: result.shareFailed });
+          if (!leaveHiddenThread() && thread === owner && view === 'chat') render({ scroll: result.shareFailed });
         }
         return;
       }

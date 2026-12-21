@@ -1,8 +1,8 @@
 /** Maskot seçimi (spec 01 §2): 6 maskot, 3×2, seçilince vurgu + ✓ + zıplama; seçim → İsim. */
-import { T } from '../core/text.js';
+import { T } from '../core/text.js?v=7';
 import { watchIdle } from '../core/idle.js';
 import { draft, clearPlayer } from '../core/player.js';
-import { scrHead, gameInfo, go, sfx, setHeaderTitle, esc, mascotOrb } from './common.js';
+import { scrHead, gameInfo, go, sfx, setHeaderTitle, esc, mascotOrb } from './common.js?v=7';
 
 export function mount(el, ctx, { gameId }, app) {
   const info = gameInfo(app, gameId);

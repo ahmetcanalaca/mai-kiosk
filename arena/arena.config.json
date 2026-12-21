@@ -18,32 +18,32 @@
     "games": {
       "lezzet-kesici": {
         "enabled": true,
-        "title": "Lezzet Kesici",
+        "title": "Malzeme Kesici",
         "scoreUnit": "puan",
         "maxPlausible": {
           "perSecond": 250
         },
-        "tagline": "60 saniye. Kes, kombola, zirveye çık.",
+        "tagline": "Uçan PVC boruları ve bağlantı parçalarını kes, kombo yap.",
         "durationLabel": "60 sn"
       },
       "yildiz-kosusu": {
         "enabled": true,
-        "title": "Yıldız Koşusu",
+        "title": "Işık Koşusu",
         "scoreUnit": "puan",
         "maxPlausible": {
           "perSecond": 400
         },
-        "tagline": "Yıldızları topla, lezzetlerle güçlen, yolda kal.",
+        "tagline": "Işıkları topla, lezzetlerle güçlen, yolda kal.",
         "durationLabel": "≈ 1–2 dk"
       },
       "gofret-kulesi": {
         "enabled": true,
-        "title": "Gofret Kulesi",
+        "title": "Modül Kulesi",
         "scoreUnit": "kat",
         "maxPlausible": {
           "perMs": 300
         },
-        "tagline": "Katman katman yüksel. Tek dokunuş, tek şans.",
+        "tagline": "Renkli panelleri üst üste diz, kuleni yükselt.",
         "durationLabel": "≈ 1 dk"
       },
       "_test": {
@@ -152,7 +152,7 @@
       },
       {
         "id": "kuyruklu",
-        "label": "Kuyruklu Yıldız",
+        "label": "Kozmik İz",
         "image": "persona:comet",
         "color": "#A78BFA",
         "orb": [

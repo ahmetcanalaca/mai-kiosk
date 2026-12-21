@@ -7,6 +7,7 @@ const vm = require('node:vm');
 
 const engine = fs.readFileSync(path.join(__dirname, 'kiosk-engine.js'), 'utf8').replace(/\r\n/g, '\n');
 const sampleSource = fs.readFileSync(path.join(__dirname, 'samples.js'), 'utf8');
+const visibilitySource = fs.readFileSync(path.join(__dirname, 'experience-visibility.js'), 'utf8');
 const inventionSource = fs.readFileSync(path.join(__dirname, 'invention.js'), 'utf8');
 const sourceBetween = (start, end) => {
   const offset = engine.indexOf(start);
@@ -17,11 +18,13 @@ const sourceBetween = (start, end) => {
 };
 
 const podcastSource = fs.readFileSync(path.join(__dirname, 'podcast.js'), 'utf8');
+const studioSource = sourceBetween('const STUDIO_BRAND =', '/* ---------- Deneyimler') +
+  sourceBetween('const STUDIO_TOPICS =', '/* ---------- Lezzet 2.0');
 function customInputHarness(overrides = {}) {
   const context = vm.createContext({
     API: { live: false }, AbortController, AbortSignal, thread: null, view: 'chat',
     add: () => {}, render: () => {},
-    PRODUCTS: [], trLow: value => value.toLocaleLowerCase('tr-TR'),
+    trLow: value => value.toLocaleLowerCase('tr-TR'),
     byId: (items, id) => items.find(item => item.id === id),
     ask: (owner, phase, text) => { owner.phase = phase; owner.reply = text; },
     promptPodcastSelfie: owner => { owner.phase = 'podcast-reference'; },
@@ -30,15 +33,34 @@ function customInputHarness(overrides = {}) {
   });
   const app = fs.readFileSync(path.join(__dirname, 'copilot', 'app.js'), 'utf8');
   const inputStart = app.indexOf('  function readInput(');
+  const inputEnd = app.indexOf('  const referenceOptions =', inputStart);
+  assert.ok(inputStart >= 0 && inputEnd > inputStart);
   vm.runInContext(
     podcastSource.slice(0, podcastSource.indexOf('function validatePodcastInput')) +
     sourceBetween('const LAB_NOTE_LIMIT', 'function validateLabRevision') +
+    studioSource +
     app.slice(app.indexOf('  const normalize ='), app.indexOf('  const add =')) +
-    app.slice(inputStart, app.indexOf('  const characters =', inputStart)) +
+    app.slice(inputStart, inputEnd) +
     app.slice(app.indexOf('  async function parsePodcastDate('), app.indexOf('  async function estimatePodcastAge(')) +
     '\nglobalThis.input = readInput;', context);
   return context.input;
 }
+
+test('Copilot Studio offers sectors and distinguishes the selected product from the service', () => {
+  const read = customInputHarness({
+    ask: (owner, phase, _text, options) => { owner.phase = phase; owner.options = options; },
+    say: (owner, text) => { owner.details = text; },
+  });
+  for (const match of ['Havacılık', 'Ufku aşan']) {
+    const thread = { phase: 'start', values: {}, agent: { id: 'photo' } };
+    read(thread, 'Enerji portremi hazırlayalım');
+    assert.deepEqual(Array.from(thread.options, option => option.name), ['Petrokimya', 'Kara Ulaşımı', 'Havacılık', 'Denizcilik']);
+    read(thread, match);
+    assert.equal(thread.values.topic.id, 'havacilik');
+    assert.equal(thread.phase, 'theme');
+    assert.match(thread.details, /Ürün: STAR Rafineri · Jet yakıtı\nHizmet: SOCAR Aviation · Havacılık yakıtı ikmali/);
+  }
+});
 
 test('unmatched free text follows the existing custom date, moment and note paths', () => {
   const read = customInputHarness();
@@ -65,12 +87,12 @@ test('explicit custom selections and recognized choices retain their existing pa
   assert.equal(other.phase, 'podcast-other');
   assert.match(other.reply, /nasıl adlandıralım/);
   const known = { phase: 'podcast-moment', values: {} };
-  read(known, 'Okul çıkışı');
+  read(known, 'İlk uçuş');
   assert.equal(known.phase, 'podcast-reference');
-  assert.equal(known.values.moment.id, 'school');
-  const product = { phase: 'podcast-product', values: {} };
-  read(product, 'Bambaşka bir ürün');
-  assert.equal(product.phase, 'podcast-product', 'No custom path when there is no custom option');
+  assert.equal(known.values.moment.id, 'flight');
+  const topic = { phase: 'podcast-topic', values: {} };
+  read(topic, 'Bambaşka bir alan');
+  assert.equal(topic.phase, 'podcast-topic', 'No custom path when there is no custom option');
 });
 
 test('automatically selected custom paths keep their input validation', () => {
@@ -299,8 +321,8 @@ function webIQResponse() {
 }
 function podcastHarness(overrides = {}) {
   const calls = [], stages = [], sessions = [];
-  const input = { product: { id: 'gofret' }, era: { id: 'custom', name: '2004' }, moment: { id: 'school' }, memory: 'Arkadaşlarımla gofretimi paylaşırdım.', photo: 'test-selfie', currentAge: 80 };
-  const sample = JSON.parse(fs.readFileSync(path.join(__dirname, 'samples', 'podcast', 'radio-memory.json'), 'utf8'));
+  const input = { topic: { id: 'denizcilik' }, era: { id: 'custom', name: '2004' }, moment: { id: 'port' }, memory: 'Kıyıdaki feribotu arkadaşımla izledim.', photo: 'test-selfie', currentAge: 80 };
+  const sample = JSON.parse(fs.readFileSync(path.join(__dirname, 'samples', 'podcast', 'enerji-anisi.json'), 'utf8'));
   const mp3 = fs.readFileSync(path.join(__dirname, 'samples', 'podcast', 'radio-memory.mp3'));
   const config = { ai: { endpoint: 'https://test.services.ai.azure.com', apiKey: 'test-placeholder', webIQApiKey: 'webiq-test-placeholder', labDeployment: 'gpt-test', speechVoice: podcastVoice } };
   const context = vm.createContext({
@@ -313,7 +335,6 @@ function podcastHarness(overrides = {}) {
       async render(options) { calls.push(['video', options]); options.signal?.throwIfAborted(); return { video: new Blob(['test movie'], { type: 'video/mp4' }), videoPoster: 'radio-poster', sceneStartTimes: [0, 1, 2], videoDuration: 3 }; },
       async validate(blob) { return blob; },
     },
-    PRODUCTS: [{ id: 'gofret', name: 'Çikolatalı Gofret', ingredientEn: 'chocolate' }],
     byId: (items, id) => items.find(item => item.id === id),
     icon: () => '', keyboardHTML: () => '',
     FoundrySettings: {
@@ -337,10 +358,9 @@ function podcastHarness(overrides = {}) {
         calls.push(['headlines', ...args]);
         return { facts: JSON.parse(args[1]).sources.slice(0, 2).map((source, sourceIndex) => ({ text: source.content.slice(0, 240), sourceIndex })) };
       }
-      calls.push(['story', ...args]); return { title: 'Paylaşılan mutluluk', advertisementHeadline: 'Çikolatalı Gofret ile paylaşmanın tadı', contextLead: 'güneşli bir yaz gününde',
-        memorySentence: 'O gün kahramanımız okul çıkışında gofretini arkadaşlarıyla bölüşmüş, eve giden yolu gülüşerek biraz uzatmıştı.',
-        endingSentence: 'Yıllar sonra o günü hatırladığında, aklında çikolatanın tadı ve birlikte paylaşılan küçük mutlulukların sıcaklığı kalmıştı.',
-        memoryVisual: 'Schoolyard scene with the younger selfie person.', endingVisual: 'Same person, clothes and schoolyard, continuing the scene.' };
+      calls.push(['story', ...args]); return { title: 'Limanda Bir Gün', featureHeadline: 'Kıyıdaki Yolculuklar', contextLead: 'güneşli bir yaz gününde',
+        memorySentence: sample.scenes[1].text, endingSentence: sample.scenes[2].text,
+        memoryVisual: 'Public pier with the younger selfie person.', endingVisual: 'The same promenade seen from a different angle at dusk.' };
     } },
     createCameraScreen: () => ({}), resizeDataUrl: async () => 'prepared-selfie', dataUrlToBlob: data => new Blob([data], { type: 'image/jpeg' }), loadImage: async () => ({ width: 896, height: 1120 }),
     composePhoto: async image => { calls.push(['compose', image]); return 'composed-image'; },
@@ -355,29 +375,34 @@ function podcastHarness(overrides = {}) {
     SavedSamples: { response: async (_path, signal) => { signal?.throwIfAborted(); return { json: async () => sample, blob: async () => new Blob([Buffer.alloc(128)], { type: _path.endsWith('.jpg') ? 'image/jpeg' : 'video/mp4' }) }; }, image: async () => 'saved-image' },
     ...overrides,
   });
-  vm.runInContext(podcastSource, context);
+  vm.runInContext(studioSource + sourceBetween('function previewImage(', 'function studioArtwork(') + podcastSource, context);
   context.podcastComposeFrame = async raw => { calls.push(['compose', raw]); return 'composed-image'; };
-  context.podcastProductReference = async product => { calls.push(['product-reference', product]); return new Blob(['selected-product'], { type: 'image/png' }); };
+  context.prepareStudioReference = async path => { calls.push(['scene-reference', path]); return new Blob(['approved-scene'], { type: 'image/png' }); };
+  context.withSceneReference = path => vm.runInContext(`STUDIO_TOPICS.find(topic => topic.id === 'denizcilik').reference = ${JSON.stringify(path)}`, context);
   return { context, calls, stages, sessions, input, config, sample, mp3 };
+}
+function stubPodcastImages(context, callback) {
+  context.MAI.generate = (prompt, _width, _height, signal) => callback(prompt, [], signal);
+  context.MAI.edit = callback;
 }
 
 test('podcast validates all periods, calendar dates, Other and optional bounded details', () => {
   const { context, input } = podcastHarness();
-  assert.match(context.SCREENS['podcast.product'].render(), /data-product="gofret"/);
+  assert.match(context.SCREENS['podcast.product'].render(), /data-topic="denizcilik"/);
   assert.match(context.SCREENS['podcast.other'].render(), /data-go="podcast.moment"/);
   for (const id of ['1960', '1970', '1980', '1990', '2000', '2010']) assert.equal(context.validatePodcastInput({ ...input, era: { id } }).era.start, Number(id));
   assert.equal(context.podcastDate('29.02.2004').start, 2004);
   assert.equal(context.podcastDate('23/04/2004').name, '23/04/2004');
   for (const date of ['1943', '2999', '29.02.2003', '31.04.2004', '1.1.2004', '2004-04-23']) assert.throws(() => context.podcastDate(date));
-  for (const id of ['school', 'family', 'work', 'travel']) assert.equal(context.validatePodcastInput({ ...input, moment: { id } }).moment.id, id);
+  for (const id of ['flight', 'port', 'work', 'travel']) assert.equal(context.validatePodcastInput({ ...input, moment: { id } }).moment.id, id);
   assert.equal(context.validatePodcastInput({ ...input, moment: { id: 'other', name: 'Yaz tatili' } }).moment.name, 'Yaz tatili');
   for (const memory of ['', '   ', undefined]) assert.equal(context.validatePodcastInput({ ...input, memory }).memory, '');
   for (const memory of ['Bir detay. İkinci detay.', 'İlk satır\nİkinci satır']) assert.equal(context.validatePodcastInput({ ...input, memory }).memory, memory);
   for (const memory of ['a'.repeat(241), 123]) assert.throws(() => context.validatePodcastInput({ ...input, memory }));
   assert.equal(context.validatePodcastInput({ ...input, memory: 'a'.repeat(240) }).memory.length, 240);
-  assert.equal(context.podcastDetailQuestion({ name: 'Okul çıkışı' }), '(An: Okul çıkışı) anın ile ilgili paylaşmak istediğin bir detay var mı?');
+  assert.equal(context.podcastDetailQuestion({ name: 'İlk uçuş' }), '(An: İlk uçuş) anın ile ilgili paylaşmak istediğin bir detay var mı?');
   assert.throws(() => context.validatePodcastInput({ ...input, moment: { id: 'other', name: 'a'.repeat(81) } }));
-  assert.throws(() => context.validatePodcastInput({ ...input, product: { id: 'unknown' } }));
+  assert.throws(() => context.validatePodcastInput({ ...input, topic: { id: 'gofret' } }), /enerji alanı/);
 });
 
 test('podcast generates without optional details and keeps personal context empty', async () => {
@@ -385,7 +410,7 @@ test('podcast generates without optional details and keeps personal context empt
   Object.assign(context.STATE.podcast, context.validatePodcastInput({ ...input, memory: '' }));
   assert.equal(context.SCREENS['podcast.gen'].guard(), null);
   assert.equal(context.SCREENS['podcast.memory'].title, 'Detay');
-  assert.match(context.SCREENS['podcast.memory'].render(), /An: Okul çıkışı/);
+  assert.match(context.SCREENS['podcast.memory'].render(), /An: Liman ziyareti/);
   const result = await context.API.podcast.generate({ ...input, memory: '' });
   assert.equal(result.scenes.length, 3);
   const story = calls.find(call => call[0] === 'story');
@@ -429,16 +454,17 @@ test('Time Travel animates the selected portrait while preparing the video', asy
   assert.deepEqual(transitions, ['podcast.result']);
 });
 
-test('both new nostalgia products enter the shared story and illustration generation', async () => {
-  for (const [id, name] of [['hanimeller', 'Hanımeller'], ['cokoprens', 'Çokoprens']]) {
+test('all four energy areas show their sector photo without making it a production reference', async () => {
+  for (const [id, name, file = id] of [['petrokimya', 'Petrokimya'], ['kara', 'Kara Ulaşımı', 'kara-ulasimi'], ['havacilik', 'Havacılık'], ['denizcilik', 'Denizcilik']]) {
     const { context, input, calls } = podcastHarness();
-    await context.API.podcast.generate({ ...input, product: { id } });
+    await context.API.podcast.generate({ ...input, topic: { id } });
     const story = calls.find(call => call[0] === 'story');
-    assert.equal(JSON.parse(story[2]).product.name, name);
-    const imagePrompt = calls.find(call => call[0] === 'edit')[1];
-    assert.ok(!imagePrompt.includes(name));
-    assert.ok(imagePrompt.includes('Reference 1'));
-    assert.match(context.SCREENS['podcast.product'].render(), new RegExp(`data-product="${id}"`));
+    assert.equal(JSON.parse(story[2]).topic.name, name);
+    const newspaper = calls.find(call => call[0] === 'image')[1];
+    assert.ok(newspaper.includes(`Selected energy field: ${name}`));
+    assert.doesNotMatch(newspaper, /Reference 1|snack|Ülker|Çikolata|assets\/previews/);
+    assert.match(context.SCREENS['podcast.product'].render(), new RegExp(`data-topic="${id}"[^>]*>\\s*<span class="podcast-preview"><img[^>]*src="assets/previews/${file}\\.webp"`));
+    assert.equal(calls.find(call => call[0] === 'scene-reference'), undefined);
   }
 });
 
@@ -519,11 +545,12 @@ test('podcast accepts real WebIQ sources and maps headlines only to returned saf
   const sources = context.podcastWebIQSources(webIQResponse());
   assert.equal(sources.length, 2);
   assert.equal(context.podcastWebIQFacts({ facts: [{ text: 'Kısa haber.', sourceIndex: 0 }] }, sources)[0].url, sources[0].url);
-  for (const broken of [{}, { webResults: [] }, { webResults: {} }, { webResults: [{ url: 'javascript:alert(1)', content: 'text' }] }, { webResults: [{ url: 'https://user:password@example.test', content: 'text' }] }, { webResults: [{ url: 'https://example.test' }] }]) {
+  for (const broken of [{}, { webResults: {} }, { webResults: [{ url: 'javascript:alert(1)', content: 'text' }] }, { webResults: [{ url: 'https://user:password@example.test', content: 'text' }] }, { webResults: [{ url: 'https://example.test' }] }]) {
     assert.throws(() => context.podcastWebIQSources(broken));
   }
   for (const sourceIndex of [-1, 2, '0']) assert.throws(() => context.podcastWebIQFacts({ facts: [{ text: 'Haber', sourceIndex }] }, sources));
-  assert.throws(() => context.podcastWebIQFacts({ facts: [] }, sources));
+  assert.equal(context.podcastWebIQSources({ webResults: [] }).length, 0);
+  assert.equal(context.podcastWebIQFacts({ facts: [] }, sources).length, 0);
   const adult = webIQResponse(); adult.webResults[0].isAdult = true;
   assert.equal(context.podcastWebIQSources(adult).length, 1);
 });
@@ -532,7 +559,8 @@ test('WebIQ uses the requested API parameters and handles missing keys, service 
   const { context, config, calls } = podcastHarness();
   const era = context.podcastDate('04.04.1992');
   const result = await context.podcastWebIQSearch(era);
-  assert.equal(result.query, '4 Nisan 1992 gazete manşetleri');
+  assert.match(result.query, /^4 Nisan 1992 Türkiye kültür sanat .*spor bilim teknoloji/);
+  assert.doesNotMatch(result.query, /gazete manşetleri/);
   const request = calls[0][2];
   assert.equal(request.method, 'POST');
   assert.equal(request.headers['x-apikey'], config.ai.webIQApiKey);
@@ -567,12 +595,12 @@ test('podcast uses sourced headlines directly before fiction, image and same-end
   const stages = [];
   const result = await context.API.podcast.generate(input, { onStage: index => { stages.push(index); if (index === 2) config.ai.speechVoice = 'en-US-AvaMultilingualNeural'; } });
   assert.deepEqual(stages, [0, 1, 2, 3, 4, 5, 6]);
-  assert.deepEqual(calls.map(call => call[0]), ['research', 'headlines', 'story', 'product-reference', 'edit', 'edit', 'edit', 'compose', 'compose', 'speech', 'speech', 'speech', 'video']);
+  assert.deepEqual(calls.map(call => call[0]), ['research', 'headlines', 'story', 'image', 'edit', 'edit', 'compose', 'compose', 'speech', 'speech', 'speech', 'video']);
   for (const call of calls.filter(call => call[0] === 'research')) {
     assert.equal(call[1], 'https://api.microsoft.ai/v3/search/web');
     assert.equal(call[2].headers['x-apikey'], config.ai.webIQApiKey);
     assert.ok(!Object.values(call[2].headers).includes(config.ai.apiKey));
-    assert.deepEqual(JSON.parse(call[2].body), { query: '2004 gazete manşetleri', maxResults: 10, language: 'tr', region: 'TR', safeSearch: 'off' });
+    assert.match(JSON.parse(call[2].body).query, /^2004 Türkiye kültür sanat/);
     assert.ok(!JSON.stringify(call[2]).includes(input.memory), 'Personal memory must not be sent to public web research');
   }
   const speech = calls.find(call => call[0] === 'speech');
@@ -582,26 +610,26 @@ test('podcast uses sourced headlines directly before fiction, image and same-end
   assert.ok(speech[2].body.includes(podcastVoice));
   assert.equal(result.voice, podcastVoice);
   assert.equal(result.image, 'composed-image');
+  const recording = calls.find(call => call[0] === 'video')[1];
+  assert.equal(recording.brand.partnerName, 'SOCAR Türkiye');
+  assert.ok(recording.scenes.every(scene => scene.image === 'generated-image'), 'The recorder must receive frames with no pre-applied signature');
   assert.match(result.scenes[0].text, /^Takvimler 2004/);
   assert.equal(result.scenes.length, 3);
   assert.deepEqual(Array.from(result.scenes, scene => scene.kind), ['context', 'memory', 'ending']);
   assert.equal(result.narration, result.scenes.map(scene => scene.text).join(' '));
+  const newspaper = calls.find(call => call[0] === 'image');
   const edits = calls.filter(call => call[0] === 'edit');
-  assert.equal(edits[0][2].length, 1);
-  assert.equal(await edits[0][2][0].text(), 'selected-product');
+  assert.deepEqual(newspaper.slice(2, 4), [896, 1120]);
   assert.equal(result.scenes[0].image, 'generated-image', 'Newspaper must not receive app-drawn typography or composition');
-  for (const edit of edits.slice(1)) {
-    assert.equal(edit[2].length, 2);
+  for (const edit of edits) {
+    assert.equal(edit[2].length, 1);
     assert.equal(await edit[2][0].text(), 'prepared-selfie');
-    assert.equal(await edit[2][1].text(), 'selected-product');
-    assert.match(edit[1], /Reference 2 is the selected snack image/);
+    assert.doesNotMatch(edit[1], /Reference 2|selected snack/);
   }
-  const productName = context.validatePodcastInput(input).product.name;
-  for (const edit of edits) assert.ok(!edit[1].includes(productName));
-  assert.match(edits[0][1], /Anılar Gazetesi/);
-  assert.ok(edits[0][1].includes(result.advertisementHeadline.replace(productName, 'atıştırmalık')));
+  assert.match(newspaper[1], /Anılar Gazetesi/);
+  assert.ok(newspaper[1].includes(result.featureHeadline));
   for (const fact of result.facts) {
-    assert.ok(edits[0][1].includes(fact.text));
+    assert.ok(newspaper[1].includes(fact.text));
     assert.ok(!result.narration.includes(fact.text));
   }
   assert.equal(result.video.type, 'video/mp4');
@@ -632,10 +660,10 @@ test('podcast starts all three image requests together and preserves scene order
   const { context, input, calls } = podcastHarness(), pending = [], states = [];
   let started;
   const ready = new Promise(resolve => { started = resolve; });
-  context.MAI.edit = (_prompt, _references, signal) => new Promise(resolve => {
+  stubPodcastImages(context, (_prompt, _references, signal) => new Promise(resolve => {
     pending.push({ resolve, signal });
     if (pending.length === 3) started();
-  });
+  }));
   context.podcastComposeFrame = async raw => `composed:${raw}`;
   const generation = context.API.podcast.generate(input, { onStep: (index, state) => { states[index] = state; } });
   await ready;
@@ -657,10 +685,10 @@ test('parallel image failure aborts siblings and waits for settlement without la
   const { context, input, calls, sessions } = podcastHarness(), pending = [], outputs = [], states = [];
   let started;
   const ready = new Promise(resolve => { started = resolve; });
-  context.MAI.edit = (_prompt, _references, signal) => new Promise((resolve, reject) => {
+  stubPodcastImages(context, (_prompt, _references, signal) => new Promise((resolve, reject) => {
     pending.push({ resolve, reject, signal });
     if (pending.length === 3) started();
-  });
+  }));
   const error = new Error('Image service rejected the scene');
   const generation = context.API.podcast.generate(input, {
     onStep: (index, state) => { states[index] = state; },
@@ -687,11 +715,11 @@ test('user cancellation aborts all three running image requests', async () => {
   const { context, input, calls, sessions } = podcastHarness(), controller = new AbortController(), signals = [];
   let started;
   const ready = new Promise(resolve => { started = resolve; });
-  context.MAI.edit = (_prompt, _references, signal) => new Promise((_resolve, reject) => {
+  stubPodcastImages(context, (_prompt, _references, signal) => new Promise((_resolve, reject) => {
     signals.push(signal);
     signal.addEventListener('abort', () => reject(signal.reason), { once: true });
     if (signals.length === 3) started();
-  });
+  }));
   const generation = context.API.podcast.generate(input, { signal: controller.signal });
   const rejection = assert.rejects(generation, { name: 'AbortError' });
   await ready;
@@ -705,10 +733,10 @@ test('user cancellation aborts all three running image requests', async () => {
 test('failed parallel podcast images retain the story, prior image and failed-step prompt without retries', async () => {
   const { context, input } = podcastHarness(), outputs = [];
   let edits = 0;
-  context.MAI.edit = async () => {
+  stubPodcastImages(context, async () => {
     if (++edits === 2) throw new Error('Image service rejected the scene');
     return 'first-generated-image';
-  };
+  });
   await assert.rejects(context.API.podcast.generate(input, {
     onOutput: (index, data) => { outputs[index] = { ...outputs[index], ...data }; },
   }), /rejected/);
@@ -770,13 +798,11 @@ test('parallel timeline steps show independent running, complete and failed stat
   assert.ok(!failed.includes('data-icon="loading"'));
 });
 
-test('podcast stops before fiction and images when WebIQ fails or returns no sources', async () => {
-  for (const response of [{}, { webResults: [] }]) {
-    const harness = podcastHarness();
-    harness.context.fetch = async () => ({ ok: true, json: async () => response });
-    await assert.rejects(harness.context.API.podcast.generate(harness.input), /WebIQ|kaynaklı/);
-    assert.equal(harness.calls.length, 0);
-  }
+test('podcast stops before fiction and images when WebIQ returns a malformed response', async () => {
+  const malformed = podcastHarness();
+  malformed.context.fetch = async () => ({ ok: true, json: async () => ({}) });
+  await assert.rejects(malformed.context.API.podcast.generate(malformed.input), /WebIQ/);
+  assert.equal(malformed.calls.length, 0);
   const harness = podcastHarness();
   harness.context.Chat.json = async (...args) => args[3]?.json_schema?.name === 'period_headlines'
     ? { facts: [{ text: 'Haber', sourceIndex: 0 }] } : { title: 'a'.repeat(81), scene: 'Anı', visualDirection: 'Art' };
@@ -784,16 +810,47 @@ test('podcast stops before fiction and images when WebIQ fails or returns no sou
   assert.deepEqual(harness.calls.map(call => call[0]), ['research']);
 });
 
-test('newspaper prompt preserves the chosen date and supplies only two news headlines and the product advertisement', () => {
+test('political search results never reach headline selection and a politics-only period uses a fictional newspaper', async () => {
+  const political = [
+    { title: 'Günün kültürü', url: 'https://news.example.test/arsiv', content: 'Cumhurbaşkanı seçime ilişkin açıklama yaptı.' },
+    { title: 'Etkinlik haberi', url: 'https://news.example.test/%73iyaset/etkinlik', content: 'Şehirde bir toplantı düzenlendi.' },
+    { title: 'CHP parti kongresi', url: 'https://news.example.test/haber', content: 'Bir toplantı düzenlendi.' },
+  ];
+  const culture = { title: 'Kürtçe film gösterimi', url: 'https://arts.example.test/sinema', content: 'Festivalde bir Kürtçe film gösterildi.' };
+  for (const safe of [[], [culture]]) {
+    const { context, input, calls } = podcastHarness();
+    const fetch = context.fetch;
+    context.fetch = async (...args) => args[0] === 'https://api.microsoft.ai/v3/search/web'
+      ? { ok: true, json: async () => ({ webResults: [...political, ...safe] }) } : fetch(...args);
+    const result = await context.API.podcast.generate(input);
+    const headlines = calls.find(call => call[0] === 'headlines');
+    const newspaper = calls.find(call => call[0] === 'image')[1];
+    if (safe.length) {
+      assert.deepEqual(JSON.parse(headlines[2]).sources, safe);
+      assert.equal(result.facts[0].url, culture.url);
+      assert.ok(newspaper.includes(culture.content));
+      assert.equal(context.podcastWebIQFacts({ facts: [{ text: 'CHP seçim sonuçlarını açıkladı.', sourceIndex: 0 }] }, safe).length, 0);
+    } else {
+      assert.equal(headlines, undefined);
+      assert.equal(result.facts.length, 0);
+      assert.match(newspaper, /There are no approved news headlines/);
+      assert.match(result.scenes[0].text, /anı hikâyemiz başlıyor/);
+    }
+    assert.doesNotMatch(newspaper, /Cumhurbaşkanı|parti kongresi/);
+    assert.equal(result.scenes.length, 3);
+  }
+});
+
+test('newspaper prompt preserves the chosen date, two sourced headlines and the fictional energy feature', () => {
   const { context, input } = podcastHarness();
   const values = context.validatePodcastInput({ ...input, era: { id: 'custom', name: '23.04.2004' } });
   const facts = [{ text: 'İlk doğrulanmış haber.' }, { text: 'İkinci doğrulanmış haber.' }, { text: 'Üçüncü haber gönderilmemeli.' }];
-  const prompt = context.podcastFramePrompt(0, { visualDirection: 'A period newspaper.' }, values, facts, 'Paylaşılan gofret, büyüyen mutluluk');
+  const prompt = context.podcastFramePrompt(0, { visualDirection: 'A period newspaper.' }, values, facts, 'Kıyıdaki Yolculuklar');
   assert.ok(prompt.includes('"23.04.2004"'));
   assert.ok(prompt.includes('"Anılar Gazetesi"'));
   assert.ok(prompt.includes(facts[0].text) && prompt.includes(facts[1].text));
   assert.ok(!prompt.includes(facts[2].text));
-  assert.ok(prompt.includes('Paylaşılan gofret, büyüyen mutluluk'));
+  assert.ok(prompt.includes('Kıyıdaki Yolculuklar'));
   assert.ok(!prompt.includes('added separately') && !prompt.includes('empty headline'));
   assert.match(prompt, /COMPLETE finished fictional newspaper/);
 });
@@ -802,11 +859,11 @@ test('memory photo prompts follow the selected period and personal memory withou
   const { context, input } = podcastHarness();
   const currentYear = new Date().getFullYear();
   for (const [era, moment, memory, visualDirection] of [
-    [{ id: 'custom', name: '1992' }, { id: 'school' }, 'Okul kapısında arkadaşlarımla gofretimi paylaşırdım', 'Friends at an iron school gate, modest coats and vintage schoolbags.'],
-    [{ id: '1990' }, { id: 'family' }, 'Aile ziyaretinde hep birlikte bisküvi yerdik', 'Family gathered in a traditional living room, sharing biscuits.'],
-    [{ id: '2000' }, { id: 'work' }, 'İlk iş günümde meslektaşlarımla atıştırmalığımı paylaştım', 'Colleagues in a period office, work clothes and a snack break.'],
-    [{ id: 'custom', name: '2004' }, { id: 'travel' }, 'Tren yolculuğunda yanımdaki arkadaşımın gofretinden bir parça aldım', 'Friends sharing a snack in a period train carriage.'],
-    [{ id: 'custom', name: '1995' }, { id: 'other', name: 'Üniversite mezuniyetim' }, 'Mezuniyet töreninde arkadaşlarımla atıştırmalık yedik', 'Graduates sharing a snack outside their university.'],
+    [{ id: 'custom', name: '1992' }, { id: 'flight' }, 'İlk uçuşumda pencereden bulutlara baktım', 'An airline terminal seen through period glazing.'],
+    [{ id: '1990' }, { id: 'port' }, 'Ailemle limandaki vapuru izledim', 'Family on a harbor promenade and a distant ferry.'],
+    [{ id: '2000' }, { id: 'work' }, 'İlk iş günümde malzeme sergisini gezdim', 'Colleagues viewing a public exhibition.'],
+    [{ id: 'custom', name: '2004' }, { id: 'travel' }, 'Tren yolculuğunda arkadaşım yanımdaydı', 'Friends overlooking the railway landscape.'],
+    [{ id: 'custom', name: '1995' }, { id: 'other', name: 'Üniversite mezuniyetim' }, 'Mezuniyet töreninde arkadaşlarımla kıyıda yürüdük', 'Graduates on a waterfront promenade.'],
   ]) {
     const values = context.validatePodcastInput({ ...input, era, moment, memory });
     const yearsAgo = currentYear - values.age.year;
@@ -820,8 +877,8 @@ test('memory photo prompts follow the selected period and personal memory withou
       assert.ok(prompt.includes(JSON.stringify(memory)));
       assert.ok(prompt.includes(JSON.stringify(entry.visualDirection)));
       assert.match(prompt, /fully preserving their recognizable facial identity and features/);
-      assert.match(prompt, /match the exact packaging, shape, and proportions of Reference 2/);
-      assert.match(prompt, /snack and its wrapper.*same.*warm analog color palette/);
+      assert.match(prompt, /Integrate the energy setting in the background/);
+      assert.doesNotMatch(prompt, /Reference 2|snack|wrapper/);
       if (index === 2) {
         assert.ok(prompt.includes(`Preceding memory description: ${JSON.stringify(visualDirection)}`));
         assert.match(prompt, /do not duplicate the previous pose/);
@@ -833,7 +890,7 @@ test('memory photo prompts follow the selected period and personal memory withou
 test('memory photo prompts handle this year and one year ago without forcing a younger present-day face', () => {
   const { context, input } = podcastHarness();
   const currentYear = new Date().getFullYear();
-  const entry = { text: input.memory, visualDirection: 'Friends sharing a snack.' };
+  const entry = { text: input.memory, visualDirection: 'Friends watching the ferry.' };
   for (const yearsAgo of [0, 1]) {
     const values = context.validatePodcastInput({ ...input, era: { id: 'custom', name: String(currentYear - yearsAgo) } });
     for (const index of [1, 2]) {
@@ -847,33 +904,33 @@ test('memory photo prompts handle this year and one year ago without forcing a y
   }
 });
 
-test('radio theater image prompts remove product names from generated copy and use snack references', () => {
-  const { context, input } = podcastHarness();
-  const values = context.validatePodcastInput(input);
-  const name = values.product.name;
-  const entry = { text: `O gün kahramanımız ${name} paylaştı.`, visualDirection: `Friends sharing ${name}.` };
-  for (const index of [0, 1, 2]) {
-    const prompt = context.podcastFramePrompt(index, entry, { ...values, memoryVisual: `Holding ${name}.` }, [], `${name} ile mutluluk`);
-    assert.ok(!prompt.includes(name));
-    assert.ok(prompt.includes('atıştırmalık'));
-    assert.match(prompt, index ? /Reference 2 is the selected snack image/ : /Reference 1 is the selected snack image/);
-    assert.ok(!prompt.includes(values.product.ingredientEn));
+test('an approved period scene is the first newspaper reference and second in the portraits', async () => {
+  const { context, input, calls } = podcastHarness();
+  context.withSceneReference('approved-harbor');
+  await context.API.podcast.generate(input);
+  assert.equal(calls.find(call => call[0] === 'image'), undefined);
+  const edits = calls.filter(call => call[0] === 'edit');
+  for (const [index, edit] of edits.entries()) {
+    const refs = await Promise.all(Array.from(edit[2], blob => blob.text()));
+    assert.deepEqual(refs, index ? ['prepared-selfie', 'approved-scene'] : ['approved-scene']);
+    assert.match(edit[1], index ? /Reference 2 is an approved non-person scene/ : /Reference 1 is an approved non-person scene/);
   }
 });
 
-test('missing advertisement or unavailable product reference stops before image generation and disposes recording', async () => {
+test('a missing feature title or unavailable approved scene stops before image generation', async () => {
   const missingCopy = podcastHarness();
   const copy = await missingCopy.context.Chat.json('', '');
-  delete copy.advertisementHeadline;
+  delete copy.featureHeadline;
   missingCopy.calls.length = 0;
   missingCopy.context.Chat.json = async (...args) => args[3]?.json_schema?.name === 'period_headlines' ? { facts: [{ text: 'Haber', sourceIndex: 0 }] } : copy;
-  await assert.rejects(missingCopy.context.API.podcast.generate(missingCopy.input), /Reklam manşeti/);
-  assert.equal(missingCopy.calls.some(call => call[0] === 'edit'), false);
+  await assert.rejects(missingCopy.context.API.podcast.generate(missingCopy.input), /Enerji köşesi başlığı/);
+  assert.equal(missingCopy.calls.some(call => ['image', 'edit'].includes(call[0])), false);
   assert.equal(missingCopy.sessions.every(session => session.disposed), true);
   const missingImage = podcastHarness();
-  missingImage.context.podcastProductReference = async () => { throw new Error('Ürün görseli yüklenemedi'); };
-  await assert.rejects(missingImage.context.API.podcast.generate(missingImage.input), /Ürün görseli/);
-  assert.equal(missingImage.calls.some(call => call[0] === 'edit'), false);
+  missingImage.context.withSceneReference('approved-harbor');
+  missingImage.context.prepareStudioReference = async () => { throw new Error('Sahne görseli yüklenemedi'); };
+  await assert.rejects(missingImage.context.API.podcast.generate(missingImage.input), /Sahne görseli/);
+  assert.equal(missingImage.calls.some(call => ['image', 'edit'].includes(call[0])), false);
   assert.equal(missingImage.sessions.every(session => session.disposed), true);
 });
 
@@ -995,7 +1052,7 @@ test('podcast accepts one encyclopedic headline without a strict verification pa
   assert.equal(result.facts.length, 1);
   assert.equal(result.facts[0].url, response.webResults[0].url);
   assert.equal(result.facts[0].text, 'Önemli bir kültür etkinliği düzenlendi.');
-  assert.ok(calls.find(call => call[0] === 'edit')[1].includes(result.facts[0].text));
+  assert.ok(calls.find(call => call[0] === 'image')[1].includes(result.facts[0].text));
   assert.equal(result.scenes.length, 3);
   assert.equal(result.video.type, 'video/mp4');
 });
@@ -1005,7 +1062,7 @@ test('podcast custom dates keep the selected year and cutoff in the single resea
   await context.API.podcast.generate({ ...input, era: { id: 'custom', name: '23.04.2004' } });
   const searches = calls.filter(call => call[0] === 'research');
   assert.equal(searches.length, 1);
-  assert.equal(JSON.parse(searches[0][2].body).query, '23 Nisan 2004 gazete manşetleri');
+  assert.match(JSON.parse(searches[0][2].body).query, /^23 Nisan 2004 Türkiye kültür sanat/);
   assert.equal(JSON.parse(calls.find(call => call[0] === 'headlines')[2]).before, '2004-04-23');
 });
 
@@ -1027,7 +1084,7 @@ test('podcast cancellation at every stage prevents later requests and successful
     const controller = new AbortController();
     await assert.rejects(context.API.podcast.generate(input, { signal: controller.signal, onStage: index => { if (index === cancelAt) controller.abort(); } }), /abort/i);
     assert.equal(calls.filter(call => call[0] === 'speech').length, cancelAt === 6 ? 3 : 0);
-    assert.equal(calls.filter(call => call[0] === 'edit').length, cancelAt <= 2 ? 0 : 3);
+    assert.equal(calls.filter(call => ['image', 'edit'].includes(call[0])).length, cancelAt <= 2 ? 0 : 3);
     assert.equal(sessions.every(session => session.disposed), true);
   }
 });
@@ -1045,7 +1102,7 @@ test('podcast Demo reads the saved video, rejects malformed metadata and honors 
   assert.equal(result.image, 'saved-image');
   assert.equal(result.narration, sample.narration);
   assert.equal(calls.length, 0);
-  sample.facts[0].url = 'javascript:bad';
+  sample.facts.push({ url: 'javascript:bad', text: 'Bir haber', title: 'Kaynak' });
   await assert.rejects(context.API.podcast.generate(input), /kaynak/);
   const controller = new AbortController();
   controller.abort();
@@ -1075,7 +1132,8 @@ test('current registered Demo loads matching narration without spoken visual con
   assert.equal(result.narration, result.scenes.map(scene => scene.text).join(' '));
   assert.equal(result.scene, result.scenes.slice(1).map(scene => scene.text).join(' '));
   assert.doesNotMatch(result.narration, /aynı (?:arkadaşlar|montlar|kıyafetler|merdiven boşluğunda)/iu);
-  assert.match(result.scenes[2].text, /küçük mutlulukların sıcaklığı/);
+  assert.match(result.scenes[2].text, /yolculuğun sesi ve ışığı/);
+  assert.doesNotMatch(result.narration, /gofret|çikolata|atıştırmalık/iu);
   assert.ok(result.sceneStartTimes[1] >= 8 && result.sceneStartTimes[1] <= 10);
   assert.ok(result.videoDuration - result.sceneStartTimes[1] >= 15 && result.videoDuration - result.sceneStartTimes[1] <= 20);
   for (const fact of result.facts) assert.ok(!result.narration.includes(fact.text));
@@ -1499,18 +1557,18 @@ test('podcast video players use managed media URLs and release them exactly once
   assert.deepEqual([paused, loaded, removed], [1, 1, 1]);
 });
 
-test('classic Laboratory still renders selected ingredients, moments and generation after replacing the third experience', () => {
+test('classic Materials Lab carries the chosen material and features into the use screen', () => {
   const context = vm.createContext({
     SCREENS: {}, API: { live: false }, tipsFor: () => [],
-    STATE: { lab: { baseId: 'base', flavorIds: ['flavor'], momentId: 'moment' } },
-    LAB_BASES: [{ id: 'base', name: 'Selected base' }], LAB_FLAVORS: [{ id: 'flavor', name: 'Selected flavor' }], LAB_MOMENTS: [{ id: 'moment', name: 'Moment', story: 'Story', icon: 'flask' }],
+    STATE: { lab: { materialId: 'pp', featureIds: ['modular'], useId: 'display' } },
+    LAB_MATERIALS: [{ id: 'pp', name: 'Polipropilen' }], LAB_FEATURES: [{ id: 'modular', name: 'Modüler yapı' }], LAB_USES: [{ id: 'display', name: 'Sergileme', story: 'Story', icon: 'flask' }],
     byId: (items, id) => items.find(item => item.id === id), esc: value => value, icon: () => '',
     genViewHTML: ({ stages }) => { assert.ok(stages.length > 0); return 'generation-screen'; },
   });
   vm.runInContext(sourceBetween('const labStages =', "SCREENS['lab.result']"), context);
-  assert.match(context.SCREENS['lab.moment'].render(), /Selected base/);
-  assert.match(context.SCREENS['lab.moment'].render(), /Selected flavor/);
-  assert.match(context.SCREENS['lab.moment'].render(), /data-moment="moment"/);
+  assert.match(context.SCREENS['lab.moment'].render(), /Polipropilen/);
+  assert.match(context.SCREENS['lab.moment'].render(), /Modüler yapı/);
+  assert.match(context.SCREENS['lab.moment'].render(), /data-moment="display"/);
   assert.equal(context.SCREENS['lab.gen'].render({}), 'generation-screen');
 });
 
@@ -1642,35 +1700,142 @@ test('settings reflect sound and busy state and report fullscreen failures expli
   assert.equal(element('[data-settings="mode"]').disabled, false);
 });
 
-test('shared photo prompts preserve the holding-and-pointing pose across styles and variations', () => {
-  const context = vm.createContext({});
-  vm.runInContext(sourceBetween('function buildPhotoPrompt(', 'async function packagingLogoReference('), context);
-  for (const id of ['adface', 'space', 'popart']) {
-    const prompt = context.buildPhotoPrompt({ id, prompt: 'Scene: {product} with {ingredient}.' }, 1, true);
-    assert.match(prompt, /exactly one hand holds a single product package/);
-    assert.match(prompt, /other hand points its index finger/);
-    assert.match(prompt, /fingers stay away from the logo and label/);
-    assert.match(prompt, /preserve its exact silhouette/);
-    assert.match(prompt, /Scene: snack with snack/);
-    assert.match(prompt, /keeping the same one-hand-holds, other-hand-points pose/);
-    assert.doesNotMatch(prompt, /\{product\}|\{ingredient\}/);
-    if (id === 'popart') assert.match(prompt, /pop-art comic character/);
-    else assert.match(prompt, /3D vinyl\/clay character figurine/);
-  }
+test('idle timeout and replacement discard a delayed modal opening and stop its countdown', () => {
+  const classes = new Set(), frames = [], countdowns = [], cleared = [], cancelled = [], actions = [];
+  const root = {
+    classList: { add: name => classes.add(name), remove: name => classes.delete(name) },
+  };
+  const context = vm.createContext({
+    $: selector => selector === '#modal-root' ? root : null,
+    CONFIG: { idle: { countdownSec: 1 } }, icon: () => '',
+    App: { home: () => actions.push('home') },
+    requestAnimationFrame: fn => frames.push(fn),
+    cancelAnimationFrame: id => cancelled.push(id),
+    setInterval: fn => countdowns.push(fn),
+    clearInterval: id => cleared.push(id),
+    setTimeout() {},
+  });
+  const { Modal, Idle } = vm.runInContext(
+    sourceBetween('const Modal =', 'function kvkkModal(') +
+    sourceBetween('const Idle =', '/* Kamera */') + '\n({ Modal, Idle });',
+    context,
+  );
+
+  Idle.warn();
+  countdowns[0]();
+  assert.equal(Idle.modal, null);
+  assert.equal(Modal.cur, null);
+  assert.equal(root.onclick, null);
+  assert.deepEqual(actions, ['home']);
+  frames[0]();
+  assert.equal(classes.has('is-open'), false);
+
+  Idle.warn();
+  const next = Modal.open({ title: 'New dialog' });
+  assert.equal(Idle.modal, null);
+  frames[1]();
+  assert.equal(classes.has('is-open'), false);
+  frames[2]();
+  assert.equal(Modal.cur, next);
+  assert.equal(classes.has('is-open'), true);
+  countdowns[1]();
+  assert.deepEqual(actions, ['home']);
+  assert.deepEqual(cleared, [1, 2]);
+  assert.deepEqual(cancelled, [1, 2]);
 });
 
-test('only the Coco Star snow globe uses a blue and green striped scarf matching the package', () => {
+test('all four SOCAR studio topics use their own scene and only an available reference', () => {
   const context = vm.createContext({});
-  vm.runInContext(sourceBetween('const THEMES =', '/* ---------- Lezzet laboratuvarı') +
-    sourceBetween('function buildPhotoPrompt(', 'async function packagingLogoReference('), context);
-  const [snowglobe, factory] = vm.runInContext("['snowglobe', 'factory'].map(id => THEMES.find(theme => theme.id === id))", context);
-  const cocoStar = { id: 'cocostar' };
-  const cocoPrompt = context.buildPhotoPrompt(snowglobe, 1, true, cocoStar);
-  assert.match(cocoPrompt, /knitted scarf with wide alternating bands of vivid blue and deep green, matching the Coco Star wrapper in reference image 2/);
-  assert.match(cocoPrompt, /without covering the face or package/);
-  assert.doesNotMatch(cocoPrompt, /plain knit scarf/);
-  assert.match(context.buildPhotoPrompt(snowglobe, 1, true, { id: 'gofret' }), /plain knit scarf/);
-  assert.doesNotMatch(context.buildPhotoPrompt(factory, 1, true, cocoStar), /knitted scarf/);
+  vm.runInContext(studioSource +
+    sourceBetween('function buildPhotoPrompt(', 'async function prepareStudioReference('), context);
+  const topics = vm.runInContext('STUDIO_TOPICS', context);
+  const theme = vm.runInContext("THEMES.find(theme => theme.id === 'blocky')", context);
+  assert.equal(topics.length, 4);
+  const keywords = [/polymer samples/, /logistics vehicle/, /SOCAR Aviation.*observation area/, /SOCAR Marine.*waterfront lookout/];
+  for (const [index, topic] of topics.entries()) {
+    const prompt = context.buildPhotoPrompt(theme, 0, false, topic);
+    assert.match(prompt, /4:5 vertical.*SOCAR Türkiye/);
+    assert.match(prompt, keywords[index]);
+    assert.match(prompt, /Reference image 1 is the only likeness reference/);
+    assert.match(prompt, /cuboid head.*stepped hair/);
+    assert.doesNotMatch(prompt, /Reference image 2|Coco Star|Ülker|snack/);
+  }
+  const prompt = context.buildPhotoPrompt(theme, 1, true, topics[2]);
+  assert.match(prompt, /Reference image 2 is an approved non-person scene reference/);
+  assert.match(prompt, /keep its defining outline.*instead of pixelating/);
+});
+
+test('exports use the original Microsoft lockup and preserve the layout alongside SOCAR', async () => {
+  const lines = [], logos = [], drawings = [];
+  const microsoft = 'assets/microsoft-lockup-white.svg';
+  const socar = 'assets/socar-lockup-dark.png';
+  let failMicrosoft = true;
+  const context = vm.createContext({
+    icon: () => '', COPILOT_TIPS: [],
+    cfont: (_weight, size) => `${size}px sans-serif`, FONT_T: 'sans-serif',
+    loadImage: async path => {
+      logos.push(path);
+      if (path === microsoft && failMicrosoft) throw new Error('offline fixture');
+      const [naturalWidth, naturalHeight] = path === microsoft ? [604, 129] : [2550, 777];
+      return { path, naturalWidth, naturalHeight };
+    },
+  });
+  vm.runInContext(
+    sourceBetween('const CONFIG =', '/* ---------- Ülker ürünleri') +
+    sourceBetween('const esc =', 'const clamp =') +
+    sourceBetween('function msLogo()', '\n\n/* =') +
+    sourceBetween('function ellipsize(', 'function spaced(') +
+    sourceBetween('const partnerLogos =', '/* Kayıtlı örnek fotoğraf') +
+    sourceBetween('const MobilePage =', '/* Tasarım incelemesi'),
+    context,
+  );
+  const mobile = vm.runInContext('MobilePage', context);
+  const defaultBrand = context.brandLockup();
+  assert.match(defaultBrand, /aria-label="Microsoft"/);
+  assert.match(defaultBrand, /<img class="ms-lockup" src="assets\/microsoft-lockup-white\.svg" alt="">/);
+  assert.doesNotMatch(defaultBrand, /partner-(?:word|logo)/);
+  const html = mobile.html(mobile.data('lab', ''));
+  assert.match(html, /üretilmiştir<\/footer>/);
+  const canvas = {
+    save() {}, restore() {}, fillRect() {},
+    drawImage: (image, ...rect) => drawings.push({ path: image.path, rect }),
+    createLinearGradient: () => ({ addColorStop() {} }),
+    measureText: text => ({ width: text.length * 10 }),
+    fillText: (text, x) => { if (text) lines.push([text, x]); },
+  };
+  await assert.rejects(context.drawBrandBand(canvas, 1080, 1350), /Microsoft logosu yüklenemedi/);
+  assert.deepEqual(drawings, [], 'An unavailable original must not fall back to font-rendered lettering');
+  failMicrosoft = false;
+  await context.drawBrandBand(canvas, 1080, 1350, { title: 'Demo' });
+  const [single] = drawings;
+  assert.equal(single.path, microsoft);
+  const [singleLeft, singleTop, singleWidth, singleHeight] = single.rect;
+  assert.equal(singleLeft + singleWidth, 1036);
+  assert.equal(singleWidth / singleHeight, 604 / 129);
+  assert.ok(singleTop + singleHeight < 1305);
+  assert.deepEqual(lines, [['Demo', 44], ['Microsoft AI ile üretildi', 1036]]);
+  lines.length = 0;
+  drawings.length = 0;
+  const brand = vm.runInContext('STUDIO_BRAND', context);
+  await context.drawBrandBand(canvas, 1080, 1350, { brand, title: 'Demo', sub: 'Petrokimya' });
+  assert.deepEqual(logos, [microsoft, microsoft, socar]);
+  assert.deepEqual(drawings.map(logo => logo.path), [socar, microsoft]);
+  const [left, top, width, height] = drawings[0].rect;
+  assert.equal(left + width, 1036);
+  assert.equal(top + height, 1274);
+  assert.equal(width / height, 2550 / 777);
+  const [msLeft, msTop, msWidth, msHeight] = drawings[1].rect;
+  assert.equal(msLeft + msWidth, left - 24);
+  assert.equal(msWidth / msHeight, 604 / 129);
+  assert.ok(msTop >= top && msTop < top + height / 2);
+  assert.deepEqual(lines, []);
+  const header = context.brandLockup('lg', brand);
+  assert.match(header, /aria-label="Microsoft ve SOCAR"/);
+  assert.match(header, /<img class="partner-lockup" src="assets\/socar-lockup-header\.png" alt="SOCAR">/);
+  assert.doesNotMatch(header, /socar-lockup-dark\.png/);
+  assert.doesNotMatch(header, /Türkiye/);
+  assert.match(mobile.html(mobile.data('photo', '')), /aria-label="Microsoft ve SOCAR"/);
+  assert.doesNotMatch(mobile.data('photo', '').caption, /Ülker/);
 });
 
 test('photo compositors omit left-hand captions and product thumbnails but retain the signature band', async () => {
@@ -1698,69 +1863,36 @@ test('photo compositors omit left-hand captions and product thumbnails but retai
   }
 });
 
-test('Demo camera previews a bundled reference without a webcam and only replaces it for the two Coco Star themes', async () => {
+test('Classic Studio Demo shows the selected theme at the pose step without opening the webcam', () => {
   const elements = Object.fromEntries(['video', '.cam-shot', '.cam-count', '.cam-flash'].map(selector => [selector, {}]));
-  const requests = [], transitions = [];
-  const custom = 'data:image/jpeg;base64,' + Buffer.from('synthetic preview').toString('base64');
-  let click, status = 200;
+  const transitions = [];
+  let click;
   const el = { dataset: {}, classList: { add() {} }, addEventListener: (_type, handler) => { click = handler; } };
   const context = vm.createContext({
-    AbortController, API: { live: false }, STATE: { photo: {} }, SCREENS: {},
+    API: { live: false }, STATE: { photo: { themeId: 'snowglobe', photo: 'stale-selection' } }, SCREENS: {},
     $: selector => elements[selector],
     Camera: { stream: null, start: () => assert.fail('Demo must not request webcam access'), stop() {} },
     Sound: { tap() {} },
-    fetch: async path => {
-      requests.push(path);
-      return { status, ok: status === 200, blob: async () => ({ type: 'image/jpeg' }) };
-    },
-    FileReader: class { readAsDataURL() { this.result = custom; this.onload(); } },
-    loadImage: async image => { assert.equal(image, custom); },
     App: { go: id => transitions.push({ id, photo: context.STATE.photo.photo }) },
   });
-  vm.runInContext(sampleSource, context);
-  const reference = vm.runInContext('SAMPLE_PHOTO_SOURCE', context);
+  vm.runInContext(studioSource, context);
+  const reference = 'samples/studio-themes/snowglobe.jpg';
   assert.ok(fs.statSync(path.join(__dirname, ...reference.split('/'))).isFile());
-  vm.runInContext(sourceBetween('const SavedSamples =', 'function photoDisplayProduct('), context);
-  vm.runInContext(sourceBetween('function demoPortrait()', '/* ---------- Fotoğraf temaları'), context);
   vm.runInContext(sourceBetween("function createCameraScreen(", "SCREENS['photo.gen'] ="), context);
-  const mount = (productId, themeId) => {
-    Object.assign(context.STATE.photo, { productId, themeId });
-    context.SCREENS['photo.camera'].mount(el, { alive: true, cleanup() {} });
-  };
   const press = act => click({ target: { closest: () => ({ dataset: { act } }) } });
-  const settle = () => new Promise(setImmediate);
-  mount('halley', 'snowglobe');
+  context.SCREENS['photo.camera'].mount(el, { alive: true, cleanup() {} });
   assert.equal(context.STATE.photo.photo, reference);
   assert.equal(elements['.cam-shot'].src, reference);
   assert.equal(el.dataset.state, 'review');
-  press('retake');
-  assert.equal(context.STATE.photo.photo, reference);
-  for (const theme of ['snowglobe', 'blocky']) {
-    mount('cocostar', theme);
-    press('start');
-    assert.equal(el.dataset.state, 'loading');
-    await settle();
-    assert.equal(el.dataset.state, 'review');
-    assert.equal(elements['.cam-shot'].src, custom);
-  }
-  assert.deepEqual(transitions, []);
   press('start');
-  assert.deepEqual(transitions, [{ id: 'photo.gen', photo: custom }]);
-  mount('cocostar', 'space');
-  assert.equal(elements['.cam-shot'].src, reference, 'Changing to another theme must not keep the custom photo');
-  assert.deepEqual(requests, ['samples/reference-cocostar.jpg', 'samples/reference-cocostar.jpg']);
-  status = 404;
-  mount('cocostar', 'blocky');
-  await settle();
-  assert.equal(el.dataset.state, 'review');
-  assert.equal(elements['.cam-shot'].src, reference);
+  assert.deepEqual(transitions, [{ id: 'photo.gen', photo: reference }]);
 });
 
 test('pose button ignores the document color theme and keeps the selected photo theme', () => {
   let click;
   const next = { disabled: true }, grid = { classList: { add() {} } }, transitions = [];
   const context = vm.createContext({
-    SCREENS: {}, STATE: { photo: { productId: 'cocostar' } },
+    SCREENS: {}, STATE: { photo: { topicId: 'petrokimya' } },
     $: selector => selector === '.theme-grid' ? grid : next,
     $$: () => [], Sound: { tap() {}, select() {} },
     App: { go: id => transitions.push(id) },
@@ -1980,8 +2112,8 @@ test('local connection defaults do not replace credentials already entered in th
   await assert.rejects(context.settings.save(settings), /Storage blocked/);
 });
 
-test('Demo returns saved gallery outputs and matching Lab copy without generating images or text', async () => {
-  const record = JSON.parse(fs.readFileSync(path.join(__dirname, 'samples', 'reference-photo', 'pack-cake.json'), 'utf8'));
+test('Demo returns saved gallery outputs and matching material concept copy without a model call', async () => {
+  const record = JSON.parse(fs.readFileSync(path.join(__dirname, 'samples', 'reference-photo', 'malzeme-modul.json'), 'utf8'));
   const paths = [];
   const context = vm.createContext({
     CONFIG: { ai: { mode: 'mock' }, mock: { speed: 0 } }, sleep: async () => {},
@@ -1999,68 +2131,289 @@ test('Demo returns saved gallery outputs and matching Lab copy without generatin
   vm.runInContext(sampleSource, context);
   vm.runInContext(sourceBetween('const LAB_COPY_LIMITS =', '/* ---------- Mock üreticiler'), context);
   vm.runInContext(sourceBetween('const SavedSamples =', 'function shareUrlFor(') + '\nglobalThis.api = API;', context);
-  for (const id of ['snowglobe', 'adface', 'blocky', 'factory', 'space', 'popart']) {
-    const result = await context.api.photo.generate({ photo: 'other input', product: {}, theme: { id }, variation: 3 }, { fast: true });
-    assert.equal(result.image, `saved:samples/photo-${id}.jpg`);
-  }
-  const concept = await context.api.lab.concept({ base: {}, flavors: [], moment: {} });
+  const result = await context.api.photo.generate({ photo: 'other input', topic: { id: 'denizcilik' }, theme: { id: 'popart' }, variation: 3 }, { fast: true });
+  assert.equal(result.image, 'saved:samples/photo-socar-blocky.jpg');
+  const concept = await context.api.lab.concept({});
   assert.equal(concept.name, record.concept.name);
   assert.equal(concept.slogan, record.concept.slogan);
-  assert.equal(await context.api.lab.packaging(concept, { fast: true }), 'saved:samples/reference-photo/pack-cake.jpg');
-  assert.ok(paths.includes('samples/reference-photo/pack-cake.json'));
+  assert.equal(await context.api.lab.design(concept, { fast: true }), 'saved:samples/reference-photo/malzeme-modul.jpg');
+  assert.ok(paths.includes('samples/reference-photo/malzeme-modul.json'));
   context.fetch = async () => ({ ok: false, status: 404 });
   await assert.rejects(context.api.photo.generate({ theme: { id: 'snowglobe' } }, { fast: true }), /Kayıtlı örnek yüklenemedi/);
   context.fetch = async () => ({ ok: true, blob: async () => ({ type: 'text/html' }) });
   await assert.rejects(context.api.photo.generate({ theme: { id: 'snowglobe' } }, { fast: true }), /bir görsel değil/);
   context.CONFIG.ai.mode = 'live';
-  await assert.rejects(context.api.lab.packaging(concept), /Foundry endpoint/);
+  await assert.rejects(context.api.lab.design(concept), /Foundry endpoint/);
 });
 
-test('only the two Coco Star demos use optional JPEGs, with matching links and per-file fallback', async () => {
-  const baseURI = 'https://kiosk.example.test/demo/';
-  const paths = [], winter = 'samples/photo-cocostar-snowglobe.jpg', blocky = 'samples/photo-cocostar-blocky.jpg';
-  const status = new Map([[winter, 200], [blocky, 200]]);
+test('Classic Studio uses the same selected theme for a Demo result, its download, and its QR', async () => {
+  const requests = [];
   const context = vm.createContext({
-    URL, document: { baseURI }, CONFIG: { ai: { mode: 'mock', photoSize: { w: 896, h: 1120 } } },
+    URL, document: { baseURI: 'https://example.test/event/' },
+    CONFIG: { ai: { mode: 'mock' } },
     fetch: async path => {
-      paths.push(path);
-      const code = status.get(path) ?? 200;
-      return { status: code, ok: code === 200, blob: async () => ({ path, type: 'image/jpeg' }) };
+      requests.push(path);
+      return { ok: true, blob: async () => ({ path, type: 'image/jpeg' }) };
     },
     FileReader: class { readAsDataURL(blob) { this.result = 'saved:' + blob.path; this.onload(); } },
-    loadImage: async () => {},
-    resizeDataUrl: async input => input, dataUrlToBlob: () => ({ size: 1 }),
-    buildPhotoPrompt: () => 'live prompt', MAI: { edit: async () => 'live-image' },
-    composePhoto: async image => 'composed:' + image,
+    MAI: { edit: () => assert.fail('No model call for a saved theme') },
   });
-  vm.runInContext(sampleSource, context);
-  vm.runInContext(sourceBetween('const SavedSamples =', 'function shareUrlFor(') +
-    '\nglobalThis.api = API; globalThis.samples = SavedSamples;', context);
-  const generate = (id, theme) => context.api.photo.generate({ photo: 'fixture-portrait', product: { id }, theme: { id: theme } }, { fast: true });
-  const check = async (id, theme, expectedRequests) => {
-    paths.length = 0;
-    const { image, demoOverrideProductId } = await generate(id, theme);
-    const file = expectedRequests.at(-1), url = new URL(file, baseURI).href;
-    assert.deepEqual(paths, expectedRequests);
-    assert.equal(image, 'saved:' + file);
-    assert.equal(context.samples.download('photo', theme, demoOverrideProductId), url);
-    const share = await context.api.share.publish('photo', image, { theme, demoOverrideProductId });
-    assert.equal(share.url, url);
-    assert.equal(share.demo, true);
+  vm.runInContext(studioSource + sampleSource +
+    sourceBetween('const SavedSamples =', 'function shareUrlFor(') + '\nglobalThis.api = API; globalThis.samples = SavedSamples;', context);
+  const themes = vm.runInContext('THEMES', context);
+  const files = new Set();
+  for (const theme of themes) {
+    const result = await context.api.photo.generate({ theme, topic: { id: 'havacilik' } }, { matchPreview: true, fast: true });
+    const file = `samples/studio-themes/${theme.id}.jpg`;
+    assert.equal(result.image, 'saved:' + file);
+    assert.equal(requests.at(-1), file);
+    const bytes = fs.readFileSync(path.join(__dirname, ...file.split('/')));
+    assert.deepEqual([...bytes.subarray(0, 2)], [0xff, 0xd8]);
+    files.add(createHash('sha256').update(bytes).digest('hex'));
+    const qr = await context.api.share.publish('photo', result.image, { demoThemeId: theme.id });
+    assert.equal(qr.url, 'https://example.test/event/' + file);
+    assert.equal(qr.url, context.samples.download('photo', theme.id));
+    assert.equal(qr.demo, true);
+  }
+  assert.equal(files.size, themes.length);
+  await assert.rejects(context.api.photo.generate({ theme: { id: 'constructor' } }, { matchPreview: true, fast: true }), /tema seç/);
+  await assert.rejects(context.api.share.publish('photo', '', { demoThemeId: '../reference' }), /tema için kayıtlı örnek/);
+  assert.equal(requests.length, themes.length);
+});
+
+test('Studio edits keep selfie first and distinguish bottle, city and sector references', async () => {
+  const edits = [], compositions = [], drawings = [], warnings = [];
+  const bottleRef = 'assets/studio-pet-bottle.svg';
+  const bakuRef = 'assets/studio-baku-reference.jpg';
+  const materialBakuRef = 'assets/studio-baku-material-reference.jpg';
+  const productionRef = 'assets/studio-materials-production-reference.jpg';
+  const futureBakuRef = 'assets/studio-baku-future-reference.jpg';
+  const images = {
+    [bottleRef]: ['clear-bottle', 576, 896],
+    [bakuRef]: ['baku-landscape', 626, 587],
+    [materialBakuRef]: ['baku-material', 384, 478],
+    [productionRef]: ['materials-hall', 461, 688],
+    [futureBakuRef]: ['baku-future', 512, 518],
+    'approved-scene': ['landscape', 800, 300],
   };
-  await check('cocostar', 'snowglobe', [winter]);
-  await check('cocostar', 'blocky', [blocky]);
-  await check('biskrem', 'blocky', ['samples/photo-blocky.jpg']);
-  await check('halley', 'snowglobe', ['samples/photo-snowglobe.jpg']);
-  await check('cocostar', 'space', ['samples/photo-space.jpg']);
-  status.set(blocky, 404);
-  await check('cocostar', 'blocky', [blocky, 'samples/photo-blocky.jpg']);
-  status.set(winter, 500);
-  await assert.rejects(generate('cocostar', 'snowglobe'), /HTTP 500.*photo-cocostar-snowglobe\.jpg/);
-  context.CONFIG.ai.mode = 'live';
-  paths.length = 0;
-  assert.equal((await generate('cocostar', 'snowglobe')).image, 'composed:live-image');
-  assert.deepEqual(paths, []);
+  let missingRef;
+  const context = vm.createContext({
+    console: { warn: (...messages) => warnings.push(messages) },
+    CONFIG: { ai: { mode: 'live', photoSize: { w: 896, h: 1120 } } },
+    resizeDataUrl: async (input, w, h) => { assert.equal(input, 'fixture-portrait'); assert.deepEqual([w, h], [896, 1120]); return 'selfie'; },
+    dataUrlToBlob: value => new Blob([value]),
+    loadImage: async src => {
+      if (src === missingRef) throw new Error('Test asset unavailable');
+      assert.ok(images[src], `Unexpected image reference: ${src}`);
+      const [pixels, naturalWidth, naturalHeight] = images[src];
+      return { pixels, naturalWidth, naturalHeight };
+    },
+    makeCanvas: (w, h) => {
+      assert.deepEqual([w, h], [1024, 1024]);
+      let pixels;
+      return {
+        getContext: () => ({ fillRect() {}, drawImage: (image, ...rect) => {
+          drawings.push(rect);
+          pixels = image.pixels;
+        } }),
+        toDataURL: () => pixels,
+      };
+    },
+    MAI: { edit: async (prompt, refs) => {
+      edits.push({ prompt, refs: await Promise.all(Array.from(refs, blob => blob.text())) });
+      return 'live-image';
+    } },
+    composePhoto: async (raw, brand) => { compositions.push([raw, brand.partnerName]); return 'signed-photo'; },
+  });
+  vm.runInContext(studioSource +
+    sourceBetween('function buildPhotoPrompt(', 'async function packagingLogoReference(') +
+    sourceBetween('const SavedSamples =', 'function shareUrlFor(') + '\nglobalThis.api = API;', context);
+  const [topic, theme] = vm.runInContext("[STUDIO_TOPICS.find(item => item.id === 'havacilik'), THEMES[0]]", context);
+  for (const reference of [undefined, 'approved-scene']) {
+    const result = await context.api.photo.generate({ photo: 'fixture-portrait', topic: { ...topic, reference }, theme }, { fast: true });
+    assert.equal(result.image, 'signed-photo');
+    const request = edits.at(-1);
+    assert.deepEqual(request.refs, reference ? ['selfie', 'landscape'] : ['selfie']);
+    assert.equal(request.prompt.includes('Reference image 2'), Boolean(reference));
+  }
+  assert.deepEqual(drawings, [[112, 362, 800, 300]]);
+  assert.deepEqual(compositions, [['live-image', 'SOCAR Türkiye'], ['live-image', 'SOCAR Türkiye']]);
+  const portraits = {
+    kara: {
+      action: /unfolded paper map by its lower corners with both hands/,
+      adface: /coastal boulevard curve.*unmarked freight trucks/,
+      factory: /voxel logistics show hall.*stationary unmarked freight truck/,
+      space: /future Baku waterfront.*coastal logistics lane/,
+      popart: /text-free advertising poster around the map: a single amber route line/,
+      snowglobe: /snowy coastal road overlook.*curving boulevard/,
+    },
+    havacilik: {
+      action: /palm-sized model airplane supported from below by one open palm.*Tilt its nose gently upward/,
+      adface: /public aviation exhibition terrace overlooking Baku Bay.*distant aircraft silhouette/,
+      factory: /voxel-style aircraft design exhibition hangar.*parked unmarked exhibition aircraft/,
+      space: /public aviation viewing terrace.*fictional passenger aircraft/,
+      popart: /text-free aviation poster.*gold takeoff arcs/,
+      snowglobe: /winter aviation exhibition deck.*aircraft silhouette/,
+    },
+    denizcilik: {
+      action: /twin-barrel binoculars in one hand at eye level.*barrels stay horizontal, parallel to the distant waterline.*never down or at the camera/,
+      adface: /public observation deck in Baku.*distant ship on the right/,
+      factory: /voxel maritime design hall.*stationary port cranes/,
+      space: /future Baku harbor with planted pier terraces.*small passenger ferry/,
+      popart: /text-free maritime advertising poster.*horizontal harbor line/,
+      snowglobe: /snowy public harbor deck.*distant ship on the horizon/,
+    },
+  };
+  const themes = vm.runInContext("THEMES.filter(item => item.id !== 'blocky')", context);
+  for (const topic of vm.runInContext('STUDIO_TOPICS.slice(1)', context)) {
+    for (const theme of themes) {
+      await context.api.photo.generate({ photo: 'fixture-portrait', topic, theme, variation: 1 }, { matchPreview: true });
+      const { prompt, refs } = edits.at(-1);
+      const skyline = { adface: 'baku-landscape', space: 'baku-future' }[theme.id];
+      assert.deepEqual(refs, skyline ? ['selfie', skyline] : ['selfie']);
+      assert.match(prompt, /Reference image 1 is the only likeness reference/);
+      assert.match(prompt, portraits[topic.id].action, `${topic.id} ${theme.id}: held object and pose`);
+      assert.match(prompt, portraits[topic.id][theme.id], `${topic.id} ${theme.id}: setting`);
+      assert.match(prompt, /Variation 1:.*preserving the framing, pose, setting and lighting/);
+      assert.doesNotMatch(prompt, /Do not force a holding|secondary detail|Product context:|bottle design only|undefined/);
+      if (skyline) {
+        assert.match(prompt, /Reference image 2 is a person-free scene reference for Baku, Azerbaijan/);
+        assert.doesNotMatch(prompt, /not a named or identifiable real site/);
+      }
+      if (topic.id === 'denizcilik') {
+        assert.match(prompt, /Variation 1:.*Keep the binoculars at eye level, with the barrels horizontal and the gaze aimed out toward the horizon/);
+      }
+    }
+  }
+  const petrokimya = vm.runInContext('STUDIO_TOPICS[0]', context);
+  const factory = vm.runInContext("THEMES.find(theme => theme.id === 'factory')", context);
+  const winter = vm.runInContext("THEMES.find(theme => theme.id === 'snowglobe')", context);
+  const bottleTopic = { ...petrokimya, portraitByTheme: null };
+  const bottleDrawStart = drawings.length;
+  for (const [variation, reference] of [[0, undefined], [2, undefined], [0, 'approved-scene']]) {
+    await context.api.photo.generate({ photo: 'fixture-portrait', topic: { ...bottleTopic, reference }, theme: winter, variation }, { matchPreview: true });
+    const { prompt, refs } = edits.at(-1);
+    assert.deepEqual(refs, reference ? ['selfie', 'clear-bottle', 'landscape'] : ['selfie', 'clear-bottle']);
+    assert.match(prompt, /holds one empty, transparent, unbranded PET bottle with a turquoise screw cap/);
+    assert.match(prompt, /one hand naturally gripping.*holding the bottle upright at chest level/);
+    assert.match(prompt, /Do not include sample pouches, bags, loose pellets, or powder as props/);
+    assert.match(prompt, /never put it on a table, in the background, or floating/);
+    assert.match(prompt, /Reference image 2 is the bottle design only/);
+    assert.match(prompt, /snowy birch grove.*amber lantern/);
+    assert.doesNotMatch(prompt, /Do not force a holding|secondary detail|Reference image 2 is an approved non-person scene/);
+    assert.equal(prompt.includes('Reference image 3 is an approved non-person scene reference'), Boolean(reference));
+    if (variation) assert.match(prompt, /bottle must still be visibly held at chest level/);
+  }
+  assert.deepEqual(drawings.slice(bottleDrawStart), [[224, 64, 576, 896], [224, 64, 576, 896], [224, 64, 576, 896], [112, 362, 800, 300]]);
+  const cinematic = vm.runInContext("THEMES.find(theme => theme.id === 'adface')", context);
+  const future = vm.runInContext("THEMES.find(theme => theme.id === 'space')", context);
+  const poster = vm.runInContext("THEMES.find(theme => theme.id === 'popart')", context);
+  for (const [theme, ref, rect, scene, prop] of [
+    [cinematic, materialBakuRef, [320, 273, 384, 478], /public exhibition terrace above Baku Bay.*Flame Towers visible on the right/, /molecule model/],
+    [factory, productionRef, [281, 168, 461, 688], /voxel-style materials production hall with tall sunlit windows.*transparent polymer film sheet.*Stack clear sample plates/, /molecule model/],
+    [future, futureBakuRef, [256, 253, 512, 518], /future Baku on the Caspian Sea.*planted terraces.*elevated passenger train.*three existing Flame Towers/, /swatch of clear polymer film/],
+  ]) {
+    const request = { photo: 'fixture-portrait', topic: { ...petrokimya, reference: 'approved-scene' }, theme, variation: 1 };
+    await context.api.photo.generate(request, { matchPreview: true });
+    const { refs, prompt } = edits.at(-1);
+    assert.deepEqual(refs, ['selfie', images[ref][0], 'landscape']);
+    assert.deepEqual(drawings.at(-2), rect);
+    assert.match(prompt, /Reference image 1 is the only likeness reference/);
+    assert.match(prompt, /Reference image 2 is a person-free scene reference/);
+    assert.match(prompt, /Reference image 3 is an approved non-person sector reference/);
+    assert.match(prompt, /white lab coat.*magnifying glass/);
+    assert.match(prompt, prop);
+    assert.match(prompt, scene);
+    assert.doesNotMatch(prompt, /bottle design only|Do not force a holding|Product context:|undefined/);
+    if (theme === factory) {
+      assert.match(prompt, /Variation 1:.*keep the same coat, magnifying glass, molecule model, and sunlit production hall/);
+      assert.doesNotMatch(prompt, /Baku|Bakü|Flame Towers/);
+    }
+    if (theme === future) {
+      assert.match(prompt, /Reference image 2 is a person-free scene reference for Baku, Azerbaijan/);
+      assert.match(prompt, /Variation 1:.*same future Baku skyline and rail line/);
+      assert.doesNotMatch(prompt, /molecule model|at blue hour/);
+    }
+
+    missingRef = ref;
+    await context.api.photo.generate(request, { matchPreview: true });
+    assert.deepEqual(edits.at(-1).refs, ['selfie', 'landscape']);
+    assert.match(edits.at(-1).prompt, scene);
+    assert.match(edits.at(-1).prompt, /Reference image 2 is an approved non-person scene reference/);
+    assert.doesNotMatch(edits.at(-1).prompt, /is a person-free scene reference|Reference image 3/);
+  }
+  assert.equal(warnings.length, 3);
+  await context.api.photo.generate({ photo: 'fixture-portrait', topic: petrokimya, theme: poster, variation: 2 }, { matchPreview: true });
+  const posterEdit = edits.at(-1);
+  assert.deepEqual(posterEdit.refs, ['selfie']);
+  assert.match(posterEdit.prompt, /Reference image 1 is the only likeness reference/);
+  assert.match(posterEdit.prompt, /clear, gently curved polymer film swatch.*holds a magnifying glass/);
+  assert.match(posterEdit.prompt, /text-free advertising poster.*coral and amber graphic shapes.*halftone texture/);
+  assert.match(posterEdit.prompt, /Variation 2:.*keep.*clear film swatch.*text-free campaign poster layout/);
+  assert.doesNotMatch(posterEdit.prompt, /Flame Towers|bottle design only|Reference image 2/);
+  await context.api.photo.generate({ photo: 'fixture-portrait', topic: petrokimya, theme: winter, variation: 1 }, { matchPreview: true });
+  const winterEdit = edits.at(-1);
+  assert.deepEqual(winterEdit.refs, ['selfie']);
+  assert.match(winterEdit.prompt, /Reference image 1 is the only likeness reference/);
+  assert.match(winterEdit.prompt, /off-white winter coat, a navy knitted scarf, and dark gloves.*magnifying glass at chest height.*molecule model made of transparent cubes/);
+  assert.match(winterEdit.prompt, /snowy public overlook above Baku Bay.*Flame Towers visible on the right.*amber sunset highlights/);
+  assert.match(winterEdit.prompt, /Variation 1:.*keep.*clear molecule model, and snowy Baku waterfront/);
+  assert.doesNotMatch(winterEdit.prompt, /not a named or identifiable real site|bottle design only|snowy birch grove|Reference image 2/);
+  const editCount = edits.length;
+  missingRef = bottleRef;
+  await assert.rejects(context.api.photo.generate({ photo: 'fixture-portrait', topic: bottleTopic, theme: winter }, { matchPreview: true }), /PET şişe referansı hazırlanamadı/);
+  assert.equal(edits.length, editCount, 'Do not call the model with a missing bottle reference');
+});
+
+test('Classic Blok Dünyası uses the selected sector object without sending the PET bottle', async () => {
+  const prompts = [], selfie = new Blob(['fixture portrait'], { type: 'image/jpeg' });
+  const context = vm.createContext({
+    CONFIG: { ai: { mode: 'live', photoSize: { w: 896, h: 1120 } } },
+    resizeDataUrl: async input => {
+      assert.equal(input, 'fixture');
+      return 'fixture';
+    },
+    dataUrlToBlob: () => selfie,
+    loadImage: () => assert.fail('No extra reference is configured for this portrait'),
+    MAI: { edit: async (prompt, refs) => {
+      assert.deepEqual(Array.from(refs), [selfie]);
+      prompts.push(prompt);
+      return 'fixture image';
+    } },
+    composePhoto: async image => image,
+  });
+  vm.runInContext(studioSource +
+    sourceBetween('function buildPhotoPrompt(', 'async function packagingLogoReference(') +
+    sourceBetween('const SavedSamples =', 'function shareUrlFor(') + '\nglobalThis.api = API;', context);
+  const theme = vm.runInContext("THEMES.find(item => item.id === 'blocky')", context);
+  const poses = {
+    petrokimya: /magnifying glass by its handle in one hand.*model in the other.*ivory cubes joined by thin charcoal rods.*chest height.*looks at the model through the clear lens.*no bottle.*liquid-filled container, or flame/,
+    kara: /holds one unfolded paper map with both hands.*contrasting winding route line/,
+    havacilik: /presents one small, handheld voxel model airplane.*open palm raised above shoulder height.*visible hand contact/,
+    denizcilik: /holds compact twin-barrel voxel binoculars in one hand at eye level.*both barrels run horizontally, parallel to the distant waterline.*never tilt the lenses downward or toward the camera/i,
+  };
+  const compositions = {
+    petrokimya: /waist up behind an exhibition lab bench.*bright voxel materials laboratory with tall windows.*Warm sunlight from the right/,
+    kara: /head to knees on the left side.*both eyes remain visible above the map.*cinematic sunset over a divided coastal highway.*Leave the right half open to the road/,
+    havacilik: /model beside the head, not across the face.*cinematic sunset at a fictional voxel airport.*control tower on the left.*unmarked passenger jet in the distance on the right/,
+    denizcilik: /near eye, profile, and both level barrels remain readable.*cinematic sunset over a fictional voxel harbor.*unmarked cargo ship on the right.*amber reflection.*deep blue water/,
+  };
+  for (const topic of vm.runInContext('STUDIO_TOPICS', context)) {
+    await context.api.photo.generate({ photo: 'fixture', topic, theme, variation: 1 }, { matchPreview: true });
+    const prompt = prompts.at(-1);
+    assert.match(prompt, poses[topic.id]);
+    assert.match(prompt, /whole head, both hands and the complete prop shapes visible/);
+    assert.match(prompt, /same props, holding action, setting, palette and lighting/);
+    assert.match(prompt, compositions[topic.id]);
+    assert.match(prompt, /Sculpt the selfie’s distinctive brows, eyes, nose, jaw, and hairstyle into dimensional voxel forms/);
+    assert.match(prompt, /Preserve the specified crop and placement within the frame/);
+    assert.doesNotMatch(prompt, /outdoor voxel valley/);
+    assert.doesNotMatch(prompt, /Product context:|Reference image 2|PET bottle|Do not force a holding/);
+    for (const [id, pose] of Object.entries(poses)) if (id !== topic.id) assert.doesNotMatch(prompt, pose);
+    if (topic.id === 'denizcilik') {
+      assert.match(prompt, /Variation 1:.*Keep the binoculars at eye level, with the barrels horizontal and the gaze aimed out toward the horizon/);
+    }
+  }
 });
 
 function photoSharingHarness() {
@@ -2327,11 +2680,11 @@ test('sharing uses saved Demo files, keeps video sharing and requires consent fo
   vm.runInContext(sourceBetween('const SavedSamples =', 'function shareUrlFor(') + '\nglobalThis.api = API;', context);
   for (const theme of ['snowglobe', 'popart']) {
     const result = await context.api.share.publish('photo', '', { theme });
-    assert.equal(result.url, `https://example.test/mai-kiosk/samples/photo-${theme}.jpg`);
+    assert.equal(result.url, 'https://example.test/mai-kiosk/samples/photo-socar-blocky.jpg');
     assert.equal(result.demo, true);
   }
-  assert.equal((await context.api.share.publish('lab', '')).url, 'https://example.test/mai-kiosk/samples/reference-photo/pack-cake.jpg');
-  assert.equal((await context.api.share.publish('podcast', '')).url, 'https://example.test/mai-kiosk/samples/podcast/radio-theater.mp4');
+  assert.equal((await context.api.share.publish('lab', '')).url, 'https://example.test/mai-kiosk/samples/reference-photo/malzeme-modul.jpg');
+  assert.equal((await context.api.share.publish('podcast', '')).url, 'https://example.test/mai-kiosk/samples/podcast/enerji-anisi.mp4');
   context.CONFIG.ai.mode = 'live';
   await assert.rejects(context.api.share.publish('photo', ''), /yüklemeyi onayla/);
   context.CONFIG.ai.shareUploadUrl = 'https://example.test/share';
@@ -2347,7 +2700,7 @@ test('sharing uses saved Demo files, keeps video sharing and requires consent fo
 });
 
 test('the compact result reveals the saved video QR without a photo-upload action', async () => {
-  const url = 'https://kiosk.example.test/samples/podcast/radio-theater.mp4';
+  const url = 'https://kiosk.example.test/samples/podcast/enerji-anisi.mp4';
   const qrBox = { hidden: true }, link = { hidden: true }, status = {};
   const context = vm.createContext({
     API: { live: false, share: { publish: async () => ({ url, demo: true }) } },
@@ -2416,26 +2769,26 @@ test('GPT Lab requests use the OpenAI v1 endpoint and strict structured output; 
 });
 
 test('Lab copy validates character and word limits instead of truncating or using mock text', async () => {
-  const good = { name: 'Fıstıra', slogan: 'Molana çıtır ışıltı.', story: 'Fıstık ve karamel, çıtır gofrette buluşur.', visualDirection: 'Green and gold packaging on a warm neutral podium.' };
+  const good = { name: 'Modüla', slogan: 'Düzenini sen kur.', story: 'Düzenleyicinin bölmeleri bir araya gelir.', visualDirection: 'Matte teal trays on a neutral podium.' };
   let response = good, calls = 0, instructions, choices;
   const context = vm.createContext({
-    CONFIG: { ai: { labDeployment: 'gpt-5.4-mini' }, event: { productBrand: 'Brand' } },
+    CONFIG: { ai: { labDeployment: 'gpt-5.4-mini' } },
+    STUDIO_BRAND: { partnerName: 'SOCAR Türkiye' },
     Chat: { json: async (system, input) => { calls++; instructions = system; choices = JSON.parse(input); return response; } },
-    mockConcept: () => ({ name: 'mock-name', slogan: 'mock-slogan', baseEn: 'wafer', flavorEn: 'pistachio' }),
   });
   vm.runInContext(sourceBetween('const LAB_COPY_LIMITS =', '/* ---------- Mock üreticiler'), context);
   const lab = sourceBetween('  lab: {\n    async concept', '  share: {');
   vm.runInContext(`globalThis.API = { get live() { return true; }, ${lab} };`, context);
-  const picks = { base: { name: 'Gofret' }, flavors: [{ name: 'Antep Fıstığı' }], moment: { name: 'Mola' } };
+  const picks = { material: { name: 'Polipropilen (PP)', en: 'polypropylene' }, features: [{ name: 'Mat yüzey', en: 'matte finish', color: '#ccc' }], use: { name: 'Düzenleme', en: 'an organizer' } };
   assert.equal((await context.API.lab.concept(picks)).name, good.name);
   assert.equal(choices.rdNote, '');
-  const note = 'Ambalajda "sade" bir görünüm olsun.\nFıstık tadı öne çıksın.';
+  const note = 'Sade bir görünüm olsun.\nKoyu yeşil kullan.';
   await context.API.lab.concept({ ...picks, rdNote: `  ${note}  ` });
   assert.equal(choices.rdNote, note);
-  assert.equal(choices.base, picks.base.name);
-  assert.deepEqual(choices.flavors, picks.flavors.map(flavor => flavor.name));
-  assert.equal(choices.moment, picks.moment.name);
-  assert.match(instructions, /Ar-Ge notunu ek tasarım tercihi/);
+  assert.equal(choices.material, picks.material.name);
+  assert.deepEqual(choices.features, picks.features.map(feature => feature.name));
+  assert.equal(choices.use, picks.use.name);
+  assert.match(instructions, /Tasarım notunu tercih verisi/);
   await context.API.lab.concept({ ...picks, rdNote: 'x'.repeat(500) });
   assert.equal(choices.rdNote.length, 500);
   const beforeInvalidNote = calls;
@@ -2459,20 +2812,20 @@ test('Lab copy validates character and word limits instead of truncating or usin
   assert.equal(calls, before);
 });
 
-test('Laboratory flavor choices render all twelve ingredient illustrations', () => {
+test('Materials Lab uses design features instead of food ingredients', () => {
   const context = vm.createContext({
-    STATE: { lab: { baseId: 'gofret', flavorIds: [] } },
+    STATE: { lab: { materialId: 'pp', featureIds: [] } },
     SCREENS: {},
     esc: value => value,
-    icon: () => '',
+    icon: name => `<svg data-icon="${name}"></svg>`,
   });
   vm.runInContext(sourceBetween('const LAB_BASES =', '/* ---------- "Biliyor muydun?"'), context);
-  vm.runInContext(sourceBetween('function baseArt(', '/* Kamera kılavuz silueti'), context);
   vm.runInContext(sourceBetween("SCREENS['lab.flavor'] =", "SCREENS['lab.moment'] ="), context);
   const rendered = context.SCREENS['lab.flavor'].render();
-  assert.equal([...rendered.matchAll(/data-flavor=/g)].length, 12);
-  assert.equal([...rendered.matchAll(/<svg /g)].length, 12);
-  assert.doesNotMatch(rendered, /undefined/);
+  assert.equal([...rendered.matchAll(/data-flavor=/g)].length, 8);
+  assert.match(rendered, /Modüler yapı/);
+  assert.match(rendered, /Mat yüzey/);
+  assert.doesNotMatch(rendered, /undefined|gofret|çikolata|lezzet/i);
 });
 
 test('Laboratory generation waits for copy and never requests an image when copy fails', async () => {
@@ -2480,21 +2833,21 @@ test('Laboratory generation waits for copy and never requests an image when copy
   let task, releaseCopy;
   const copyReady = new Promise(resolve => { releaseCopy = resolve; });
   const context = vm.createContext({
-    DOMException,
+    DOMException, AbortController,
     STATE: { lab: {} },
     SCREENS: {},
     $: () => null,
     FlaskViz() {},
     labStages: () => [],
-    labPicks: () => ({ base: { name: 'Gofret' }, flavors: [{ name: 'Fıstık', color: 'green' }], moment: { name: 'Mola' } }),
+    labPicks: () => ({ material: { name: 'PP' }, features: [{ name: 'Mat', color: 'green' }], use: { name: 'Düzenleme' } }),
     runGenView: (_el, _ctx, options) => { task = options.task; return new Promise(() => {}); },
     API: { live: true, lab: {
       concept: async () => { order.push('copy'); await copyReady; return { name: 'Generated name' }; },
-      packaging: async concept => { assert.equal(concept.name, 'Generated name'); order.push('image'); return 'generated image'; },
+      design: async concept => { assert.equal(concept.name, 'Generated name'); order.push('image'); return 'generated image'; },
     } },
   });
   vm.runInContext(sourceBetween("SCREENS['lab.gen'] =", "SCREENS['lab.result'] ="), context);
-  const ctx = { alive: true, tips: [] };
+  const ctx = { alive: true, tips: [], cleanup() {} };
   context.SCREENS['lab.gen'].mount({}, ctx);
   const generation = task();
   assert.deepEqual(order, ['copy']);
@@ -2513,39 +2866,24 @@ test('Laboratory generation waits for copy and never requests an image when copy
   assert.deepEqual(order, ['copy', 'image']);
 });
 
-test('live Laboratory packaging passes the official logo to image edits and fails if it cannot load', async () => {
-  const logo = { naturalWidth: 1200, naturalHeight: 384 }, ref = new Blob(['logo'], { type: 'image/png' });
-  const draws = [], edits = [], concept = { name: 'Test snack', slogan: 'Test slogan', baseEn: 'wafer', flavorEn: 'pistachio' };
+test('live Laboratory creates an unbranded prototype and adds both logos only to the export', async () => {
+  const images = [], concept = { name: 'Modüla', slogan: 'Düzenini sen kur', materialEn: 'polypropylene', featureEn: 'a matte finish', useEn: 'a desk organizer', visualDirection: 'Teal forms on a podium' };
+  const brand = { partnerName: 'SOCAR Türkiye' };
   const context = vm.createContext({
-    CONFIG: { event: { productBrand: 'Ülker', productLogo: 'assets/ulker-logo.png' }, ai: { endpoint: 'test' } },
-    loadImage: async src => { assert.equal(src, 'assets/ulker-logo.png'); return logo; },
-    makeCanvas: (width, height) => ({
-      width, height, getContext: () => ({ fillRect() {}, drawImage: (...args) => draws.push(args) }),
-      toDataURL: type => { assert.equal(type, 'image/png'); return 'png-reference'; },
-    }),
-    dataUrlToBlob: data => { assert.equal(data, 'png-reference'); return ref; },
+    CONFIG: { ai: { endpoint: 'test' } }, STUDIO_BRAND: brand,
     MAI: {
-      edit: async (prompt, refs) => { edits.push({ prompt, refs }); return 'generated'; },
-      generate: () => assert.fail('Laboratory must use the logo reference, not text-only generation'),
+      generate: async (...args) => { images.push(args); return 'generated'; },
+      edit: () => assert.fail('An initial concept must not have an image reference'),
     },
-    composePack: async (image, copy) => { assert.equal(copy, concept); return image; },
+    composePhoto: async (image, signingBrand) => { assert.equal(signingBrand, brand); return `signed:${image}`; },
   });
-  vm.runInContext(sourceBetween('async function packagingLogoReference(', 'const LAB_COPY_LIMITS'), context);
+  vm.runInContext(sourceBetween('function buildMaterialPrompt(', 'const LAB_COPY_LIMITS'), context);
   vm.runInContext(`globalThis.API = { live: true, ${sourceBetween('  lab: {\n    async concept', '  share: {')} };`, context);
-  assert.equal(await context.API.lab.packaging(concept), 'generated');
-  assert.equal(edits[0].refs[0], ref);
-  assert.match(edits[0].prompt, /Reference image 1 contains only the official Ülker logo/);
-  assert.match(edits[0].prompt, /Do not recreate the brand as typed text/);
-  assert.match(edits[0].prompt, /12-15% of the package front width/);
-  assert.match(edits[0].prompt, /"Test snack"/);
-  assert.match(edits[0].prompt, /"Test slogan"/);
-  assert.equal(draws[0][0], logo);
-  assert.ok(Math.abs(draws[0][3] / draws[0][4] - 1200 / 384) < 0.0001);
-  context.loadImage = async () => { throw new Error('Logo unavailable'); };
-  await assert.rejects(context.API.lab.packaging(concept), /Logo unavailable/);
-  assert.equal(edits.length, 1);
-  context.CONFIG.event.productLogo = '';
-  await assert.rejects(context.API.lab.packaging(concept), /resmi ürün logosu ayarlanmamış/);
+  assert.equal(await context.API.lab.design(concept), 'signed:generated');
+  const [prompt, width, height] = images[0];
+  assert.deepEqual([width, height], [896, 1120]);
+  for (const term of ['desk organizer', 'polypropylene', 'matte finish', 'KONSEPT', 'SOCAR Türkiye']) assert.ok(prompt.includes(term));
+  assert.doesNotMatch(prompt, /Ülker|reference image/i);
 });
 
 test('canvas packaging renderer draws the real logo instead of a typeset imitation', async () => {
@@ -2577,21 +2915,20 @@ test('canvas packaging renderer draws the real logo instead of a typeset imitati
   assert.ok(!text.includes('ülker'));
 });
 
-test('Laboratory revisions send the existing design and logo without replacing the old concept on failures', async () => {
-  const previous = JSON.parse(fs.readFileSync(path.join(__dirname, 'samples', 'reference-photo', 'pack-wafer.json'), 'utf8')).concept;
-  const original = JSON.stringify(previous), previousBlob = new Blob(['previous']), logoBlob = new Blob(['logo']);
+test('Laboratory revisions send only the existing concept and preserve it on failures', async () => {
+  const previous = JSON.parse(fs.readFileSync(path.join(__dirname, 'samples', 'reference-photo', 'malzeme-modul.json'), 'utf8')).concept;
+  const original = JSON.stringify(previous), previousBlob = new Blob(['previous']);
   const edits = [], textCalls = [];
-  let response = { ...previous, visualDirection: 'Use a calmer background; preserve the package and ingredients.' };
+  let response = { ...previous, visualDirection: 'Use a calmer background; preserve the organizer.' };
   const context = vm.createContext({
-    CONFIG: { ai: { endpoint: 'https://test.example' }, event: { productBrand: 'Ülker' } },
+    CONFIG: { ai: { endpoint: 'https://test.example' } }, STUDIO_BRAND: { partnerName: 'SOCAR Türkiye' },
     Chat: { json: async (system, user, signal) => { textCalls.push({ system, input: JSON.parse(user), signal }); return response; } },
     resizeDataUrl: async (image, width, height) => { assert.equal(image, 'previous-image'); assert.deepEqual([width, height], [896, 1120]); return 'previous-blob'; },
     dataUrlToBlob: image => { assert.equal(image, 'previous-blob'); return previousBlob; },
-    packagingLogoReference: async () => logoBlob,
     MAI: { edit: async (prompt, refs, signal) => { edits.push({ prompt, refs, signal }); return 'revised-raw'; } },
-    composePack: async (image, concept) => { assert.equal(image, 'revised-raw'); assert.equal(concept.name, previous.name); return 'revised-image'; },
+    composePhoto: async (image, brand) => { assert.equal(image, 'revised-raw'); assert.equal(brand.partnerName, 'SOCAR Türkiye'); return 'revised-image'; },
   });
-  vm.runInContext(sourceBetween('function packLogoPrompt(', '/* ---------- Mock üreticiler'), context);
+  vm.runInContext(sourceBetween('function buildMaterialPrompt(', '/* ---------- Mock üreticiler'), context);
   vm.runInContext(`globalThis.API = { live: true, ${sourceBetween('  lab: {\n    async concept', '  share: {')} };`, context);
   const request = { image: 'previous-image', concept: previous, instruction: '  Arka planı sadeleştir.  ' };
   const controller = new AbortController();
@@ -2601,11 +2938,11 @@ test('Laboratory revisions send the existing design and logo without replacing t
   assert.equal(JSON.stringify(previous), original);
   assert.deepEqual(textCalls[0].input.previousCopy, Object.fromEntries(['name', 'slogan', 'story', 'visualDirection'].map(key => [key, previous[key]])));
   assert.equal(textCalls[0].input.instruction, 'Arka planı sadeleştir.');
-  assert.deepEqual(Array.from(edits[0].refs), [previousBlob, logoBlob]);
+  assert.deepEqual(Array.from(edits[0].refs), [previousBlob]);
   assert.equal(edits[0].signal, controller.signal);
-  assert.match(edits[0].prompt, /Reference image 1 is the user's existing snack design/);
-  assert.match(edits[0].prompt, /Reference image 2 contains only the official Ülker logo/);
-  assert.match(edits[0].prompt, /12-15% of the package front width/);
+  assert.match(edits[0].prompt, /Reference image 1 is the existing concept design/);
+  assert.match(edits[0].prompt, /Omit any existing kiosk signature/);
+  assert.doesNotMatch(edits[0].prompt, /Reference image 2|Ülker/);
   for (const instruction of ['', '   ', null, 'x'.repeat(501)]) {
     await assert.rejects(context.API.lab.revise({ ...request, instruction }), /değişikliği yaz|en fazla 500/);
   }
@@ -2620,6 +2957,49 @@ test('Laboratory revisions send the existing design and logo without replacing t
   await assert.rejects(context.API.lab.revise(request), /Demo Modunu kapat/);
   assert.equal(textCalls.length, 3);
   assert.equal(JSON.stringify(previous), original);
+});
+
+test('the Lab revision animates the previous design and never replaces it after cancellation', async () => {
+  const image = 'previous-design', palette = ['#22d3a0'];
+  const request = { image, concept: { featureColors: palette }, instruction: 'Kenarları yuvarlat.' };
+  const canvas = {}, pending = Promise.withResolvers();
+  let motionReduced = false, animation, preview, click, cleanup, signal;
+  const context = vm.createContext({
+    AbortController, SCREENS: {}, STATE: { lab: { result: image, revision: request } },
+    matchMedia: () => ({ matches: motionReduced }),
+    tipsFor: () => [],
+    genViewHTML: options => { preview = options.preview; return ''; },
+    $: () => canvas,
+    ParticlePortrait: (...args) => { animation = args; },
+    runGenView: (_el, _ctx, { task }) => task(),
+    API: { live: true, lab: { revise(input, options) {
+      assert.equal(input, request);
+      signal = options.signal;
+      return pending.promise;
+    } } },
+    App: { go: screen => { assert.equal(screen, 'lab.result'); ctx.alive = false; cleanup(); } },
+  });
+  const ctx = { alive: true, cleanup(fn) { cleanup = fn; } };
+  const el = { addEventListener(_type, handler) { click = handler; } };
+  vm.runInContext(sourceBetween("SCREENS['lab.revision.gen'] =", 'function downloadImage('), context);
+  const screen = context.SCREENS['lab.revision.gen'];
+  screen.render(ctx);
+  assert.equal(preview.src, image);
+  screen.mount(el, ctx);
+  assert.equal(animation[0], canvas);
+  assert.equal(animation[2].src, image);
+  assert.equal(animation[2].palette, palette);
+  click({ target: { closest: () => true } });
+  assert.equal(signal.aborted, true);
+  pending.resolve({ img: 'late-design', concept: {} });
+  await new Promise(setImmediate);
+  assert.equal(context.STATE.lab.result, image);
+  assert.equal(context.STATE.lab.revision, null);
+  motionReduced = true;
+  animation = null;
+  context.STATE.lab.revision = request;
+  screen.mount(el, { ...ctx, alive: true });
+  assert.equal(animation, null);
 });
 
 test('podcast recording setup rejects blocked audio or cancellation and closes its context', async () => {
@@ -2666,8 +3046,8 @@ test('Lezzet 2.0 Demo uses the supplied JPG unchanged and only falls back when i
     composePhoto: async source => { assert.match(source, /^data:image\/svg\+xml/); compositions++; return 'illustration'; },
   });
   vm.runInContext(sampleSource, context);
-  vm.runInContext(sourceBetween('const LAB_BASES =', 'const LAB_MOMENTS =') +
-    sourceBetween('const SavedSamples =', 'function photoDisplayProduct(') +
+  vm.runInContext(sourceBetween('const LAB_BASES =', 'const LAB_MATERIALS =') +
+    sourceBetween('const SavedSamples =', 'function studioTopic(') +
     inventionSource.slice(0, inventionSource.indexOf('function inventionRedirect(')) +
     '\nglobalThis.invention = Invention;', context);
   const values = { base: 'gofret', flavor: 'antep', power: 'flight' };
@@ -2687,7 +3067,7 @@ test('Lezzet 2.0 Demo uses the supplied JPG unchanged and only falls back when i
 
 test('invention prompts use three distinct compositions with the selected flavor and side or location variations', () => {
   const context = vm.createContext({ byId: (list, id) => list.find(item => item.id === id) });
-  vm.runInContext(sourceBetween('const LAB_BASES =', 'const LAB_MOMENTS =') +
+  vm.runInContext(sourceBetween('const LAB_BASES =', 'const LAB_MATERIALS =') +
     inventionSource.slice(0, inventionSource.indexOf('function inventionRedirect(')), context);
   assert.deepEqual(Array.from(vm.runInContext('INVENTION_POWERS.map(power => power.id)', context)), ['flight', 'gravity', 'ice']);
   const design = context.inventionPicks({ base: 'bar', flavor: 'hcevizi', power: 'flight' });
@@ -2740,7 +3120,73 @@ test('stopping a Copilot run aborts its in-flight Foundry request', async () => 
   await assert.rejects(request, { name: 'AbortError' });
 });
 
-test('gallery shows only the latest attempt per scenario, then applies experience and search filters', () => {
+test('Talk Me stays disabled until configured and opens valid destinations in a separate tab', () => {
+  const warnings = [];
+  const context = vm.createContext({
+    URL,
+    CONFIG: { talkMeUrl: '' },
+    document: { baseURI: 'https://example.test/event/', createElement: tag => ({ tag }) },
+    console: { warn: message => warnings.push(message) },
+  });
+  vm.runInContext(sourceBetween('function createTalkMeTab()', 'const Samples ='), context);
+  const tab = context.createTalkMeTab();
+  assert.equal(tab.textContent, 'Talk Me');
+  assert.equal(tab.tag, 'button');
+  assert.equal(tab.disabled, true);
+  assert.equal(tab.href, undefined);
+  assert.equal(warnings.length, 0);
+
+  for (const [address, expected] of [
+    ['./talk-me.html', 'https://example.test/event/talk-me.html'],
+    ['https://example.test/talk', 'https://example.test/talk'],
+  ]) {
+    context.CONFIG.talkMeUrl = address;
+    const link = context.createTalkMeTab();
+    assert.equal(link.tag, 'a');
+    assert.equal(link.href, expected);
+    assert.equal(link.target, '_blank');
+    assert.equal(link.rel, 'noopener noreferrer');
+  }
+  context.CONFIG.talkMeUrl = 'data:text/plain,example';
+  assert.equal(context.createTalkMeTab().disabled, true);
+  assert.equal(warnings.length, 1);
+});
+
+test('experience visibility persists across windows, updates both ways, and reports a failed save', () => {
+  const preferences = new Map(), transitions = [];
+  function open() {
+    const window = new EventTarget();
+    const store = {
+      getItem: key => preferences.get(key) ?? null,
+      setItem: (key, value) => preferences.set(key, value),
+    };
+    const context = vm.createContext({ console, window, localStorage: store });
+    const choices = vm.runInContext(visibilitySource + '\nExperienceVisibility;', context);
+    return { window, store, choices, receive(key) { window.dispatchEvent(Object.assign(new Event('storage'), { key })); } };
+  }
+  const kiosk = open();
+  assert.equal(kiosk.choices.isVisible('invention'), true);
+  kiosk.choices.subscribe(() => transitions.push(kiosk.choices.isVisible('invention')));
+  kiosk.choices.setVisible('invention', false);
+  const [key] = preferences.keys();
+  const copilot = open();
+  assert.equal(copilot.choices.isVisible('invention'), false);
+  assert.equal(copilot.choices.isVisible('lab'), true);
+  copilot.choices.setVisible('lab', false);
+  kiosk.choices.setVisible('invention', true);
+  copilot.receive(key);
+  assert.equal(copilot.choices.isVisible('invention'), true);
+  assert.equal(copilot.choices.isVisible('lab'), false);
+  assert.deepEqual(transitions, [false, true]);
+  copilot.store.setItem = () => { throw new Error('Storage denied'); };
+  assert.throws(() => copilot.choices.setVisible('invention', false), /Storage denied/);
+  assert.equal(copilot.choices.isVisible('invention'), true);
+  preferences.clear();
+  copilot.receive(null);
+  assert.equal(copilot.choices.isVisible('lab'), true);
+});
+
+test('gallery shows only the latest visible attempts, then applies experience and search filters', () => {
   class Element {
     constructor(value = '') { this.value = value; this.children = []; }
     append(...nodes) { this.children.push(...nodes); }
@@ -2752,39 +3198,50 @@ test('gallery shows only the latest attempt per scenario, then applies experienc
   const nodes = Object.fromEntries(['kind', 'search', 'gallery', 'count', 'empty', 'demoReference']
     .map(id => [`#${id}`, new Element(id === 'kind' ? 'all' : '')]));
   const scripts = [...content.matchAll(/<script>([\s\S]*?)<\/script>/g)];
-  const context = vm.createContext({ document: {
-    querySelector: selector => nodes[selector],
-    createElement: () => new Element(),
-  } });
-  vm.runInContext(sampleSource, context);
+  const context = vm.createContext({
+    window: new EventTarget(), localStorage: { getItem: () => null, setItem() {} },
+    document: {
+      querySelector: selector => nodes[selector],
+      createElement: () => new Element(),
+    },
+  });
+  vm.runInContext(sampleSource + '\n' + visibilitySource, context);
   vm.runInContext(scripts.at(-1)[1], context);
   assert.equal(nodes['#demoReference'].href, vm.runInContext('SAMPLE_PHOTO_SOURCE', context));
-  assert.equal(nodes['#gallery'].children.length, 13);
-  assert.equal(nodes['#count'].textContent, '13 / 13 örnek');
-  const bayram = nodes['#gallery'].children.find(card => card.children[0].children.some(node => node.textContent === 'Bayram Sofrasında Biskrem Paylaşımı'));
-  assert.ok(bayram);
-  const bayramLinks = bayram.children[0].children.at(-1).children;
-  assert.ok(bayramLinks.some(link => link.href === 'samples/podcast/bayram-sofrasi-biskrem.mp4'));
-  assert.ok(!bayramLinks.some(link => link.textContent === 'Ham PNG' || link.textContent === 'Prompt'));
+  assert.equal(nodes['#gallery'].children.length, 10);
+  assert.equal(nodes['#count'].textContent, '10 / 10 örnek');
+  const memory = nodes['#gallery'].children.find(card => card.children[0].children.some(node => node.textContent === '2004 · Denizcilik · Liman ziyareti'));
+  assert.ok(memory);
+  const memoryLinks = memory.children[0].children.at(-1).children;
+  assert.ok(memoryLinks.some(link => link.href === 'samples/podcast/enerji-anisi.mp4'));
+  assert.ok(!memoryLinks.some(link => link.textContent === 'Ham PNG'));
   const paths = () => nodes['#gallery'].children.map(card => card.children[0].href);
-  assert.equal(paths().filter(url => /^samples\/photo-/.test(url)).length, 6);
-  assert.ok(paths().includes('samples/reference-photo/pack-cake.jpg'));
-  assert.ok(paths().includes('samples/reference-photo/pack-wafer.jpg'));
-  assert.ok(paths().includes('samples/reference-photo/pack-biscuit.jpg'));
-  assert.ok(paths().includes('samples/reference-photo/pack-chocolate.jpg'));
+  assert.equal(paths().filter(url => /^samples\/photo-/.test(url)).length, 7);
+  assert.ok(paths().includes('samples/reference-photo/malzeme-modul.jpg'));
+  assert.ok(!paths().some(url => url?.includes('samples/reference-photo/pack-')));
   nodes['#kind'].value = 'photo';
   context.render();
-  assert.equal(nodes['#gallery'].children.length, 7);
+  assert.equal(nodes['#gallery'].children.length, 8);
+  nodes['#search'].value = 'SOCAR Türkiye';
+  context.render();
+  assert.deepEqual(paths(), ['samples/photo-socar-blocky.jpg']);
   nodes['#search'].value = 'Lezzet 2.0';
   context.render();
   assert.deepEqual(paths(), ['samples/invention-demo.jpg']);
   const invention = nodes['#gallery'].children[0];
   assert.deepEqual(invention.children[1].children.at(-1).children.map(link => link.href), ['samples/invention-demo.jpg']);
+  vm.runInContext("ExperienceVisibility.setVisible('invention', false);", context);
+  assert.deepEqual(paths(), []);
+  vm.runInContext("ExperienceVisibility.setVisible('invention', true);", context);
+  assert.deepEqual(paths(), ['samples/invention-demo.jpg']);
   nodes['#search'].value = '';
   nodes['#kind'].value = 'pack';
   context.render();
-  assert.equal(nodes['#gallery'].children.length, 4);
-  nodes['#search'].value = 'Antep';
+  assert.equal(nodes['#gallery'].children.length, 1);
+  nodes['#search'].value = 'Polipropilen';
+  context.render();
+  assert.equal(nodes['#gallery'].children.length, 0);
+  nodes['#search'].value = 'Modüla';
   context.render();
   assert.equal(nodes['#gallery'].children.length, 1);
   assert.equal(nodes['#empty'].hidden, true);
@@ -2798,14 +3255,16 @@ test('gallery shows only the latest attempt per scenario, then applies experienc
   assert.equal(nodes['#empty'].hidden, false);
   nodes['#search'].value = '';
   context.render();
-  assert.equal(nodes['#gallery'].children.length, 2);
+  assert.equal(nodes['#gallery'].children.length, 1);
   assert.equal(nodes['#empty'].hidden, true);
   nodes['#kind'].value = 'all';
   const attemptCount = vm.runInContext('SAMPLE_ATTEMPTS.length', context);
-  vm.runInContext("SAMPLE_ATTEMPTS.push({ id: 'lab', title: 'Lezzet Laboratuvarı', product: 'Newest test', kind: 'pack', path: 'samples/new-lab', prompt: 'samples/new-lab.json' });", context);
   context.render();
-  assert.equal(nodes['#gallery'].children.length, 13);
+  const visibleCount = nodes['#gallery'].children.length;
+  vm.runInContext("SAMPLE_ATTEMPTS.push({ id: 'lab', title: 'Malzeme Laboratuvarı', product: 'Newest test', kind: 'pack', path: 'samples/new-lab', prompt: 'samples/new-lab.json' });", context);
+  context.render();
+  assert.equal(nodes['#gallery'].children.length, visibleCount);
   assert.ok(paths().includes('samples/new-lab.jpg'));
-  assert.ok(!paths().includes('samples/reference-photo/pack-cake.jpg'));
+  assert.ok(!paths().includes('samples/reference-photo/malzeme-modul.jpg'));
   assert.equal(vm.runInContext('SAMPLE_ATTEMPTS.length', context), attemptCount + 1);
 });

@@ -3,11 +3,11 @@
  * Kart üstünde oyunun kendi attract render'ı (sessiz, düşük FPS) canlı önizleme olarak döner; performans modunda statik
  * görsel kalır. Lobiden çıkınca, kart seçilince veya sekme gizlenince önizlemeler durur (K-52).
  */
-import { T } from '../core/text.js';
+import { T } from '../core/text.js?v=7';
 import { watchIdle } from '../core/idle.js';
 import { getPlayer, clearPlayer } from '../core/player.js';
-import { scrHead, copilotChip, gameInfo, go, sfx, setHeaderTitle, esc, formatNumber, miniOrb } from './common.js?v=5';
-import { gameArt } from './glyphs.js';
+import { scrHead, copilotChip, gameInfo, go, sfx, setHeaderTitle, esc, formatNumber, miniOrb } from './common.js?v=7';
+import { gameArt, mountGamePreview } from './glyphs.js?v=12';
 import { loadProductImage, loadMascotImage, perfModeOn, gameSettings } from './assets.js';
 
 function cardHTML(info, i, dev) {
@@ -42,6 +42,7 @@ export function mount(el, ctx, params, app) {
       ${copilotChip(8)}
     </div>`;
 
+  mountGamePreview(el.querySelector('.arena-game-card[data-state="ready"][data-game="gofret-kulesi"]'), ctx);
   el.addEventListener('click', (e) => {
     if (e.target.closest('[data-act="leaders"]')) { sfx(app, 'tap'); go('leaders'); return; }
     if (e.target.closest('[data-act="forget"]')) { sfx(app, 'tap'); clearPlayer(); App.go('arena.lobby'); return; }

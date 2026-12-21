@@ -1,13 +1,14 @@
 /** Kullanıcıya görünen tüm Arena metinleri (Türkçe). */
+const arenaName = 'Oyun Arenası';
 export const T = Object.freeze({
-  expName: 'Yıldız Arena',
+  expName: arenaName,
   copilotChip: 'Copilot Cowork ile geliştirildi',
   lobby: {
-    eyebrow: 'Yıldız Arena · Oyununu seç',
-    title: 'Hangi arenada parlayacaksın?',
+    eyebrow: `${arenaName} · Oyununu seç`,
+    title: 'Hangi oyunda yarışacaksın?',
     lead: 'Her oyunun kendi liderlik tablosu var. Günün şampiyonu ekranda kalır.',
     play: 'Oyna',
-    empty: 'İlk yıldız sen ol!',
+    empty: 'İlk skoru sen yaz!',
     all: 'Tüm liderlik tabloları',
     soon: 'Yakında',
     off: 'Şu an kapalı',
@@ -17,13 +18,13 @@ export const T = Object.freeze({
   intro: { how: 'Nasıl oynanır', play: 'Oyna', board: 'İlk 10' },
   mascot: {
     eyebrow: 'Adım 1 · Maskotunu seç',
-    title: 'Seni hangi yıldız temsil etsin?',
+    title: 'Seni hangi maskot temsil etsin?',
     lead: 'Maskotun oyunda ve liderlik tablosunda yanında olacak.',
     next: 'Devam et',
   },
   name: {
     eyebrow: 'Adım 2 · İsmini yaz',
-    title: 'Tabloda hangi isimle parlayacaksın?',
+    title: 'Liderlik tablosunda hangi isimle yer almak istersin?',
     lead: 'En fazla 12 karakter. Uygunsuz isimler yapay zekâ tarafından engellenir.',
     privacy: 'İsmin yalnızca bu etkinliğin liderlik tablosunda görünür ve etkinlik sonunda silinir.',
     consent: 'Aydınlatma metni',
@@ -71,16 +72,16 @@ export const T = Object.freeze({
   board: {
     today: 'Bugün',
     event: 'Tüm etkinlik',
-    empty: 'Henüz kayıt yok. İlk yıldız sen ol!',
+    empty: 'Henüz skor yok. İlk skoru sen yaz!',
     stale: 'Tablo şu an güncellenemiyor.',
     deviceOnly: 'Skorlar yalnızca bu tarayıcıda tutulur.',
   },
-  leaders: { eyebrow: 'Yıldız Arena · Liderlik', title: 'Liderlik tabloları', lead: 'Üç oyunun en iyileri. Tablolar 10 saniyede bir yenilenir.' },
-  tv: { title: 'Yıldız Arena · Bugünün şampiyonları', newLeader: 'Yeni lider', empty: 'İlk yıldız için sahne boş!' },
+  leaders: { eyebrow: `${arenaName} · Liderlik`, title: 'Liderlik tabloları', lead: 'Üç oyunun en iyileri. Tablolar 10 saniyede bir yenilenir.' },
+  tv: { title: `${arenaName} · Bugünün şampiyonları`, newLeader: 'Yeni lider', empty: 'Henüz skor yok.' },
   admin: {
-    item: 'Yıldız Arena',
+    item: arenaName,
     itemSub: 'Yönetim paneli (PIN)',
-    eyebrow: 'Yıldız Arena · Yönetim',
+    eyebrow: `${arenaName} · Yönetim`,
     title: 'Yönetici paneli',
     pinLead: 'Devam etmek için yönetici PIN\'ini gir.',
     pinWrong: 'PIN yanlış.',

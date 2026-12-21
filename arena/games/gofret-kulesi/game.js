@@ -1,5 +1,5 @@
 /**
- * Gofret Kulesi — oyun bileşeni (ArenaGameComponent, `arena/games/contract.js`). Three sahnesi, dokunma / klavye
+ * Modül Kulesi — oyun bileşeni (ArenaGameComponent, `arena/games/contract.js`). Three sahnesi, dokunma / klavye
  * bağdaştırıcısı, ortak HUD ve ses burada; kurallar DOM'suz `stack.js` + `session.js`'te.
  *
  * Platform: `mount` → (3-2-1, sahne bulanık) → `start()`; "Çık" diyaloğu → `pause()` / `resume()` / `end('exit')`;
@@ -13,8 +13,8 @@ import { createFpsMonitor } from '../../engine/fps.js';
 import { createRng } from '../../engine/rng.js';
 import { DEFAULTS } from './defaults.js';
 import { createSession } from './session.js';
-import { createTowerScene } from './scene.js';
-import { derivePalette, readTokens } from './palette.js';
+import { createTowerScene } from './scene.js?v=8';
+import { panelPalette, readTokens } from './palette.js?v=8';
 import { createOverlay } from './overlay.js';
 import { memorySnapshot } from '../../engine/three-kit.js';
 
@@ -29,7 +29,7 @@ export const TEXT = Object.freeze({
   passLeader: 'LİDERİ GEÇTİN!',
   passMine: 'REKORUNU GEÇTİN!',
   passed: '✓ GEÇTİN!',
-  first: 'İlk yıldız sen ol!',
+  first: 'İlk skoru sen yaz!',
   leaderLabel: 'Lider',
   mineLabel: 'Rekorun',
 });
@@ -52,7 +52,7 @@ export function createGame(container, props, deps = {}) {
   const win = doc.defaultView || globalThis;
   const clock = win.performance || globalThis.performance;
   const tokens = readTokens(container);
-  const palette = derivePalette(props.products, tokens);
+  const palette = panelPalette(tokens);
   const hud = props.hud || null;
   const perfMode = !!props.perfMode;
   const rng = createRng(props.seed);

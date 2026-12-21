@@ -2,11 +2,11 @@
  * Skor ekranı (spec 01 §7.4): solda maskot + isim + büyük skor (count-up) + 3 istatistik + rozetler; sağda liderlik
  * (oyuncu satırı vurgulu) + Tekrar oyna · Başka oyun · Ana sayfa; altta "Biliyor muydun?"; 30 sn → lobi (görünür halka).
  */
-import { T } from '../core/text.js';
+import { T } from '../core/text.js?v=7';
 import { watchIdle } from '../core/idle.js';
 import { getPlayer, clearPlayer } from '../core/player.js';
-import { gameInfo, go, sfx, setHeaderTitle, esc, formatNumber, mascotOrb, copilotChip, tipsBand, countUp } from './common.js?v=5';
-import { boardHTML, mountBoard, rememberLeader } from './leaderboard.js';
+import { gameInfo, go, sfx, setHeaderTitle, esc, formatNumber, mascotOrb, copilotChip, tipsBand, countUp } from './common.js?v=7';
+import { boardHTML, mountBoard, rememberLeader } from './leaderboard.js?v=7';
 
 export function mount(el, ctx, { gameId }, app) {
   const last = app.lastResult;

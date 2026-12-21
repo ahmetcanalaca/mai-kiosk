@@ -1,5 +1,5 @@
 /** Arena ekranları için ortak HTML parçaları ve kiosk köprüsü (kiosk-engine.js global'leri: App, Sound, icon, msLogo, personaGlyph, shade…). */
-import { T } from '../core/text.js?v=5';
+import { T } from '../core/text.js?v=7';
 import { escapeHtml as esc, formatNumber } from '../core/util.js';
 import { arenaGlyph, HOWTO_ICONS } from './glyphs.js';
 
@@ -13,7 +13,7 @@ export function sfx(app, name) {
 
 export const go = (view, params = {}) => App.go(`arena.${view}`, params);
 
-/** Header'daki deneyim adı: "Yıldız Arena · {Oyun}". */
+/** Header'daki deneyim adı ve oynanan oyun. */
 export function setHeaderTitle(text) {
   const b = document.querySelector('#topbar .tb-exp b');
   if (b) b.textContent = text;

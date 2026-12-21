@@ -1,0 +1,29 @@
+{
+  "format": "radio-theater-v1",
+  "title": "Limanda Bir Gün",
+  "estimatedAge": 42,
+  "voice": "espeak-ng-tr",
+  "featureHeadline": "Kıyıdaki Yolculuklar",
+  "facts": [],
+  "scene": "O gün kahramanımız rıhtım boyunca yürürken uzaklardan gelen vapur düdüğünü dinledi ve suyun üstündeki ışığı izledi. Akşamüstü kıyıya son bir kez baktığında, o sakin yolculuğun sesi ve ışığı hafızasında kaldı.",
+  "narration": "Takvimler 2004 yılını gösterirken, serin bir sonbahar sabahında limanda anı hikâyemiz başlıyor. O gün kahramanımız rıhtım boyunca yürürken uzaklardan gelen vapur düdüğünü dinledi ve suyun üstündeki ışığı izledi. Akşamüstü kıyıya son bir kez baktığında, o sakin yolculuğun sesi ve ışığı hafızasında kaldı.",
+  "scenes": [
+    {
+      "kind": "context",
+      "text": "Takvimler 2004 yılını gösterirken, serin bir sonbahar sabahında limanda anı hikâyemiz başlıyor.",
+      "image": "samples/podcast/enerji-anisi-context.jpg"
+    },
+    {
+      "kind": "memory",
+      "text": "O gün kahramanımız rıhtım boyunca yürürken uzaklardan gelen vapur düdüğünü dinledi ve suyun üstündeki ışığı izledi.",
+      "image": "samples/podcast/enerji-anisi-memory.jpg"
+    },
+    {
+      "kind": "ending",
+      "text": "Akşamüstü kıyıya son bir kez baktığında, o sakin yolculuğun sesi ve ışığı hafızasında kaldı.",
+      "image": "samples/podcast/enerji-anisi-ending.jpg"
+    }
+  ],
+  "sceneStartTimes": [0, 9, 18],
+  "videoDuration": 27
+}

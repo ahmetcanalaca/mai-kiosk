@@ -1,0 +1,40 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1080 1350" width="1080" height="1350" role="img" aria-labelledby="title">
+  <title id="title">Modüla — temsili modüler düzenleyici</title>
+  <defs>
+    <radialGradient id="back" cx=".39" cy=".38" r=".77"><stop stop-color="#3c7770"/><stop offset="1" stop-color="#101c2c"/></radialGradient>
+    <linearGradient id="floor" x2="0" y2="1"><stop stop-color="#263f4b"/><stop offset="1" stop-color="#0d1626"/></linearGradient>
+    <linearGradient id="top" x2="1" y2="1"><stop stop-color="#91dccc"/><stop offset="1" stop-color="#4ba992"/></linearGradient>
+    <linearGradient id="wall" x2="0" y2="1"><stop stop-color="#398776"/><stop offset="1" stop-color="#21554e"/></linearGradient>
+    <linearGradient id="side" x2="0" y2="1"><stop stop-color="#2a6c60"/><stop offset="1" stop-color="#0d3838"/></linearGradient>
+    <linearGradient id="inside" x2="0" y2="1"><stop stop-color="#285a55"/><stop offset="1" stop-color="#75bdaa"/></linearGradient>
+    <radialGradient id="shade"><stop stop-color="#000c15" stop-opacity=".66"/><stop offset="1" stop-color="#000c15" stop-opacity="0"/></radialGradient>
+    <g id="tray">
+      <path d="m0 80 185 81 164-91-185-69z" fill="url(#top)"/>
+      <path d="m0 80 185 81v106L0 186z" fill="url(#wall)"/>
+      <path d="m185 161 164-91v104l-164 93z" fill="url(#side)"/>
+      <path d="m26 79 159 67 132-74L163 16z" fill="url(#inside)" stroke="#a9e6d2" stroke-opacity=".53" stroke-width="3"/>
+      <path d="m26 79 137-63 154 56-14 8-135-49-123 54z" fill="#214f4a"/>
+      <path d="m26 79 159 67 132-74m-315 9 183 80 164-91" fill="none" stroke="#c6ffe9" stroke-opacity=".52" stroke-width="3" stroke-linejoin="round"/>
+      <path d="m51 131 62 27-8 13-55-24c-8-4-8-18 1-16z" fill="#19483e" opacity=".8"/>
+    </g>
+  </defs>
+  <rect width="1080" height="1350" fill="url(#back)"/>
+  <path d="M0 760h1080v590H0z" fill="url(#floor)"/>
+  <path d="M0 760h1080" stroke="#89c8bd" stroke-opacity=".18"/>
+  <circle cx="836" cy="425" r="244" fill="none" stroke="#95cbc3" stroke-opacity=".12" stroke-width="3"/>
+  <circle cx="836" cy="425" r="194" fill="none" stroke="#95cbc3" stroke-opacity=".11" stroke-width="2"/>
+  <ellipse cx="522" cy="1021" rx="482" ry="128" fill="url(#shade)"/>
+  <path d="m106 918 474 175 405-222-474-162z" fill="#52696d"/>
+  <path d="m106 918 474 175v33L106 951z" fill="#263f47"/>
+  <path d="m580 1093 405-222v32l-405 223z" fill="#1c3440"/>
+  <g transform="translate(475 602) scale(1.12)"><use href="#tray"/><path d="m100 47 158 63-9 10L88 57z" fill="#b6e5d1"/></g>
+  <g transform="translate(160 658) scale(1.17)"><use href="#tray"/><path d="m131 35 157 64-8 11L116 44z" fill="#b6e5d1"/></g>
+  <g transform="translate(367 808) scale(1.05)"><use href="#tray"/><path d="m192 29 14 5L73 105l-15-7zm27 8 15 6-130 73-16-6z" fill="#b6e5d1"/></g>
+  <g fill="#e8f8f4" font-family="Segoe UI, sans-serif">
+    <text x="71" y="164" font-size="22" font-weight="700" letter-spacing="6">MALZEME LABORATUVARI</text>
+    <text x="67" y="278" font-size="94" font-weight="700">Modüla</text>
+    <text x="72" y="336" font-size="32">Düzenini Sen Kur</text>
+  </g>
+  <path d="M70 401h76" stroke="#94e0c9" stroke-width="3"/>
+  <text x="71" y="445" fill="#c7e5e1" font-family="Segoe UI, sans-serif" font-size="21" letter-spacing="4">TEMSİLİ KONSEPT · PP</text>
+</svg>
