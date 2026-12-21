@@ -75,6 +75,11 @@ const EXPS = {
     desc: 'Bir malzeme ailesi, tasarım tercihi ve kullanım alanı seç; temsili prototipini oluştur.',
     preview: { src: 'assets/previews/malzeme-laboratuvari.webp', focus: 53 },
   },
+  toy: {
+    id: 'toy', name: 'Süper Dost Atölyesi', tag: 'Oyuncak tasarımı', duration: '≈ 1 dk', start: 'toy.base',
+    steps: ['Malzeme', 'Özellik', 'Güç', 'Fotoğraf', 'Sonuç'], c1: '#59dcc5', c2: '#a98bff',
+    desc: 'Malzemeni seç, dostunu tasarla ve ona bir süper güç ver.',
+  },
   invention: {
     id: 'invention', name: 'Lezzet 2.0', tag: 'Süper icat', duration: '≈ 1 dk', start: 'invention.base',
     steps: ['Kategori', 'Lezzet', 'Güç', 'Fotoğraf', 'Sonuç'], c1: '#c47aff', c2: '#ffac79',
@@ -82,7 +87,7 @@ const EXPS = {
     preview: { src: 'assets/previews/icat-studyosu.webp', focus: 38 },
   },
 };
-const EXP_ORDER = ['photo', 'lab', 'podcast', 'invention'];
+const EXP_ORDER = ['photo', 'lab', 'podcast', 'toy'];
 
 /* ---------- Ülker ürünleri ----------
    image: şeffaf zeminli gerçek ambalaj görseli (00-assets.js içinde gömülü PNG). Hem ekranlarda hem de
@@ -1744,6 +1749,7 @@ function labStudioArt() {
 function expArt(id) {
   if (id === 'photo') return photoStudioArt();
   if (id === 'podcast') return podcastArt();
+  if (id === 'toy') return toyFriendArt();
   if (id === 'invention') return inventionArt();
   return studioArtwork('flask', ['#61e4c2', '#1c6970']);
 }
@@ -3171,11 +3177,12 @@ function FlaskViz(canvas, ctx, { colors, labels }) {
    Çekirdek: durum, yönlendirme, üst bar, boşta kalma, kamera, klavye,
    üretim (yükleme) ve sonuç görünümleri
    ========================================================================== */
-const STATE = { photo: {}, podcast: {}, lab: {}, invention: {}, lastShare: null };
+const STATE = { photo: {}, podcast: {}, lab: {}, toy: {}, invention: {}, lastShare: null };
 function resetState(exp) {
   if (!exp || exp === 'photo') STATE.photo = {};
   if (!exp || exp === 'podcast') STATE.podcast = {};
   if (!exp || exp === 'lab') STATE.lab = {};
+  if (!exp || exp === 'toy') STATE.toy = {};
   if (!exp || exp === 'invention') STATE.invention = {};
   if (!exp) STATE.lastShare = null;
 }
@@ -3846,32 +3853,41 @@ SCREENS['photo.theme'] = {
   },
 };
 
-function createCameraScreen(exp = 'photo') {
-  const theater = exp === 'podcast', factory = exp === 'invention', state = () => STATE[exp];
+function createCameraScreen(exp = 'photo', companion) {
+  const theater = exp === 'podcast', state = () => STATE[exp];
+  if (exp === 'invention') companion = {
+    redirect: inventionRedirect,
+    describe(values) {
+      const { base, power } = inventionPicks(values);
+      return { material: base.name, power: power.name };
+    },
+    heading: 'Şimdi sıra mucitte!', poseHint: 'Seçtiğin süper gücün sahnesinde icadınla birlikte poz ver',
+    approve: 'İcadımı oluştur', demoApprove: 'Demo icadımı göster',
+  };
   const studioDemo = () => exp === 'photo' && !API.live;
   return {
-  exp, step: theater || factory ? 4 : 3, title: theater ? 'Zaman yolculuğu selfien' : 'Fotoğraf çekimi',
+  exp, step: theater || companion ? 4 : 3, title: theater ? 'Zaman yolculuğu selfien' : 'Fotoğraf çekimi',
   guard: () => theater
     ? (!state().topic ? 'podcast.product' : !state().era?.start ? 'podcast.era' : !state().moment ? 'podcast.moment' : null)
-    : factory ? inventionRedirect() : photoPoseRedirect(),
+    : companion ? companion.redirect() : photoPoseRedirect(),
   render() {
-    const picks = factory ? inventionPicks(state()) : null;
-    const p = factory ? picks.base : theater ? state().topic : studioTopic();
+    const picks = companion?.describe(state());
+    const p = companion ? null : theater ? state().topic : studioTopic();
     const theme = exp === 'photo' ? selectedPhotoTheme() : null;
-    const effect = factory ? picks.power.name : theater ? state().era.name : theme.name;
+    const effect = companion ? picks.power : theater ? state().era.name : theme.name;
     const portraitProps = theme?.id === 'blocky' ? p.blockyProp : theme ? p.portraitByTheme?.[theme.id] : null;
     const portraitLabel = portraitProps ? portraitProps.label ?? p.portraitAction?.label : '';
-    const approvalLabel = factory ? API.live ? 'İcadımı oluştur' : 'Demo icadımı göster'
+    const approvalLabel = companion ? (API.live ? companion.approve : companion.demoApprove)
       : theater ? 'Selfieni kullan' : API.live ? 'Tasarımı başlat' : 'Örnek sonucu göster';
-    const consent = !API.live ? factory ? 'Demo kamera açmaz ve yeni kişisel portre üretmez.'
+    const consent = !API.live ? companion ? 'Demo kamera açmaz ve yeni kişisel portre üretmez.'
       : studioDemo() ? 'Seçtiğin temanın kayıtlı örneği gösteriliyor; kamera açılmaz ve yeni portre üretilmez.'
         : 'Demo Modu kayıtlı örneği gösterir; kameraya erişilmez.'
       : theater ? 'Devam ederek selfienin anındaki halini üretmek için Microsoft Foundry’de işlenmesini kabul edersin.'
-      : factory ? 'Fotoğraf bu cihazda önizlenir. Yalnızca İcadımı oluştur düğmesine bastığında Microsoft Foundry’ye gönderilir. QR paylaşımı ayrı onay ister.'
+      : companion ? `Fotoğraf bu cihazda önizlenir. Yalnızca ${esc(approvalLabel)} düğmesine bastığında Microsoft Foundry’ye gönderilir. QR paylaşımı ayrı onay ister.`
       : 'Fotoğrafın, Tasarımı başlat düğmesine basana kadar gönderilmez. Onayladığında yalnızca tasarım için Microsoft Foundry’de işlenir.';
     return `<div class="cam-layout">
       <div class="cam-frame rise">
-        ${factory && !API.live ? `<div class="cam-state invention-demo-guide">${icon('camera')}<h3>Demo Modu</h3><p>Kamera açılmaz. Sonuçta bir demo örneği göreceksin.</p></div>` : ''}
+        ${companion && !API.live ? `<div class="cam-state invention-demo-guide">${icon('camera')}<h3>Demo Modu</h3><p>Kamera açılmaz. Sonuçta bir demo örneği göreceksin.</p></div>` : ''}
         <video playsinline muted autoplay></video>
         <img class="cam-shot" alt="${studioDemo() ? `${esc(effect)} tema örneği` : API.live ? 'Çektiğin fotoğraf' : 'Kayıtlı örnek fotoğraf'}">
         <div class="cam-guide">${cameraGuideSVG()}</div>
@@ -3880,33 +3896,33 @@ function createCameraScreen(exp = 'photo') {
         <div class="cam-count" aria-live="assertive"></div>
         <div class="cam-flash"></div>
         <div class="cam-state loading"><div class="spinner"></div><p>${API.live ? 'Kamera açılıyor…' : 'Örnek fotoğraf yükleniyor…'}</p></div>
-        <div class="cam-state error">${icon('camera')}<h3>Kameraya ulaşılamadı</h3><p>Kamera izni verilmemiş ya da cihaz bağlı değil. ${factory ? 'Kamerayı kontrol edip tekrar dene.' : 'Tekrar deneyebilir ya da örnek bir fotoğrafla devam edebilirsin.'}</p></div>
+        <div class="cam-state error">${icon('camera')}<h3>Kameraya ulaşılamadı</h3><p>Kamera izni verilmemiş ya da cihaz bağlı değil. ${companion ? 'Kamerayı kontrol edip tekrar dene.' : 'Tekrar deneyebilir ya da örnek bir fotoğrafla devam edebilirsin.'}</p></div>
       </div>
       <div class="cam-side">
-        <div class="eyebrow acc rise" style="--i:1">Adım ${factory ? '4 · Fotoğraf' : theater ? '4 · Selfieni çek' : '3 · Pozunu ver'}</div>
-        <h2 class="rise" style="--i:2">${studioDemo() ? `${esc(effect)} önizlemesi` : factory ? 'Şimdi sıra mucitte!' : theater ? 'Anının kahramanı sensin!' : 'Gülümse, sıra sende!'}</h2>
+        <div class="eyebrow acc rise" style="--i:1">Adım ${companion ? '4 · Fotoğraf' : theater ? '4 · Selfieni çek' : '3 · Pozunu ver'}</div>
+        <h2 class="rise" style="--i:2">${studioDemo() ? `${esc(effect)} önizlemesi` : companion ? esc(companion.heading) : theater ? 'Anının kahramanı sensin!' : 'Gülümse, sıra sende!'}</h2>
         ${studioDemo() ? '' : `<ul class="tip-list rise" style="--i:3">
-          <li>${icon('user')} ${theater || factory ? 'Kadrajda yalnızca sen ol' : 'Belden yukarın kadrajda olsun'}</li>
+          <li>${icon('user')} ${theater || companion ? 'Kadrajda yalnızca sen ol' : 'Belden yukarın kadrajda olsun'}</li>
           <li>${icon('sun')} Yüzün ışığa dönük olsun</li>
-          <li>${icon('sparkle')} ${factory ? 'Seçtiğin süper gücün sahnesinde icadınla birlikte poz ver'
+          <li>${icon('sparkle')} ${companion ? esc(companion.poseHint)
             : theater ? 'Seçtiğin dönemdeki halini canlandıracağız'
               : portraitLabel ? `Ellerini boş ve kadrajda tut. Portrede eklenecek: ${esc(portraitLabel)}.`
                 : p.portraitProp ? 'Ellerini boş ve kadrajda tut; portrede eline şeffaf bir PET şişe ekleyeceğiz' : 'Ellerin rahat, pozun doğal olsun'}</li>
         </ul>`}
-        <div class="chip-row rise" style="--i:4">${studioDemo() ? '' : `<span class="chip">${icon('star')} ${esc(p.name)}</span>`}<span class="chip">${icon('sparkle')} ${esc(effect)}</span></div>
+        <div class="chip-row rise" style="--i:4">${studioDemo() ? '' : `<span class="chip">${icon('star')} ${esc(companion ? picks.material : p.name)}</span>`}<span class="chip">${icon('sparkle')} ${esc(effect)}</span></div>
         <div class="cam-actions live rise" style="--i:5">
           <button class="shutter" data-act="shoot" aria-label="Fotoğrafı çek"><span>${icon('camera')}</span></button>
           <div class="shutter-label"><b>Fotoğrafı çek</b><span>3 saniyelik geri sayım başlar</span></div>
         </div>
         <div class="cam-actions review">
-          ${API.live || (!factory && !studioDemo()) ? `<button class="btn btn-lg btn-glass" data-act="retake">${icon('restart')} Tekrar çek</button>` : ''}
-          <button class="btn btn-lg btn-ai" data-act="start" aria-describedby="${exp}-capture-consent">${icon('sparkle')} ${approvalLabel}</button>
+          ${API.live || (!companion && !studioDemo()) ? `<button class="btn btn-lg btn-glass" data-act="retake">${icon('restart')} Tekrar çek</button>` : ''}
+          <button class="btn btn-lg btn-ai" data-act="start" aria-describedby="${exp}-capture-consent">${icon('sparkle')} ${esc(approvalLabel)}</button>
         </div>
         <div class="cam-actions error">
           <button class="btn btn-lg btn-glass" data-act="retry">${icon('refresh')} Tekrar dene</button>
-          ${factory ? '' : `<button class="btn btn-lg btn-primary" data-act="demo">${icon('user')} Örnek fotoğrafla devam et</button>`}
+          ${companion ? '' : `<button class="btn btn-lg btn-primary" data-act="demo">${icon('user')} Örnek fotoğrafla devam et</button>`}
         </div>
-        ${factory ? '<div><button type="button" class="btn btn-glass" data-act="invention-photo-back">Geri</button></div>' : ''}
+        ${companion ? '<div><button type="button" class="btn btn-glass" data-act="invention-photo-back">Geri</button></div>' : ''}
         <p class="consent rise" style="--i:6"><span id="${exp}-capture-consent">${consent}</span> <button class="link-btn inline" data-act="kvkk">Aydınlatma metni</button></p>
       </div>
     </div>`;
@@ -3915,7 +3931,7 @@ function createCameraScreen(exp = 'photo') {
     const selfie = state();
     const demoPose = studioDemo();
     el.classList.add('cam-scr');
-    if (factory) el.classList.toggle('invention-camera-demo', !API.live);
+    if (companion) el.classList.toggle('invention-camera-demo', !API.live);
     const video = $('video', el), shot = $('.cam-shot', el), cnt = $('.cam-count', el), flash = $('.cam-flash', el);
     const set = (s) => { el.dataset.state = s; };
     const showPhoto = data => {
@@ -3928,18 +3944,18 @@ function createCameraScreen(exp = 'photo') {
       : exp === 'photo' ? STUDIO_DEMO_REFERENCE : demoPortrait());
     const continueWithPhoto = () => {
       selfie.variation = 0;
-      App.go(factory ? 'invention.gen' : theater ? 'podcast.age' : 'photo.gen');
+      App.go(companion ? `${exp}.gen` : theater ? 'podcast.age' : 'photo.gen');
     };
     const fail = error => {
       console.error('Kamera kullanılamadı:', error);
       if (!ctx.alive) return;
       const text = $('.cam-state.error p', el);
-      if (text) text.textContent = `${error.message} ${factory ? 'Tarayıcı izinlerini ve kamerayı kontrol edip tekrar dene.' : 'Tarayıcı izinlerini kontrol et; tekrar deneyebilir veya örnek fotoğrafı açıkça seçebilirsin.'}`;
+      if (text) text.textContent = `${error.message} ${companion ? 'Tarayıcı izinlerini ve kamerayı kontrol edip tekrar dene.' : 'Tarayıcı izinlerini kontrol et; tekrar deneyebilir veya örnek fotoğrafı açıkça seçebilirsin.'}`;
       set('error');
     };
     const start = () => {
       if (!API.live) {
-        if (factory) { set('review'); return; }
+        if (companion) { set('review'); return; }
         return showExample();
       }
       set('loading');
@@ -3955,7 +3971,7 @@ function createCameraScreen(exp = 'photo') {
       }).catch(error => { if (ctx.alive && error.name !== 'AbortError') fail(error); });
     };
     ctx.cleanup(() => Camera.stop());
-    if (demoPose) start();
+    if (demoPose || (companion && !API.live)) start();
     else if (selfie.photo) { shot.src = selfie.photo; set('review'); }
     else if (selfie._camErr) { selfie._camErr = false; set('error'); }
     else start();
@@ -3985,15 +4001,15 @@ function createCameraScreen(exp = 'photo') {
       const a = e.target.closest('[data-act]'); if (!a || !ctx.alive) return;
       const act = a.dataset.act;
       if (act === 'shoot' && el.dataset.state === 'live') shoot();
-      else if (factory && act === 'invention-photo-back') { Sound.tap(); selfie.photo = null; App.go('invention.power'); }
+      else if (companion && act === 'invention-photo-back') { Sound.tap(); selfie.photo = null; App.go(`${exp}.power`); }
       else if (act === 'retake' && el.dataset.state === 'review') {
         Sound.tap(); selfie.photo = null; selfie.estimatedAge = null; selfie.currentAge = null; selfie.age = null;
-        if (factory) shot.removeAttribute('src');
+        if (companion) shot.removeAttribute('src');
         if (Camera.stream) set('live'); else start();
       }
-      else if (act === 'start' && el.dataset.state === 'review' && (selfie.photo || (factory && !API.live))) { Sound.tap(); continueWithPhoto(); }
+      else if (act === 'start' && el.dataset.state === 'review' && (selfie.photo || (companion && !API.live))) { Sound.tap(); continueWithPhoto(); }
       else if (act === 'retry' && el.dataset.state === 'error') { Sound.tap(); start(); }
-      else if (!factory && act === 'demo' && el.dataset.state === 'error') {
+      else if (!companion && act === 'demo' && el.dataset.state === 'error') {
         Sound.tap();
         showExample();
       } else if (act === 'kvkk') { Sound.tap(); kvkkModal(); }
@@ -4080,89 +4096,101 @@ const labPicks = () => ({
   use: byId(LAB_USES, STATE.lab.useId),
 });
 
+function materialChoiceGrid(selected) {
+  return `<div class="grid-4 base-grid${selected ? ' has-selection' : ''}">${LAB_MATERIALS.map((b, i) => {
+    const preview = LAB_MATERIAL_PREVIEWS[b.id];
+    return `
+      <button type="button" class="choice base-card rise${selected === b.id ? ' is-selected' : ''}" style="--i:${3 + i};--c0:${b.colors[0]}" data-base="${b.id}" aria-pressed="${selected === b.id}">
+        <span class="check">${icon('check')}</span>
+        <div class="base-art">${preview ? previewImage(preview, 'base-photo') : studioArtwork(b.icon, b.colors)}</div>
+        <div class="lab-choice-copy"><h3>${esc(b.name)}</h3><p>${esc(b.desc)}</p></div>
+      </button>`;
+  }).join('')}</div>`;
+}
+
+function mountMaterialChoices(el, ctx, state, next) {
+  const grid = $('.base-grid', el);
+  el.addEventListener('click', e => {
+    const b = e.target.closest('[data-base]');
+    if (!b || !ctx.alive || grid.classList.contains('locked')) return;
+    grid.classList.add('locked', 'has-selection');
+    $$('[data-base]', el).forEach(x => { x.classList.toggle('is-selected', x === b); x.setAttribute('aria-pressed', String(x === b)); });
+    Sound.select();
+    state.materialId = b.dataset.base;
+    ctx.timeout(() => App.go(next), 650);
+  });
+}
+
 SCREENS['lab.base'] = {
   exp: 'lab', step: 1, title: 'Malzeme ailesi',
   render() {
-    const selected = STATE.lab.materialId;
     return `<div class="scr-head">
       <div class="eyebrow acc rise">Adım 1 · Malzemeni seç</div>
       <h2 class="rise" style="--i:1">Tasarımına hangi malzeme ilham versin?</h2>
       <p class="lead rise" style="--i:2">Petkim’in kataloğundaki malzeme ailelerinden birini seç.</p>
     </div>
-    <div class="grid-4 base-grid${selected ? ' has-selection' : ''}">${LAB_MATERIALS.map((b, i) => {
-      const preview = LAB_MATERIAL_PREVIEWS[b.id];
-      return `
-        <button type="button" class="choice base-card rise${selected === b.id ? ' is-selected' : ''}" style="--i:${3 + i};--c0:${b.colors[0]}" data-base="${b.id}" aria-pressed="${selected === b.id}">
-          <span class="check">${icon('check')}</span>
-          <div class="base-art">${preview ? previewImage(preview, 'base-photo') : studioArtwork(b.icon, b.colors)}</div>
-          <div class="lab-choice-copy"><h3>${esc(b.name)}</h3><p>${esc(b.desc)}</p></div>
-        </button>`;
-    }).join('')}
-    </div>
+    ${materialChoiceGrid(STATE.lab.materialId)}
     <div class="scr-foot"><p class="fine">${icon('flask')} Seçimler bir tasarım fikri oluşturur; sonuç gerçek bir endüstriyel ürün değildir.</p></div>`;
   },
-  mount(el, ctx) {
-    const grid = $('.base-grid', el);
-    el.addEventListener('click', (e) => {
-      const b = e.target.closest('[data-base]');
-      if (!b || grid.classList.contains('locked')) return;
-      grid.classList.add('locked', 'has-selection');
-      $$('[data-base]', el).forEach(x => { x.classList.toggle('is-selected', x === b); x.setAttribute('aria-pressed', String(x === b)); });
-      Sound.select();
-      STATE.lab.materialId = b.dataset.base;
-      ctx.timeout(() => App.go('lab.flavor'), 650);
-    });
-  },
+  mount(el, ctx) { mountMaterialChoices(el, ctx, STATE.lab, 'lab.flavor'); },
 };
+
+function designFeatureChoices(options, selected = []) {
+  return `<div class="flavor-grid${selected.length >= 2 ? ' is-full' : ''}">${options.map((f, i) => {
+    const k = selected.indexOf(f.id);
+    return `<button type="button" class="flavor rise${k >= 0 ? ' is-selected' : ''}" style="--i:${3 + i};--fc:${f.color}" data-flavor="${f.id}" aria-pressed="${k >= 0}">
+      <span class="swatch" style="color:var(--fc)">${icon(f.icon)}</span><span class="flavor-copy">${esc(f.name)}<small>${esc(f.note)}</small></span><span class="num">${k >= 0 ? k + 1 : ''}</span></button>`;
+  }).join('')}</div>`;
+}
+
+function mountDesignFeatureChoices(el, ctx, state, nextScreen, { required = 1, back } = {}) {
+  const grid = $('.flavor-grid', el), next = $('[data-act="next"]', el), dots = $$('.pick-count i', el), lbl = $('.pick-count span', el);
+  const paint = () => {
+    const selected = state.featureIds || [];
+    $$('[data-flavor]', el).forEach(b => {
+      const k = selected.indexOf(b.dataset.flavor);
+      b.classList.toggle('is-selected', k >= 0); b.setAttribute('aria-pressed', String(k >= 0));
+      $('.num', b).textContent = k >= 0 ? String(k + 1) : '';
+    });
+    grid.classList.toggle('is-full', selected.length >= 2);
+    dots.forEach((d, i) => d.classList.toggle('on', i < selected.length));
+    lbl.textContent = `${selected.length} / 2 seçildi`;
+    next.disabled = selected.length < required;
+  };
+  el.addEventListener('click', e => {
+    if (!ctx.alive) return;
+    const b = e.target.closest('[data-flavor]');
+    if (b) {
+      const selected = (state.featureIds ||= []), id = b.dataset.flavor, k = selected.indexOf(id);
+      if (k >= 0) { selected.splice(k, 1); Sound.tap(); }
+      else if (selected.length < 2) { selected.push(id); Sound.select(); }
+      else { Toast.show('En fazla iki tasarım özelliği seçebilirsin; birini kaldırıp yenisini ekle.'); return; }
+      paint();
+    } else if (e.target.closest('[data-act="next"]') && !next.disabled) {
+      Sound.tap(); App.go(nextScreen);
+    } else if (back && e.target.closest('[data-act="back"]')) {
+      Sound.tap(); App.go(back);
+    }
+  });
+  paint();
+}
 
 SCREENS['lab.flavor'] = {
   exp: 'lab', step: 2, title: 'Tasarım özellikleri',
   guard: () => (STATE.lab.materialId ? null : 'lab.base'),
   render() {
-    const sel = STATE.lab.featureIds || [];
     return `<div class="scr-head">
       <div class="eyebrow acc rise">Adım 2 · Tasarım özelliklerini seç</div>
       <h2 class="rise" style="--i:1">En fazla iki tasarım özelliği seç</h2>
       <p class="lead rise" style="--i:2">Biçim, yüzey veya renk tercihlerin konseptte görünür olacak.</p>
     </div>
-    <div class="flavor-grid${sel.length >= 2 ? ' is-full' : ''}">${LAB_FEATURES.map((f, i) => {
-      const k = sel.indexOf(f.id);
-      return `<button class="flavor rise${k >= 0 ? ' is-selected' : ''}" style="--i:${3 + (i % 8)};--fc:${f.color}" data-flavor="${f.id}" aria-pressed="${k >= 0}">
-        <span class="swatch" style="color:var(--fc)">${icon(f.icon)}</span><span class="flavor-copy">${esc(f.name)}<small>${esc(f.note)}</small></span><span class="num">${k >= 0 ? k + 1 : ''}</span></button>`;
-    }).join('')}
-    </div>
+    ${designFeatureChoices(LAB_FEATURES, STATE.lab.featureIds)}
     <div class="scr-foot between">
       <div class="pick-count" aria-live="polite"><i></i><i></i><span>0 / 2 seçildi</span></div>
       <button class="btn btn-lg btn-primary" data-act="next" disabled>Devam et ${icon('arrowRight')}</button>
     </div>`;
   },
-  mount(el) {
-    const grid = $('.flavor-grid', el), next = $('[data-act="next"]', el), dots = $$('.pick-count i', el), lbl = $('.pick-count span', el);
-    const paint = () => {
-      const sel = STATE.lab.featureIds || [];
-      $$('[data-flavor]', el).forEach((b) => {
-        const k = sel.indexOf(b.dataset.flavor);
-        b.classList.toggle('is-selected', k >= 0); b.setAttribute('aria-pressed', String(k >= 0));
-        $('.num', b).textContent = k >= 0 ? String(k + 1) : '';
-      });
-      grid.classList.toggle('is-full', sel.length >= 2);
-      dots.forEach((d, i) => d.classList.toggle('on', i < sel.length));
-      lbl.textContent = `${sel.length} / 2 seçildi`;
-      next.disabled = sel.length === 0;
-    };
-    el.addEventListener('click', (e) => {
-      const b = e.target.closest('[data-flavor]');
-      if (b) {
-        const sel = (STATE.lab.featureIds = STATE.lab.featureIds || []), id = b.dataset.flavor, k = sel.indexOf(id);
-        if (k >= 0) { sel.splice(k, 1); Sound.tap(); }
-        else if (sel.length < 2) { sel.push(id); Sound.select(); }
-        else { Toast.show('En fazla iki tasarım özelliği seçebilirsin; birini kaldırıp yenisini ekle.'); return; }
-        paint(); return;
-      }
-      if (e.target.closest('[data-act="next"]') && (STATE.lab.featureIds || []).length) { Sound.tap(); App.go('lab.moment'); }
-    });
-    paint();
-  },
+  mount(el, ctx) { mountDesignFeatureChoices(el, ctx, STATE.lab, 'lab.moment'); },
 };
 
 SCREENS['lab.moment'] = {
@@ -4606,7 +4634,7 @@ const Samples = {
 
 function modeLabel() { return API.live ? '' : 'Demo Modu'; }
 
-const SHARED_SETTINGS_BUILD = '20261220-1';
+const SHARED_SETTINGS_BUILD = '20261221-1';
 const Settings = {
   el: null, fab: null, openConnection: null,
   get open() { return !!this.el?.open || !!this.shared?.open; },

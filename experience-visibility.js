@@ -1,7 +1,7 @@
 const ExperienceVisibility = (() => {
   const key = 'mai-kiosk-hidden-experiences';
   const releaseHidden = new Set(['invention']);
-  const ids = Object.freeze(['photo', 'lab', 'podcast', 'invention', 'arena'].filter(id => !releaseHidden.has(id)));
+  const ids = Object.freeze(['photo', 'lab', 'podcast', 'toy', 'invention', 'arena'].filter(id => !releaseHidden.has(id)));
   const listeners = new Set();
   let hidden = new Set(), readError = false;
 

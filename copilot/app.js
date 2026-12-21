@@ -1011,7 +1011,7 @@
   }
   const experienceName = id => id === 'arena' ? 'Oyun Arenası' : EXPS[id].name;
   const experienceList = el('experienceList');
-  experienceList.innerHTML = ExperienceVisibility.ids.map(id => {
+  experienceList.innerHTML = ExperienceVisibility.ids.filter(id => embeddedSettings || id !== 'toy').map(id => {
     const note = id === 'arena' ? 'Dark Kiosk UI only' : id === 'invention' ? `${byId(agents, id).name} in Copilot` : '';
     return `<div class="settings-row">
       <div><label for="experience-${id}">${esc(experienceName(id))}</label>${note ? `<small class="muted">${esc(note)}</small>` : ''}</div>

@@ -3,12 +3,24 @@ body[data-exp="invention"] {
   --acc2: #ffac79;
   --acc-soft: rgba(196, 122, 255, .33);
 }
-.screen[data-screen^="invention."] {
+body[data-exp="toy"] {
+  --acc1: #59dcc5;
+  --acc2: #a98bff;
+  --acc-soft: rgba(89, 220, 197, .26);
+}
+.screen:is([data-screen^="invention."], [data-screen^="toy."]) {
   inset: var(--topbar-h) 0 0;
   padding-top: 1.4vmin;
   overflow: auto;
   overscroll-behavior: contain;
 }
+.screen[data-screen="toy.features"] .flavor-grid {
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  grid-auto-rows: minmax(80px, 1fr);
+}
+.screen[data-screen="toy.features"] .flavor { font-size: max(14px, var(--fs-md)); }
+.screen[data-screen="toy.features"] .flavor small { font-size: max(11px, var(--fs-xs)); }
+.screen[data-screen="toy.power"] .invention-option { min-height: 94px; }
 .invention-head { flex: none; }
 .invention-grid {
   flex: 1 0 auto;
@@ -39,8 +51,8 @@ body[data-exp="invention"] {
 .invention-grid-flavor .invention-option { flex-direction: row; justify-content: flex-start; gap: 1.4vmin; text-align: left; }
 .invention-grid-flavor .invention-choice-art { flex: none; }
 .invention-grid .check { width: clamp(16px, 3.2vmin, 31px); height: clamp(16px, 3.2vmin, 31px); }
-.screen[data-screen^="invention."] .scr-foot { flex-shrink: 0; }
-.screen[data-screen^="invention."] :is(button.btn, a.btn) { min-height: 44px; }
+.screen:is([data-screen^="invention."], [data-screen^="toy."]) .scr-foot { flex-shrink: 0; }
+.screen:is([data-screen^="invention."], [data-screen^="toy."]) :is(button.btn, a.btn) { min-height: 44px; }
 
 .invention-camera-demo .invention-demo-guide { display: flex; }
 .invention-camera-demo :is(video, .cam-shot, .cam-guide, .cam-corners, .tip-list) { display: none; }
@@ -63,9 +75,14 @@ body[data-exp="invention"] {
   .invention-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
   .invention-grid-power { grid-template-columns: 1fr; }
   .invention-grid-flavor .invention-option { padding-inline: 8px; }
-  .screen[data-screen="invention.camera"] .cam-layout, .screen[data-screen="invention.result"] .res-layout { flex: 0 0 auto; }
-  .screen[data-screen="invention.camera"] .btn-lg, .screen[data-screen="invention.result"] .btn-lg { font-size: max(14px, var(--fs-lg)); }
+  .screen[data-screen="toy.features"] .flavor-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); flex: 0 0 auto; }
+  .screen:is([data-screen="invention.camera"], [data-screen="toy.camera"]) .cam-layout,
+  .screen:is([data-screen="invention.result"], [data-screen="toy.result"]) .res-layout { flex: 0 0 auto; }
+  .screen:is([data-screen="invention.camera"], [data-screen="invention.result"], [data-screen="toy.camera"], [data-screen="toy.result"]) .btn-lg { font-size: max(14px, var(--fs-lg)); }
 }
 @media (prefers-reduced-motion: reduce) {
-  .screen[data-screen^="invention."] .rise { animation: none; }
+  .screen:is([data-screen^="invention."], [data-screen^="toy."]) .rise,
+  .screen[data-screen="toy.camera"] .cam-flash.go,
+  .screen[data-screen="toy.result"] .res-frame,
+  .screen[data-screen="toy.result"] .res-frame::after { animation: none; }
 }

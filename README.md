@@ -3,11 +3,11 @@
 A browser-based Microsoft and SOCAR Türkiye event kiosk. Create themed
 portraits in **Enerji Anı Stüdyosu**, design fictional prototypes in
 **Malzeme Laboratuvarı**, make radio-story videos in **Zaman Yolculuğu**,
-or play **Oyun Arenası**.
-Choose Classic Kiosk or Copilot Chat.
+or play **Oyun Arenası**. **Süper Dost Atölyesi** in Classic Kiosk replaces
+Lezzet 2.0 with a portrait alongside a custom toy companion.
 
-**Demo Mode** uses saved examples without credentials, camera access, or model
-calls. In **Live mode**, visitor photos are processed by Microsoft MAI models.
+**Demo Mode** runs without credentials, camera access, or model calls.
+In **Live mode**, visitor photos are processed by Microsoft MAI models.
 
 ## Run
 
@@ -103,7 +103,7 @@ Use **Settings → General → Preferred Interface** to switch interfaces withou
 losing the connection. Keys and SAS stay in the tab and clear on reload.
 Never commit keys, SAS URLs, or `.env`. **Settings → Experiences** hides
 experiences in both interfaces without deleting outputs or scores.
-**Lezzet 2.0** (**İcat Stüdyosu** in Copilot) is hidden in this release
+The legacy **Lezzet 2.0** (**İcat Stüdyosu** in Copilot) stays hidden
 regardless of browser preferences.
 
 ## Demo assets
@@ -112,6 +112,11 @@ In Classic Demo Mode, the Studio preview, result, download, and QR use the same
 saved photo for each theme in `samples\studio-themes`. Demo results don't
 change with the visitor's photo or sector. The Lab and Zaman Yolculuğu also
 use saved examples. Only publish media approved for public use.
+
+In **Süper Dost Atölyesi**, select a Petkim material family, exactly two
+design features, and one superpower. Demo draws a scene based on those
+choices without using a photo. Live mode creates the portrait after selfie
+approval. The toy is a digital concept, not a manufactured product.
 
 ## Checks
 

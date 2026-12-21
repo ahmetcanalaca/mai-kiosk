@@ -9,6 +9,7 @@ const engine = fs.readFileSync(path.join(__dirname, 'kiosk-engine.js'), 'utf8').
 const sampleSource = fs.readFileSync(path.join(__dirname, 'samples.js'), 'utf8');
 const visibilitySource = fs.readFileSync(path.join(__dirname, 'experience-visibility.js'), 'utf8');
 const inventionSource = fs.readFileSync(path.join(__dirname, 'invention.js'), 'utf8');
+const toySource = fs.readFileSync(path.join(__dirname, 'toy-friend.js'), 'utf8');
 const sourceBetween = (start, end) => {
   const offset = engine.indexOf(start);
   assert.notEqual(offset, -1);
@@ -2820,7 +2821,7 @@ test('Materials Lab uses design features instead of food ingredients', () => {
     icon: name => `<svg data-icon="${name}"></svg>`,
   });
   vm.runInContext(sourceBetween('const LAB_BASES =', '/* ---------- "Biliyor muydun?"'), context);
-  vm.runInContext(sourceBetween("SCREENS['lab.flavor'] =", "SCREENS['lab.moment'] ="), context);
+  vm.runInContext(sourceBetween('function designFeatureChoices(', "SCREENS['lab.moment'] ="), context);
   const rendered = context.SCREENS['lab.flavor'].render();
   assert.equal([...rendered.matchAll(/data-flavor=/g)].length, 8);
   assert.match(rendered, /Modüler yapı/);
@@ -3089,6 +3090,95 @@ test('invention prompts use three distinct compositions with the selected flavor
   assert.throws(() => context.inventionPicks({ base: 'bar', flavor: ['findik', 'hcevizi'], power: 'flight' }), /bir lezzet/);
 });
 
+const toyChoices = { materialId: 'pp', featureIds: ['modular', 'color'], powerId: 'flight' };
+function toyHarness(globals = {}) {
+  const context = vm.createContext({
+    byId: (list, id) => list.find(item => item.id === id),
+    SCREENS: {}, createCameraScreen: () => ({}), nextUid: () => 'example',
+    ...globals,
+  });
+  vm.runInContext(sourceBetween('const LAB_MATERIALS =', '/* ---------- "Biliyor muydun?" kutuları') +
+    sourceBetween('const STUDIO_BRAND =', '/* ---------- Deneyimler') + toySource, context);
+  return context;
+}
+
+test('Süper Dost blocks incomplete designs and puts both features and the power into the portrait', () => {
+  const context = toyHarness({ STATE: { toy: {} } });
+  assert.equal(context.toyRedirect(), 'toy.base');
+  context.STATE.toy.materialId = 'pp';
+  for (const featureIds of [[], ['modular'], ['matte', 'matte'], ['modular', 'color', 'window'], ['color', 'unknown']]) {
+    context.STATE.toy.featureIds = featureIds;
+    assert.equal(context.toyRedirect(), 'toy.features');
+    assert.throws(() => context.toyPicks({ ...toyChoices, featureIds }), /iki farklı tasarım özelliği/);
+  }
+  context.STATE.toy.featureIds = toyChoices.featureIds;
+  assert.equal(context.toyRedirect(), 'toy.power');
+  context.STATE.toy.powerId = 'flight';
+  assert.equal(context.toyRedirect(), null);
+  const flight = context.toyPicks(toyChoices);
+  const prompt = context.buildToyPrompt(flight);
+  assert.match(prompt, /vertical 4:5.*selfie \(image 1\) only for the visitor’s likeness/);
+  assert.match(prompt, /polypropylene \(PP\): a turquoise molded shell.*snap-fit torso panels.*contrasting color accents.*warm orange/);
+  assert.match(prompt, /visitor waist up on the left.*toy hovers freely at shoulder height on the right.*waves/);
+  assert.match(context.buildToyPrompt(flight, 1), /visitor waist up on the right.*toy hovers freely at shoulder height on the left/);
+  assert.match(context.buildToyPrompt(context.toyPicks({ ...toyChoices, materialId: 'yype', powerId: 'gravity' })),
+    /high-density polyethylene \(HDPE\).*visitor floats.*toy stays grounded.*contact shadow/);
+  assert.match(context.buildToyPrompt(context.toyPicks({ ...toyChoices, materialId: 'pvc', powerId: 'ice' })),
+    /polyvinyl chloride \(PVC\).*snowy Caspian waterfront promenade in Baku.*ice crystals.*not made of ice/);
+});
+
+test('Süper Dost Demo uses local art shaped by the design instead of a selfie or the old snack sample', async () => {
+  const context = toyHarness({
+    API: { live: false },
+    async resizeDataUrl() { assert.fail('Demo must not process a selfie'); },
+    async composePhoto(src, brand) {
+      assert.match(src, /^data:image\/svg\+xml/);
+      assert.equal(brand.partnerName, 'SOCAR Türkiye');
+      return decodeURIComponent(src.slice(src.indexOf(',') + 1));
+    },
+  });
+  const draw = async choices => (await context.generateToyFriend({ ...toyChoices, ...choices, photo: 'unused-photo' })).image;
+  const flight = await draw({});
+  assert.match(flight, /width="480" height="600"/);
+  for (const choices of [
+    { materialId: 'pvc' }, { featureIds: ['modular', 'window'] }, { featureIds: ['matte', 'color'] }, { powerId: 'ice' },
+  ]) {
+    assert.notEqual(await draw(choices), flight);
+  }
+});
+
+test('Süper Dost Live sends only the prepared selfie after validation and brands the returned image', async () => {
+  const selfie = new Blob(['synthetic'], { type: 'image/jpeg' });
+  let requests = 0, ready = 0;
+  const context = toyHarness({
+    API: { live: true }, CONFIG: { ai: { photoSize: { w: 896, h: 1120 } } },
+    async resizeDataUrl(src, w, h) {
+      assert.equal(src, 'approved-selfie');
+      assert.deepEqual([w, h], [896, 1120]);
+      return 'prepared';
+    },
+    dataUrlToBlob(src) { assert.equal(src, 'prepared'); return selfie; },
+    MAI: { async edit(prompt, images, _signal, options) {
+      requests++;
+      assert.match(prompt, /polypropylene.*snap-fit torso panels.*contrasting color accents.*toy hovers/);
+      assert.deepEqual(Array.from(images), [selfie]);
+      assert.ok(options.preparePhoto);
+      options.onConnectionReady();
+      return 'model-image';
+    } },
+    async composePhoto(src, brand) { assert.equal(src, 'model-image'); assert.equal(brand.partnerName, 'SOCAR Türkiye'); return 'finished-photo'; },
+  });
+  await assert.rejects(context.generateToyFriend(toyChoices), /fotoğrafını çek ve onayla/);
+  await assert.rejects(context.generateToyFriend({ ...toyChoices, photo: 'approved-selfie' }, {
+    signal: AbortSignal.abort(new Error('Photo screen closed')),
+  }), /Photo screen closed/);
+  assert.equal(requests, 0);
+  const result = await context.generateToyFriend({ ...toyChoices, photo: 'approved-selfie' }, { onConnectionReady: () => ready++ });
+  assert.equal(result.image, 'finished-photo');
+  assert.equal(requests, 1);
+  assert.equal(ready, 1);
+});
+
 test('kiosk, gallery and Copilot application scripts parse', () => {
   new vm.Script(engine);
   new vm.Script(sampleSource);
@@ -3162,6 +3252,7 @@ test('release-hidden experiences stay hidden without or with saved preferences',
     assert.equal(choices.isVisible('invention'), false);
     assert.ok(!choices.ids.includes('invention'));
     assert.equal(choices.isVisible('photo'), true);
+    assert.equal(choices.isVisible('toy'), true);
     assert.throws(() => choices.setVisible('invention', true), /Invalid experience visibility change/);
   }
 });
