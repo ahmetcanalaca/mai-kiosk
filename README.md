@@ -16,9 +16,9 @@ Start the local server with Python 3.10+:
 python local_server.py --port 8000
 ```
 
-- [Classic kiosk](http://localhost:8000/)
-- [Copilot Chat](http://localhost:8000/copilot/?ui=chat)
-- [Copilot Cowork](http://localhost:8000/copilot/?ui=cowork)
+- [Classic kiosk](https://ahmetcanalaca.github.io/mai-kiosk/)
+- [Copilot Chat](https://ahmetcanalaca.github.io/mai-kiosk//?ui=chat)
+- [Copilot Cowork](https://ahmetcanalaca.github.io/mai-kiosk/?ui=cowork)
 
 For GitHub Pages, publish the branch and repository root that contain
 `index.html`. Use HTTPS or localhost for Live mode and camera access.
