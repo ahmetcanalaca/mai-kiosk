@@ -2753,14 +2753,14 @@ function buildPhotoPrompt(theme, variation, hasSceneReference, topic, preview, h
       : preview ? 'Vary the pose or camera angle, keeping the same theme setting, palette and lighting.' : 'Vary camera angle and lighting without changing the selected subject, style or likeness.'}${heldProp ? ' The bottle must still be visibly held at chest level.' : ''}` : '',
   ].filter(Boolean).join(' ');
 }
-async function prepareStudioReference(src, label = 'Onaylı sahne görseli') {
+async function prepareStudioReference(src, label = 'Onaylı sahne görseli', { background = '#ffffff' } = {}) {
   try {
     const image = await loadImage(src);
     const size = 1024, inset = 32;
     const scale = Math.min(1, (size - 2 * inset) / Math.max(image.naturalWidth, image.naturalHeight));
     const w = Math.max(1, Math.round(image.naturalWidth * scale)), h = Math.max(1, Math.round(image.naturalHeight * scale));
     const c = makeCanvas(size, size), g = c.getContext('2d', { alpha: false });
-    g.fillStyle = '#ffffff';
+    g.fillStyle = background;
     g.fillRect(0, 0, size, size);
     g.imageSmoothingQuality = 'high';
     g.drawImage(image, Math.floor((size - w) / 2), Math.floor((size - h) / 2), w, h);

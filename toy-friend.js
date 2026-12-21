@@ -14,6 +14,7 @@ const TOY_MATERIALS = {
   pp: { finish: 'a turquoise molded shell with crisp parting lines and a soft satin sheen', light: '#68e8d9', dark: '#22768e', opacity: 1 },
   pvc: { finish: 'a smooth lavender vinyl shell with dense-looking surfaces and gentle reflections', light: '#ddc3ff', dark: '#7353ac', opacity: 1 },
 };
+const TOY_BADGE_COLOR = '#14223e';
 
 const TOY_POWERS = [
   {
@@ -73,11 +74,12 @@ function buildToyPrompt({ material, features, power }, variation = 0) {
     `The friend is a small, non-edible plastic toy about 35 cm tall, inspired by ${material.en}: ${TOY_MATERIALS[material.id].finish}. Give it a friendly face, short articulated limbs and a coherent molded body. It should read as a toy, not a full-size robot, snack, or plastic container.`,
     `Show both selected design features on the toy itself: (1) ${features[0].en}; (2) ${features[1].en}. Use the selected surface treatment in preference to any default sheen. Make both features distinct and readable under the scene light.`,
     actions[power.id],
-    'Keep both faces and the toy’s front and limbs sharp and clear, with coherent perspective, shadows and scale. Separate their silhouettes so neither hides the other. No other people, food, packaging, characters from existing franchises, lettering, labels or logos. Leave a quiet lower margin for the kiosk signature.',
+    'Reference image 2 is the official SOCAR flame and wordmark, for the toy only. Reproduce the colored flame and white SOCAR lettering with their exact shapes and proportions, once, on a small dark navy inset badge on the upper chest, below the face. Make it about one third of the torso width. Keep the chest turned toward the camera and the badge sharp, legible, unmirrored and clear of arms, glare and power effects. Do not obscure either selected design feature or copy the reference background.',
+    'Keep both faces and the toy’s front and limbs sharp and clear, with coherent perspective, shadows and scale. Separate their silhouettes so neither hides the other. No other people, food, packaging, characters from existing franchises, or additional lettering, labels or logos. Do not put the badge on the visitor or in the background. Leave a quiet lower margin for the kiosk signature.',
   ].join(' ');
 }
 
-function toyFigure({ material, features, power }, id, transform) {
+function toyFigure({ material, features, power }, id, transform, { badge = STUDIO_BRAND.partnerLogo, mirrored = false } = {}) {
   const { light, dark, opacity } = TOY_MATERIALS[material.id];
   const has = name => features.some(feature => feature.id === name);
   const accent = has('color') ? '#ffae61' : dark;
@@ -96,6 +98,10 @@ function toyFigure({ material, features, power }, id, transform) {
     <rect x="-28" y="-35" width="56" height="26" rx="12" fill="#14223e"/>
     <path d="M-17-23q4-5 8 0m18 0q4-5 8 0m-21 5q4 4 8 0" fill="none" stroke="#d5fbf4" stroke-width="2.4" stroke-linecap="round"/>
     ${has('matte') ? '' : '<path d="M-26-39h37m-35 44h15" fill="none" stroke="#fff" stroke-opacity=".55" stroke-width="2" stroke-linecap="round"/>'}
+    <g${mirrored ? ' transform="scale(-1 1)"' : ''}>
+      <rect x="-16" y="-7" width="32" height="11" rx="3" fill="${TOY_BADGE_COLOR}"/>
+      <image href="${badge}" x="-14" y="-5.75" width="28" height="8.5"/>
+    </g>
   </g>`;
 }
 
@@ -112,7 +118,16 @@ function toyFriendArt() {
   </svg>`;
 }
 
-function toyDemoUrl(design, variation = 0) {
+async function toyDemoUrl(design, variation = 0) {
+  const logo = await loadImage(STUDIO_BRAND.partnerLogo).catch(error => {
+    throw new Error('Figür için SOCAR logosu yüklenemedi.', { cause: error });
+  });
+  // SVG used as a canvas image must embed the badge rather than link to another file.
+  const badgeWidth = 192, badgeHeight = Math.round(badgeWidth * logo.naturalHeight / logo.naturalWidth);
+  const badgeCanvas = makeCanvas(badgeWidth, badgeHeight), g = badgeCanvas.getContext('2d');
+  g.imageSmoothingQuality = 'high';
+  g.drawImage(logo, 0, 0, badgeWidth, badgeHeight);
+  const badge = badgeCanvas.toDataURL('image/png');
   const { power } = design, id = nextUid('toy');
   const flight = power.id === 'flight', floating = power.id === 'gravity';
   const scene = flight ? ['#284261', '#e8bb98', '#41627d'] :
@@ -126,7 +141,8 @@ function toyDemoUrl(design, variation = 0) {
       : '<path d="M351 404h27m-13-13v26m-9-22 18 18m0-18-18 18m42-29h15m-7-7v14" stroke="#ebfeff" stroke-width="2.5" stroke-linecap="round"/>';
   const personY = flight ? 343 : floating ? 278 : 389;
   const toyY = flight ? 278 : floating ? 457 : 445;
-  const facing = variation % 2 ? 'translate(480) scale(-1 1)' : '';
+  const mirrored = variation % 2 !== 0;
+  const facing = mirrored ? 'translate(480) scale(-1 1)' : '';
   const svg = `<svg xmlns="http://www.w3.org/2000/svg" width="480" height="600" viewBox="0 0 480 600">
     <defs>${sky}</defs><rect width="480" height="600" fill="url(#${id}sky)"/>
     <g transform="${facing}">
@@ -143,13 +159,13 @@ function toyDemoUrl(design, variation = 0) {
         <path d="M9-51h4m-10 11q6 4 12 0" fill="none" stroke="#442a38" stroke-width="2.2" stroke-linecap="round"/>
       </g>
       ${motion}
-      ${toyFigure(design, id, `translate(334 ${toyY}) rotate(${flight ? -10 : 4}) scale(1.13)`)}
+      ${toyFigure(design, id, `translate(334 ${toyY}) rotate(${flight ? -10 : 4}) scale(1.13)`, { badge, mirrored })}
     </g>
   </svg>`;
   return 'data:image/svg+xml;charset=utf-8,' + encodeURIComponent(svg);
 }
 
-async function generateToyFriend(values, { signal, onConnectionReady, variation = 0 } = {}) {
+async function generateToyFriend(values, { signal, onConnectionReady, onDemoArt, variation = 0 } = {}) {
   const design = toyPicks(values);
   signal?.throwIfAborted();
   let raw;
@@ -164,9 +180,13 @@ async function generateToyFriend(values, { signal, onConnectionReady, variation 
       throw new Error('Fotoğraf hazırlanamadı; Foundry’ye istek gönderilmedi. Fotoğrafını yeniden çek.', { cause: error });
     }
     signal?.throwIfAborted();
-    raw = await MAI.edit(buildToyPrompt(design, variation), [reference], signal, { preparePhoto: true, retryThrottled: true, onConnectionReady });
+    const logo = await prepareStudioReference(STUDIO_BRAND.partnerLogo, 'SOCAR logosu', { background: TOY_BADGE_COLOR });
+    signal?.throwIfAborted();
+    raw = await MAI.edit(buildToyPrompt(design, variation), [reference, logo], signal, { preparePhoto: true, retryThrottled: true, onConnectionReady });
   } else {
-    raw = toyDemoUrl(design, variation);
+    raw = await toyDemoUrl(design, variation);
+    signal?.throwIfAborted();
+    onDemoArt?.(raw);
   }
   signal?.throwIfAborted();
   const image = await composePhoto(raw, STUDIO_BRAND);
@@ -276,11 +296,12 @@ SCREENS['toy.gen'] = {
     const controller = new AbortController();
     let connecting = API.live;
     ctx.cleanup(() => controller.abort());
-    ParticlePortrait($('.gen-canvas', el), ctx, { src: API.live ? state.photo : toyDemoUrl(design, state.variation), palette: [power.color, ...material.colors, '#ffae61'] });
+    const preview = src => ParticlePortrait($('.gen-canvas', el), ctx, { src, palette: [power.color, ...material.colors, '#ffae61'] });
+    if (connecting) preview(state.photo);
     runGenView(el, ctx, {
       stages: toyStages(power), estimateMs: API.live ? 20000 : 2000, tipsCount: ctx.tips.length,
       onRetry: () => App.go('toy.gen'), isPreparing: connecting ? () => connecting : undefined,
-      task: () => generateToyFriend(state, { signal: controller.signal, variation: state.variation, onConnectionReady: () => { connecting = false; } }),
+      task: () => generateToyFriend(state, { signal: controller.signal, variation: state.variation, onDemoArt: preview, onConnectionReady: () => { connecting = false; } }),
     }).then(result => {
       if (!ctx.alive) return;
       state.result = result;

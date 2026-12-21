@@ -116,7 +116,9 @@ use saved examples. Only publish media approved for public use.
 In **Süper Dost Atölyesi**, select a Petkim material family, exactly two
 design features, and one superpower. Demo draws a scene based on those
 choices without using a photo. Live mode creates the portrait after selfie
-approval. The toy is a digital concept, not a manufactured product.
+approval. The toy wears a small SOCAR chest badge in both modes; Live mode
+uses the official lockup as a separate reference. The toy is a digital
+concept, not a manufactured product.
 
 ## Checks
 

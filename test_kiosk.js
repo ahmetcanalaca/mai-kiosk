@@ -3125,21 +3125,40 @@ test('Süper Dost blocks incomplete designs and puts both features and the power
     /high-density polyethylene \(HDPE\).*visitor floats.*toy stays grounded.*contact shadow/);
   assert.match(context.buildToyPrompt(context.toyPicks({ ...toyChoices, materialId: 'pvc', powerId: 'ice' })),
     /polyvinyl chloride \(PVC\).*snowy Caspian waterfront promenade in Baku.*ice crystals.*not made of ice/);
+  for (const powerId of ['flight', 'gravity', 'ice']) {
+    const prompt = context.buildToyPrompt(context.toyPicks({ ...toyChoices, powerId }), 1);
+    assert.match(prompt, /Reference image 2 is the official SOCAR flame and wordmark.*once.*upper chest.*unmirrored/);
+  }
 });
 
-test('Süper Dost Demo uses local art shaped by the design instead of a selfie or the old snack sample', async () => {
+test('Süper Dost Demo embeds the SOCAR chest badge without mirroring it or processing a selfie', async () => {
+  const badge = 'data:image/png;base64,' + Buffer.from('logo fixture').toString('base64');
+  const logo = { naturalWidth: 2550, naturalHeight: 777 };
   const context = toyHarness({
     API: { live: false },
     async resizeDataUrl() { assert.fail('Demo must not process a selfie'); },
+    async loadImage(src) { assert.equal(src, 'assets/socar-lockup-dark.png'); return logo; },
+    makeCanvas(w, h) {
+      assert.deepEqual([w, h], [192, 59]);
+      return {
+        getContext: () => ({ drawImage: (...args) => assert.deepEqual(args, [logo, 0, 0, 192, 59]) }),
+        toDataURL: type => { assert.equal(type, 'image/png'); return badge; },
+      };
+    },
     async composePhoto(src, brand) {
       assert.match(src, /^data:image\/svg\+xml/);
       assert.equal(brand.partnerName, 'SOCAR Türkiye');
       return decodeURIComponent(src.slice(src.indexOf(',') + 1));
     },
   });
-  const draw = async choices => (await context.generateToyFriend({ ...toyChoices, ...choices, photo: 'unused-photo' })).image;
+  const draw = async (choices, variation = 0) =>
+    (await context.generateToyFriend({ ...toyChoices, ...choices, photo: 'unused-photo' }, { variation })).image;
   const flight = await draw({});
   assert.match(flight, /width="480" height="600"/);
+  assert.equal([...flight.matchAll(/<image href="([^"]+)"/g)].map(match => match[1]).join(), badge);
+  const mirrored = await draw({}, 1);
+  assert.match(mirrored, /translate\(480\) scale\(-1 1\)/);
+  assert.match(mirrored, /<g transform="scale\(-1 1\)">\s*<rect[^>]*>\s*<image href="data:image\/png;base64,/);
   for (const choices of [
     { materialId: 'pvc' }, { featureIds: ['modular', 'window'] }, { featureIds: ['matte', 'color'] }, { powerId: 'ice' },
   ]) {
@@ -3147,9 +3166,10 @@ test('Süper Dost Demo uses local art shaped by the design instead of a selfie o
   }
 });
 
-test('Süper Dost Live sends only the prepared selfie after validation and brands the returned image', async () => {
+test('Süper Dost Live sends the approved selfie first and the SOCAR logo second', async () => {
   const selfie = new Blob(['synthetic'], { type: 'image/jpeg' });
-  let requests = 0, ready = 0;
+  const logo = new Blob(['logo fixture'], { type: 'image/png' });
+  let requests = 0, ready = 0, logoUnavailable = false;
   const context = toyHarness({
     API: { live: true }, CONFIG: { ai: { photoSize: { w: 896, h: 1120 } } },
     async resizeDataUrl(src, w, h) {
@@ -3158,10 +3178,17 @@ test('Süper Dost Live sends only the prepared selfie after validation and brand
       return 'prepared';
     },
     dataUrlToBlob(src) { assert.equal(src, 'prepared'); return selfie; },
+    async prepareStudioReference(src, label, { background }) {
+      assert.equal(src, 'assets/socar-lockup-dark.png');
+      assert.equal(background, '#14223e');
+      if (logoUnavailable) throw new Error(`${label} hazırlanamadı.`);
+      return logo;
+    },
     MAI: { async edit(prompt, images, _signal, options) {
       requests++;
       assert.match(prompt, /polypropylene.*snap-fit torso panels.*contrasting color accents.*toy hovers/);
-      assert.deepEqual(Array.from(images), [selfie]);
+      assert.match(prompt, /Reference image 2 is the official SOCAR flame and wordmark/);
+      assert.deepEqual(Array.from(images), [selfie, logo]);
       assert.ok(options.preparePhoto);
       options.onConnectionReady();
       return 'model-image';
@@ -3172,7 +3199,10 @@ test('Süper Dost Live sends only the prepared selfie after validation and brand
   await assert.rejects(context.generateToyFriend({ ...toyChoices, photo: 'approved-selfie' }, {
     signal: AbortSignal.abort(new Error('Photo screen closed')),
   }), /Photo screen closed/);
+  logoUnavailable = true;
+  await assert.rejects(context.generateToyFriend({ ...toyChoices, photo: 'approved-selfie' }), /SOCAR logosu hazırlanamadı/);
   assert.equal(requests, 0);
+  logoUnavailable = false;
   const result = await context.generateToyFriend({ ...toyChoices, photo: 'approved-selfie' }, { onConnectionReady: () => ready++ });
   assert.equal(result.image, 'finished-photo');
   assert.equal(requests, 1);
