@@ -3,7 +3,7 @@
 A browser-based Microsoft and SOCAR Türkiye event kiosk. Create themed
 portraits in **Enerji Anı Stüdyosu**, design fictional prototypes in
 **Malzeme Laboratuvarı**, make radio-story videos in **Zaman Yolculuğu**,
-pose with the **Lezzet 2.0** chocolate robot, or play **Oyun Arenası**.
+or play **Oyun Arenası**.
 Choose Classic Kiosk or Copilot Chat.
 
 **Demo Mode** uses saved examples without credentials, camera access, or model
@@ -18,7 +18,7 @@ python local_server.py --port 8000
 ```
 
 For GitHub Pages, choose **Settings → Pages → Deploy from a branch**, then
-select **`kiosk-socar`** and **`/(root)`**. Keep `index.html` and `.nojekyll`
+select **`mai-socar`** and **`/(root)`**. Keep `index.html` and `.nojekyll`
 at the repository root. Changing the source replaces the current site
 at the same address.
 
@@ -103,6 +103,8 @@ Use **Settings → General → Preferred Interface** to switch interfaces withou
 losing the connection. Keys and SAS stay in the tab and clear on reload.
 Never commit keys, SAS URLs, or `.env`. **Settings → Experiences** hides
 experiences in both interfaces without deleting outputs or scores.
+**Lezzet 2.0** (**İcat Stüdyosu** in Copilot) is hidden in this release
+regardless of browser preferences.
 
 ## Demo assets
 

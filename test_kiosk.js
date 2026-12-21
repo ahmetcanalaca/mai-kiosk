@@ -3152,6 +3152,20 @@ test('Talk Me stays disabled until configured and opens valid destinations in a 
   assert.equal(warnings.length, 1);
 });
 
+test('release-hidden experiences stay hidden without or with saved preferences', () => {
+  for (const saved of [null, '[]']) {
+    const context = vm.createContext({
+      window: new EventTarget(),
+      localStorage: { getItem: () => saved },
+    });
+    const choices = vm.runInContext(visibilitySource + '\nExperienceVisibility;', context);
+    assert.equal(choices.isVisible('invention'), false);
+    assert.ok(!choices.ids.includes('invention'));
+    assert.equal(choices.isVisible('photo'), true);
+    assert.throws(() => choices.setVisible('invention', true), /Invalid experience visibility change/);
+  }
+});
+
 test('experience visibility persists across windows, updates both ways, and reports a failed save', () => {
   const preferences = new Map(), transitions = [];
   function open() {
@@ -3165,22 +3179,22 @@ test('experience visibility persists across windows, updates both ways, and repo
     return { window, store, choices, receive(key) { window.dispatchEvent(Object.assign(new Event('storage'), { key })); } };
   }
   const kiosk = open();
-  assert.equal(kiosk.choices.isVisible('invention'), true);
-  kiosk.choices.subscribe(() => transitions.push(kiosk.choices.isVisible('invention')));
-  kiosk.choices.setVisible('invention', false);
+  assert.equal(kiosk.choices.isVisible('photo'), true);
+  kiosk.choices.subscribe(() => transitions.push(kiosk.choices.isVisible('photo')));
+  kiosk.choices.setVisible('photo', false);
   const [key] = preferences.keys();
   const copilot = open();
-  assert.equal(copilot.choices.isVisible('invention'), false);
+  assert.equal(copilot.choices.isVisible('photo'), false);
   assert.equal(copilot.choices.isVisible('lab'), true);
   copilot.choices.setVisible('lab', false);
-  kiosk.choices.setVisible('invention', true);
+  kiosk.choices.setVisible('photo', true);
   copilot.receive(key);
-  assert.equal(copilot.choices.isVisible('invention'), true);
+  assert.equal(copilot.choices.isVisible('photo'), true);
   assert.equal(copilot.choices.isVisible('lab'), false);
   assert.deepEqual(transitions, [false, true]);
   copilot.store.setItem = () => { throw new Error('Storage denied'); };
-  assert.throws(() => copilot.choices.setVisible('invention', false), /Storage denied/);
-  assert.equal(copilot.choices.isVisible('invention'), true);
+  assert.throws(() => copilot.choices.setVisible('photo', false), /Storage denied/);
+  assert.equal(copilot.choices.isVisible('photo'), true);
   preferences.clear();
   copilot.receive(null);
   assert.equal(copilot.choices.isVisible('lab'), true);
@@ -3208,8 +3222,8 @@ test('gallery shows only the latest visible attempts, then applies experience an
   vm.runInContext(sampleSource + '\n' + visibilitySource, context);
   vm.runInContext(scripts.at(-1)[1], context);
   assert.equal(nodes['#demoReference'].href, vm.runInContext('SAMPLE_PHOTO_SOURCE', context));
-  assert.equal(nodes['#gallery'].children.length, 10);
-  assert.equal(nodes['#count'].textContent, '10 / 10 örnek');
+  assert.equal(nodes['#gallery'].children.length, 9);
+  assert.equal(nodes['#count'].textContent, '9 / 9 örnek');
   const memory = nodes['#gallery'].children.find(card => card.children[0].children.some(node => node.textContent === '2004 · Denizcilik · Liman ziyareti'));
   assert.ok(memory);
   const memoryLinks = memory.children[0].children.at(-1).children;
@@ -3221,19 +3235,13 @@ test('gallery shows only the latest visible attempts, then applies experience an
   assert.ok(!paths().some(url => url?.includes('samples/reference-photo/pack-')));
   nodes['#kind'].value = 'photo';
   context.render();
-  assert.equal(nodes['#gallery'].children.length, 8);
+  assert.equal(nodes['#gallery'].children.length, 7);
   nodes['#search'].value = 'SOCAR Türkiye';
   context.render();
   assert.deepEqual(paths(), ['samples/photo-socar-blocky.jpg']);
   nodes['#search'].value = 'Lezzet 2.0';
   context.render();
-  assert.deepEqual(paths(), ['samples/invention-demo.jpg']);
-  const invention = nodes['#gallery'].children[0];
-  assert.deepEqual(invention.children[1].children.at(-1).children.map(link => link.href), ['samples/invention-demo.jpg']);
-  vm.runInContext("ExperienceVisibility.setVisible('invention', false);", context);
   assert.deepEqual(paths(), []);
-  vm.runInContext("ExperienceVisibility.setVisible('invention', true);", context);
-  assert.deepEqual(paths(), ['samples/invention-demo.jpg']);
   nodes['#search'].value = '';
   nodes['#kind'].value = 'pack';
   context.render();

@@ -1,6 +1,7 @@
 const ExperienceVisibility = (() => {
   const key = 'mai-kiosk-hidden-experiences';
-  const ids = Object.freeze(['photo', 'lab', 'podcast', 'invention', 'arena']);
+  const releaseHidden = new Set(['invention']);
+  const ids = Object.freeze(['photo', 'lab', 'podcast', 'invention', 'arena'].filter(id => !releaseHidden.has(id)));
   const listeners = new Set();
   let hidden = new Set(), readError = false;
 
@@ -26,7 +27,7 @@ const ExperienceVisibility = (() => {
   return {
     ids,
     get readError() { return readError; },
-    isVisible: id => !hidden.has(id),
+    isVisible: id => !releaseHidden.has(id) && !hidden.has(id),
     setVisible(id, visible) {
       if (!ids.includes(id) || typeof visible !== 'boolean') throw new Error('Invalid experience visibility change.');
       refresh();
